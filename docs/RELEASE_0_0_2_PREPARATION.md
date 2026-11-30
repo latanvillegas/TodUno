@@ -9,7 +9,7 @@ The owner explicitly selected 0.0.2, superseding the 0.1.0 recommendation. The p
 | Field | Published baseline | Proposed candidate |
 | --- | --- | --- |
 | versionName | 0.0.1 | 0.0.2 |
-| versionCode | 20001 | 20002 (not reserved) |
+| versionCode | 20001 | 20002 (reserved) |
 | Application ID | com.aistudio.selenialunar.kxmpzq | unchanged |
 
 ## Remote history evidence
@@ -25,14 +25,18 @@ Sources: https://github.com/latanvillegas/TodUno/actions ; https://github.com/la
 
 ## Fail-closed gates
 
-The candidate 20002 is NOT allocated. Before changing the effective Gradle version or merging a release-identity change, establish the highest code across offline APKs, external stores/channels and any independent reservations, and coordinate the allocation. If the maximum is 20001 and 20002 is unused, reserve 20002; otherwise allocate an unused integer above the confirmed high-water mark.
+On 2026-11-30 the owner confirmed there are no externally distributed, published or reserved APKs with a versionCode greater than 20001. Combined with the remote source history audit, the accepted high-water mark is 20001. Reserve 20002 exclusively for Foundation 0.0.2. This is an owner attestation, not an independent inspection of external APKs or stores. Do not reuse this code for a different delivered release.
 
 The original skill archive SHA-256 matches the frozen checkpoint. The execution environment cannot resolve github.com for git checkout and has no authenticated gh CLI. The draft adapter now exposes dispatch and reconciliation via the original controller, with a private reservation evidence record and the original persistent ledger. A real clean-checkout preflight, authenticated plan, review of the adapter and actual authorized dispatch remain pending; do not use manual dispatch as a bypass.
 
-Keep app/build.gradle.kts at 0.0.1 / 20001 so the existing release identity guard remains closed. Keep CHANGELOG.md Unreleased and historical store metadata unchanged until the candidate is reviewed and reserved. No tag, CI dispatch, Android build, signature change, credential change, or publication is authorized by this preparation record. Preserve the existing signer, toolchain, APK-only contract and isolated signing.
+Set app/build.gradle.kts to 0.0.2 / 20002. Keep CHANGELOG.md Unreleased until actual publication; prepare release notes for the reserved code while preserving historical metadata. The manual workflow remains unchanged. No tag, CI dispatch, Android build, signature change, credential change or publication has been performed by this reservation. Preserve the existing signer, toolchain, APK-only contract and isolated signing.
 
 ## Additional dispatch safeguards (draft)
 
 The adapter requires a private, external JSON reservation record with the exact reviewed commit, versionName (0.0.2), versionCode, previous_max, all_channels_reviewed (true), and evidence_sha256 (lowercase SHA-256 of the independently retained evidence). The record is an operator attestation, not proof of history. Do not create it until the external audit is complete. State DB and reservation must be outside the checkout, in an owner-only directory, and dispatch requires explicit --authorized. The adapter delegates to the frozen original controller for preflight, remote planning, budget, persistent dispatch claims and reconciliation. No additional workflow or build is introduced.
 
-Local validation: the original 141 skill Python tests and nine reservation-gate unit tests passed. Adapter integration and actual authenticated checkout/plan/dispatch are not yet verified. No external channel evidence was established from the available files.
+Local validation: the original 141 skill Python tests and nine reservation-gate unit tests passed. Adapter integration and actual authenticated checkout/plan/dispatch are not yet verified. The external-channel high-water mark is established by the owner's attestation above; no historical offline binaries were independently inspected.
+
+## Reservation activation checks
+
+At allocation, GitHub showed no active Actions runs, no v0.0.2 tag, and the preparation PR was mergeable against the unchanged reviewed main. The frozen ZIP SHA-256 was recomputed. All 141 upstream Python tests and all nine reservation-gate tests passed again; the tested gate and test sources match their Git blob IDs. Actual Android tests, authenticated controller plan and device verification remain pending. The canonical effective version is app/build.gradle.kts. No separate version configuration is introduced.
