@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import com.example.ui.components.ReferenceTabs
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.ui.components.ReferenceAstronomyTools
+import com.example.ui.components.ReferenceObserverPosition
 import com.example.ui.components.ReferenceCycleGauge
 import com.example.ui.components.CosmicReferenceCard
 import com.example.ui.components.mainPanelItem
@@ -770,6 +771,9 @@ fun MoonObservatoryScreen(
                         }
                     }
                 }
+            }
+            if (referenceTab == 0) fullWidthItem("reference_observer_position") {
+                ReferenceObserverPosition(uiState)
             }
             if (referenceTab == 0) fullWidthItem("reference_astronomy_tools") {
                 ReferenceAstronomyTools(uiState)

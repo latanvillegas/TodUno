@@ -30,6 +30,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import com.example.domain.ConversionQuantity
 import com.example.domain.LunarAstronomer
+import com.example.domain.ObserverGeometry
 import com.example.domain.ReferenceTools
 import com.example.domain.ReferenceUnit
 import com.example.domain.ScientificCalculatorEngine
@@ -128,4 +129,59 @@ internal fun ReferenceAstronomyTools(state: SeleniaUiState) {
 private fun copyReference(context: Context, value: String) {
     (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
         ?.setPrimaryClip(ClipData.newPlainText("TodUno", value))
+}
+
+/** Manual observer coordinates are not sent to a service or added to persisted preferences. */
+@Composable
+internal fun ReferenceObserverPosition(state: SeleniaUiState) {
+    var latitudeRaw by rememberSaveable { mutableStateOf("") }
+    var longitudeRaw by rememberSaveable { mutableStateOf("") }
+    val latitude = ReferenceTools.parseNumber(latitudeRaw)?.takeIf { it in -90.0..90.0 }
+    val longitude = ReferenceTools.parseNumber(longitudeRaw)?.takeIf { it in -180.0..180.0 }
+    val info = state.selectedDayLunarInfo
+    val julianDay = LunarAstronomer.toJulianDay(info.date.year, info.date.month, info.date.day)
+    val position = if (latitude != null && longitude != null) {
+        val equatorial = ReferenceTools.equatorial(info.eclipticLongitudeDeg, info.eclipticLatitudeDeg, julianDay)
+        ObserverGeometry.horizontal(equatorial, info.distanceKm.toDouble(),
+            julianDay, latitude, longitude)
+    } else null
+    CosmicReferenceCard(Modifier.fillMaxWidth().testTag("reference_observer_position")) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Posición lunar local", style = MaterialTheme.typography.titleLarge)
+            Text(info.date.formatSpanishLong() + " · 12:00 UTC", color = MaterialTheme.colorScheme.secondary)
+            Text("Introduce tus coordenadas en grados decimales. Norte y este positivos; sur y oeste negativos.",
+                style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(value = latitudeRaw,
+                onValueChange = { if (it.length <= 64) latitudeRaw = it },
+                label = { Text("Latitud (−90° a 90°)") }, singleLine = true,
+                isError = latitudeRaw.isNotBlank() && latitude == null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                modifier = Modifier.fillMaxWidth().testTag("observer_latitude"))
+            OutlinedTextField(value = longitudeRaw,
+                onValueChange = { if (it.length <= 64) longitudeRaw = it },
+                label = { Text("Longitud (−180° a 180°)") }, singleLine = true,
+                isError = longitudeRaw.isNotBlank() && longitude == null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                modifier = Modifier.fillMaxWidth().testTag("observer_longitude"))
+            if (position != null) {
+                Text("Altura: %+.2f°".format(Locale.US, position.altitudeDegrees),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("observer_altitude"))
+                Text(position.azimuthDegrees?.let { "Azimut: %.2f°".format(Locale.US, it) }
+                    ?: "Azimut: indeterminado (dirección vertical)",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.testTag("observer_azimuth"))
+                Text(if (position.altitudeDegrees > 0.0) "Centro lunar sobre el horizonte geométrico"
+                    else if (position.altitudeDegrees < 0.0) "Centro lunar bajo el horizonte geométrico"
+                    else "Centro lunar en el horizonte geométrico")
+            } else {
+                Text("Introduce coordenadas válidas para calcular la posición.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text("Estimación topocéntrica a altura cero. Azimut desde el norte verdadero. Sin refracción, relieve ni predicción de visibilidad real.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { latitudeRaw = ""; longitudeRaw = "" }) { Text("Borrar coordenadas") }
+        }
+    }
 }
