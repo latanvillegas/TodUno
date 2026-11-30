@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TodUno-only preflight/plan adapter for the immutable 6.1.1 skill archive."""
+"""TodUno-only preflight/plan/dispatch adapter for the immutable 6.1.1 skill archive."""
 import argparse
 import hashlib
 import os
@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from toduno_release_gate import private_path, validate_reservation
 
 REPO = "latanvillegas/TodUno"
 ARCHIVE_SHA256 = "41542447c3abb66492ed2af4ad6a0c1a667187eddea6ea7fccf83e6823805976"
@@ -46,10 +47,25 @@ def main() -> int:
     p.add_argument("--root", type=Path, required=True)
     p.add_argument("--commit", required=True)
     p.add_argument("--budget", type=int, default=55)
-    p.add_argument("command", choices=("preflight", "plan"))
+    p.add_argument("--db", type=Path)
+    p.add_argument("--reservation", type=Path)
+    p.add_argument("--authorized", action="store_true")
+    p.add_argument("--run-id", type=int)
+    p.add_argument("command", choices=("preflight", "plan", "dispatch", "reconcile"))
     a = p.parse_args()
-    root = a.root.resolve(strict=True)
     try:
+        root = a.root.resolve(strict=True)
+        db = None
+        if a.command in ("dispatch", "reconcile"):
+            if a.db is None:
+                raise ValueError("Persistent private state database required")
+            db = private_path(a.db, root, existing=a.command == "reconcile")
+        if a.command == "dispatch":
+            if not a.authorized or a.reservation is None:
+                raise ValueError("Explicit dispatch authorization and reviewed reservation required")
+            validate_reservation(root, a.commit, a.reservation)
+        if a.command == "reconcile" and (a.run_id is None or a.run_id <= 0):
+            raise ValueError("Matching failed run ID required")
         with tempfile.TemporaryDirectory(prefix="toduno-controller-") as temp:
             work = Path(temp)
             prepare(a.skill, work)
@@ -58,9 +74,15 @@ def main() -> int:
                 env.pop(key, None)
             env["GH_PROMPT_DISABLED"] = "1"
             command = [sys.executable, "-E", "-s", str(work / "controller.py")]
-            subprocess.run(command + ["preflight", str(root), a.commit], env=env, check=True, cwd=work)
-            if a.command == "plan":
-                subprocess.run(command + ["plan", REPO, a.commit, "--budget", str(a.budget)], env=env, check=True, cwd=work)
+            if a.command == "reconcile":
+                subprocess.run(command + ["--db", str(db), "reconcile", REPO, a.commit, str(a.run_id)], env=env, check=True, cwd=work)
+            else:
+                subprocess.run(command + ["preflight", str(root), a.commit], env=env, check=True, cwd=work)
+                if a.command == "plan":
+                    subprocess.run(command + ["plan", REPO, a.commit, "--budget", str(a.budget)], env=env, check=True, cwd=work)
+                elif a.command == "dispatch":
+                    # The original controller repeats preflight, plans, claims and sends.
+                    subprocess.run(command + ["--db", str(db), "dispatch", REPO, a.commit, "--budget", str(a.budget), "--root", str(root), "--authorized"], env=env, check=True, cwd=work)
         return 0
     except (OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as exc:
         print(f"Compatibility preflight blocked: {type(exc).__name__}: {exc}", file=sys.stderr)
