@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import com.example.domain.MoonPhaseType
 import kotlin.math.PI
 import kotlin.math.abs
@@ -38,7 +40,7 @@ private val COORDINATE_RING_STROKE = Stroke(width = 1.3f)
 private data class RegolithMark(val x: Float, val y: Float, val radius: Float, val opacity: Float)
 private val REGOLITH_MARKS = run {
     val random = Random(6192)
-    List(320) {
+    List(180) {
         val angle = random.nextDouble() * 2.0 * PI
         val distance = sqrt(random.nextDouble()) * 0.91
         RegolithMark(
@@ -49,6 +51,35 @@ private val REGOLITH_MARKS = run {
         )
     }
 }
+
+// Multiscale relief: normalized, deterministic, illustrative and independent of display size.
+internal data class LunarReliefMark(
+    val x: Float, val y: Float, val radius: Float, val compression: Float, val angleDegrees: Float
+)
+
+internal fun generateLunarRelief(): List<LunarReliefMark> {
+    val random = Random(40219)
+    return List(96) {
+        val angle = random.nextDouble() * 2.0 * PI
+        val radial = sqrt(random.nextDouble()) * 0.90
+        val sizeFactor = random.nextDouble()
+        LunarReliefMark(
+            x = (cos(angle) * radial).toFloat(),
+            y = (sin(angle) * radial).toFloat(),
+            radius = (0.011 + 0.057 * sizeFactor * sizeFactor * sizeFactor).toFloat(),
+            compression = sqrt(1.0 - radial * radial).toFloat().coerceAtLeast(0.38f),
+            angleDegrees = Math.toDegrees(angle).toFloat()
+        )
+    }
+}
+
+private val LUNAR_RELIEF = generateLunarRelief()
+
+private data class ProjectedRelief(
+    val center: Offset, val boundsOrigin: Offset, val boundsSize: Size,
+    val rotationDegrees: Float, val rimStroke: Stroke, val litArcStart: Float,
+    val shadow: Color, val highlight: Color
+)
 
 // Precomputed 12-tick astrolabe ring angles (every 30 degrees)
 private val ASTROLABE_COS = FloatArray(12) { i -> cos(i * PI / 6.0).toFloat() }
@@ -163,6 +194,25 @@ fun RealisticMoonCanvas(
                     isNorthernHemisphere = isNorthernHemisphere
                 )
 
+                val orientation = if (isNorthernHemisphere) 1f else -1f
+                val effectiveWaxing = if (isNorthernHemisphere) sin(phaseAngle) >= 0.0 else sin(phaseAngle) < 0.0
+                val lightDirection = if (effectiveWaxing) 0f else 180f
+                val reliefContrast = 0.32f + 0.68f * abs(sin(phaseAngle)).toFloat()
+                // Build projection and paint data only when the draw cache is invalidated.
+                val projectedRelief = if (isLargeObservatoryMoon && showAmbientGlow) {
+                    LUNAR_RELIEF.map { mark ->
+                        val point = Offset(center.x + mark.x * radius * orientation,
+                            center.y + mark.y * radius * orientation)
+                        val r = mark.radius * radius
+                        val width = r * mark.compression
+                        val angle = mark.angleDegrees + if (isNorthernHemisphere) 0f else 180f
+                        ProjectedRelief(point, Offset(point.x - width, point.y - r),
+                            Size(width * 2f, r * 2f), angle, Stroke((r * 0.24f).coerceAtLeast(0.65f)),
+                            lightDirection - angle - 64f,
+                            Color(0xFF302D2B).copy(alpha = 0.29f * reliefContrast),
+                            litHighlightColor.copy(alpha = 0.44f * reliefContrast))
+                    }
+                } else emptyList()
                 val ringColor = litColor.copy(alpha = 0.30f)
                 val cardinalTickColor = litColor.copy(alpha = 0.65f)
                 val minorTickColor = coronaSecondaryColor.copy(alpha = 0.40f)
@@ -209,13 +259,15 @@ fun RealisticMoonCanvas(
                         center = center
                     )
 
-                    drawLunarMaria(
-                        center = center,
-                        radius = radius,
-                        alpha = 0.12f,
-                        isIlluminatedSide = false,
-                        litHighlightColor = litHighlightColor
-                    )
+                    rotate(if (isNorthernHemisphere) 0f else 180f, center) {
+                        drawLunarMaria(
+                            center = center,
+                            radius = radius,
+                            alpha = 0.12f,
+                            isIlluminatedSide = false,
+                            litHighlightColor = litHighlightColor
+                        )
+                    }
 
                     // 3. Illuminated spherical portion clipped to prebuilt terminator Path
                     clipPath(cachedLitPath) {
@@ -224,22 +276,35 @@ fun RealisticMoonCanvas(
                             radius = radius,
                             center = center
                         )
-                        drawLunarMaria(
-                            center = center,
-                            radius = radius,
-                            alpha = 0.24f,
-                            isIlluminatedSide = true,
-                            litHighlightColor = litHighlightColor
-                        )
+                        rotate(if (isNorthernHemisphere) 0f else 180f, center) {
+                            drawLunarMaria(
+                                center = center,
+                                radius = radius,
+                                alpha = 0.24f,
+                                isIlluminatedSide = true,
+                                litHighlightColor = litHighlightColor
+                            )
+                        }
                         if (isLargeObservatoryMoon && showAmbientGlow) {
-                            val orientation = if (isNorthernHemisphere) 1f else -1f
                             for (mark in REGOLITH_MARKS) {
                                 val point = Offset(center.x + mark.x * radius * orientation,
                                     center.y + mark.y * radius * orientation)
                                 val markRadius = mark.radius * radius
                                 drawCircle(Color(0xFF38332E).copy(alpha = mark.opacity), markRadius, point)
                                 drawCircle(litHighlightColor.copy(alpha = mark.opacity * .85f),
-                                    markRadius * .68f, Offset(point.x + markRadius * .28f, point.y + markRadius * .30f))
+                                    markRadius * .68f, Offset(point.x + markRadius * .28f * (if (effectiveWaxing) 1f else -1f),
+                                        point.y + markRadius * .30f))
+                            }
+                            for (crater in projectedRelief) {
+                                rotate(crater.rotationDegrees, crater.center) {
+                                    drawOval(color = crater.shadow, topLeft = crater.boundsOrigin, size = crater.boundsSize)
+                                    drawArc(color = crater.highlight, startAngle = crater.litArcStart,
+                                        sweepAngle = 128f, useCenter = false, topLeft = crater.boundsOrigin,
+                                        size = crater.boundsSize, style = crater.rimStroke)
+                                    drawArc(color = crater.shadow, startAngle = crater.litArcStart + 180f,
+                                        sweepAngle = 128f, useCenter = false, topLeft = crater.boundsOrigin,
+                                        size = crater.boundsSize, style = crater.rimStroke)
+                                }
                             }
                         }
                     }
