@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.components.ReferenceTabs
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.ui.components.ReferenceAstronomyTools
+import com.example.ui.components.ReferenceConverter
 import com.example.ui.components.CosmicReferenceCard
 import com.example.ui.components.mainPanelItem
 import com.example.ui.components.sidePanelItem
@@ -203,13 +207,20 @@ private fun ScientificCalculatorContent(
     }
 
     val isInv = uiState.isInverseTrigMode
+    var referenceTab by rememberSaveable { mutableStateOf(0) }
 
     PremiumDashboard(tag = "calculator_dashboard", spacing = 12.dp, referencePanels = true) {
         fullWidthItem("calculator_heading") {
-            PremiumSectionHeader(stringResource(R.string.premium_calculator_title), stringResource(R.string.premium_calculator_subtitle))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PremiumSectionHeader(stringResource(R.string.premium_calculator_title), stringResource(R.string.premium_calculator_subtitle))
+                ReferenceTabs(listOf("Científica", "Astronómica", "Conversor"), referenceTab,
+                    "calculator_reference_tab") { referenceTab = it }
+            }
         }
+        if (referenceTab == 1) mainPanelItem("astronomical_calculator") { ReferenceAstronomyTools(uiState) }
+        if (referenceTab == 2) mainPanelItem("unit_converter") { ReferenceConverter() }
         // 1. Expression & Result Display Screen (tap result to copy)
-        mainPanelItem("calc_controls") {
+        if (referenceTab == 0) mainPanelItem("calc_controls") {
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(
                 colors = CardDefaults.cardColors(

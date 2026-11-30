@@ -89,14 +89,24 @@ internal fun TodUnoSettingsDialog(
                 }
                 if (showAbout) {
                     PremiumDashboard(tag = "about_dashboard", allowTwoPane = false) {
-                        fullWidthItem("about_content") { TodUnoAboutContent() }
+                        fullWidthItem("about_content") {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ReferenceTabs(listOf("Preferencias", "Acerca de"), 1,
+                                    "settings_reference_tab") { if (it == 0) showAbout = false }
+                                TodUnoAboutContent()
+                            }
+                        }
                     }
                 } else {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                       val wide = referencePanelCount(maxWidth.value, LocalDensity.current.fontScale) == 5
                       PremiumDashboard(tag = "settings_content", horizontalPadding = 4.dp, referencePanels = true) {
                         fullWidthItem("settings_heading") {
-                            PremiumSectionHeader(stringResource(R.string.premium_settings_title), stringResource(R.string.premium_settings_subtitle))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PremiumSectionHeader(stringResource(R.string.premium_settings_title), stringResource(R.string.premium_settings_subtitle))
+                                ReferenceTabs(listOf("Preferencias", "Acerca de"), 0,
+                                    "settings_reference_tab") { if (it == 1) showAbout = true }
+                            }
                         }
                         mainPanelItem("settings_preferences") {
                           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

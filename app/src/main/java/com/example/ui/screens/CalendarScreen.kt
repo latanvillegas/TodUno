@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.ReferenceTabs
 import androidx.compose.material3.LinearProgressIndicator
 import com.example.ui.components.CosmicReferenceCard
 import com.example.ui.components.mainPanelItem
@@ -150,6 +151,7 @@ fun CalendarScreen(
     val haptic = LocalHapticFeedback.current
     val hapticsEnabled = LocalAppHaptics.current
     val ioScope = rememberCoroutineScope()
+    var referenceTab by rememberSaveable { mutableIntStateOf(0) }
 
     var showMonthYearPicker by rememberSaveable { mutableStateOf(false) }
     var showAllNotesDialog by rememberSaveable { mutableStateOf(false) }
@@ -289,10 +291,15 @@ fun CalendarScreen(
     ) {
         PremiumDashboard(tag = "calendar_screen_list", referencePanels = true) {
             fullWidthItem("calendar_heading") {
-                PremiumSectionHeader(stringResource(R.string.premium_calendar_title), stringResource(R.string.premium_calendar_subtitle))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PremiumSectionHeader(stringResource(R.string.premium_calendar_title), stringResource(R.string.premium_calendar_subtitle))
+                    ReferenceTabs(listOf("Calendario", "Ciclo", "Eventos", "Notas", "Respaldo"),
+                        referenceTab, "calendar_reference_tab") { referenceTab = it }
+                }
             }
+            if (referenceTab == 1) fullWidthItem("focused_cycle") { ReferenceCalendarCycle(uiState) }
             // 1. Month Header Bar + "Hoy" button
-            mainPanelItem("month_header_grid") {
+            if (referenceTab == 0) mainPanelItem("month_header_grid") {
               Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CosmicReferenceCard(
                     colors = CardDefaults.cardColors(
@@ -482,7 +489,7 @@ fun CalendarScreen(
             }
 
             // 3. Personal Notes & Agenda for Selected Day (Create, Edit, Custom HH:mm Reminder & Search All)
-            sidePanelItem("notes_card") {
+            if (referenceTab == 0 || referenceTab == 3) sidePanelItem("notes_card") {
               Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ReferenceSelectedDate(uiState, onJumpToToday)
                 CosmicReferenceCard(
@@ -737,7 +744,7 @@ fun CalendarScreen(
             }
 
             // 2. Month Major Lunar Milestones Strip
-            if (uiState.monthMilestones.isNotEmpty()) {
+            if ((referenceTab == 0 || referenceTab == 2) && uiState.monthMilestones.isNotEmpty()) {
                 fullWidthItem("month_milestones") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -766,15 +773,15 @@ fun CalendarScreen(
                 }
             }
 
-            mainPanelItem("calendar_upcoming_phases") {
+            if (referenceTab in 0..2) mainPanelItem("calendar_upcoming_phases") {
                 ReferenceCalendarPhases(uiState, onSelectDate)
             }
-            sidePanelItem("calendar_celestial_events") {
+            if (referenceTab == 0 || referenceTab == 2) sidePanelItem("calendar_celestial_events") {
                 ReferenceCalendarEvents(uiState, onSelectDate)
             }
 
             // 4. Zero-Permission Local JSON Backup & Restore (Storage Access Framework)
-            fullWidthItem("local_backup_card") {
+            if (referenceTab == 0 || referenceTab == 4) fullWidthItem("local_backup_card") {
                 CosmicReferenceCard(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface

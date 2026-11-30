@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.res.stringResource
@@ -189,6 +193,23 @@ internal fun ReferenceCycleGauge(state: SeleniaUiState, modifier: Modifier = Mod
                 Text(stringResource(R.string.reference_cycle_label), textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ReferenceTabs(labels: List<String>, selected: Int, tag: String, onSelect: (Int) -> Unit) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        labels.forEachIndexed { index, label ->
+            FilterChip(selected = selected == index, onClick = { onSelect(index) },
+                label = { Text(label) },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("${tag}_$index"))
         }
     }
 }

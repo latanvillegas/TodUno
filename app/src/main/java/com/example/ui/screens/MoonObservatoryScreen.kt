@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.ReferenceTabs
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.ui.components.ReferenceAstronomyTools
 import com.example.ui.components.ReferenceCycleGauge
 import com.example.ui.components.CosmicReferenceCard
 import com.example.ui.components.mainPanelItem
@@ -115,6 +118,7 @@ fun MoonObservatoryScreen(
     val haptic = LocalHapticFeedback.current
     val hapticsEnabled = LocalAppHaptics.current
     var dragAccumulatedX by remember { mutableFloatStateOf(0f) }
+    var referenceTab by rememberSaveable { mutableStateOf(0) }
 
     val lunarAlertsPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -155,10 +159,14 @@ fun MoonObservatoryScreen(
     ) {
         PremiumDashboard(tag = "moon_observatory_list", referencePanels = true) {
             fullWidthItem("moon_heading") {
-                PremiumSectionHeader(stringResource(R.string.premium_moon_title), stringResource(R.string.premium_moon_subtitle))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PremiumSectionHeader(stringResource(R.string.premium_moon_title), stringResource(R.string.premium_moon_subtitle))
+                    ReferenceTabs(listOf("Luna", "Ciclo lunar", "Eventos"), referenceTab,
+                        "moon_reference_tab") { referenceTab = it }
+                }
             }
             // 1. Hero Realistic Selenite Lunar Sphere & Interactive Date Stepper
-            mainPanelItem("hero_moon") {
+            if (referenceTab == 0) mainPanelItem("hero_moon") {
                 CosmicReferenceCard(
                     shape = MaterialTheme.shapes.extraLarge,
                     colors = CardDefaults.cardColors(
@@ -424,7 +432,7 @@ fun MoonObservatoryScreen(
             }
 
             // 2. 8-Phase Interactive Synodic Cycle Strip
-            sidePanelItem("synodic_strip") {
+            if (referenceTab == 0 || referenceTab == 1) sidePanelItem("synodic_strip") {
                 CosmicReferenceCard(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = MaterialTheme.shapes.large,
@@ -499,7 +507,7 @@ fun MoonObservatoryScreen(
             }
 
             // 3. 100% Real Global Astronomical Telemetry Grid (6 cards — zero simulated horizon guesses)
-            mainPanelItem("telemetry_grid") {
+            if (referenceTab == 0) mainPanelItem("telemetry_grid") {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.testTag("moon_telemetry_grid")
@@ -569,7 +577,7 @@ fun MoonObservatoryScreen(
             }
 
             // 4. Upcoming 4 Major Phases (exact Meeus Ch. 49 dates)
-            sidePanelItem("upcoming_phases") {
+            if (referenceTab in 0..2) sidePanelItem("upcoming_phases") {
                 CosmicReferenceCard(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = MaterialTheme.shapes.large,
@@ -645,7 +653,7 @@ fun MoonObservatoryScreen(
             }
 
             // 5. Dynamically Computed Supermoons & Solar/Lunar Eclipses (Meeus Ch. 54 — any year/century)
-            if (uiState.upcomingCelestialEvents.isNotEmpty()) {
+            if (referenceTab != 1 && uiState.upcomingCelestialEvents.isNotEmpty()) {
                 fullWidthItem("celestial_events") {
                     CosmicReferenceCard(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -761,6 +769,12 @@ fun MoonObservatoryScreen(
                         }
                     }
                 }
+            }
+            if (referenceTab == 0) fullWidthItem("reference_astronomy_tools") {
+                ReferenceAstronomyTools(uiState)
+            }
+            if (referenceTab == 2 && uiState.upcomingCelestialEvents.isEmpty()) fullWidthItem("events_empty") {
+                Text(stringResource(R.string.reference_no_events))
             }
         }
     }
