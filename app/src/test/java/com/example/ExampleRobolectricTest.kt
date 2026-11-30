@@ -241,10 +241,9 @@ class ExampleRobolectricTest {
 
         // Verify Customizable World Clock starts empty with zero pre-populated cities,
         // allows the user to add a city, and returns to empty when removed.
-        composeTestRule.onNodeWithTag("world_clock_list")
-            .performScrollToNode(hasTestTag("world_clocks_card"))
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("world_clocks_empty_state").assertIsDisplayed()
+        assertEquals(emptyList<String>(), vm.uiState.value.selectedWorldCityIds)
+        assertDashboardNodeVisible("world_clock_list", "world_clocks_empty_state")
+        assertDashboardNodeVisible("world_clock_list", "manage_world_cities_button")
 
         composeTestRule.onNodeWithTag("manage_world_cities_button").performClick()
         composeTestRule.waitForIdle()
@@ -255,19 +254,29 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("world_cities_dialog_done").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("world_clock_list")
-            .performScrollToNode(androidx.compose.ui.test.hasTestTag("world_clocks_card"))
-        composeTestRule.onNodeWithTag("world_city_row_America/Lima").assertIsDisplayed()
+        assertEquals(listOf("America/Lima"), vm.uiState.value.selectedWorldCityIds)
+        assertDashboardNodeVisible("world_clock_list", "world_city_row_America/Lima")
+        assertDashboardNodeVisible("world_clock_list", "remove_world_city_America/Lima")
 
         composeTestRule.onNodeWithTag("remove_world_city_America/Lima").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("world_clocks_empty_state").assertIsDisplayed()
+        // The lazy grid can retain a scroll offset when its last card changes height.
+        // Verify the actual state separately, then scroll to the replacement child.
+        assertEquals(emptyList<String>(), vm.uiState.value.selectedWorldCityIds)
+        assertDashboardNodeVisible("world_clock_list", "world_clocks_empty_state")
+        composeTestRule.onNodeWithTag("world_city_row_America/Lima").assertDoesNotExist()
 
         composeTestRule.onNodeWithTag("nav_tab_calculator").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("calc_result_display").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("calc_inv_chip").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("calc_copy_chip").assertIsDisplayed()
+        assertDashboardNodeVisible("calculator_dashboard", "calc_result_display")
+        assertDashboardNodeVisible("calculator_dashboard", "calc_inv_chip")
+        assertDashboardNodeVisible("calculator_dashboard", "calc_copy_chip")
+    }
+
+    private fun assertDashboardNodeVisible(dashboardTag: String, nodeTag: String) {
+        composeTestRule.onNodeWithTag(dashboardTag).performScrollToNode(hasTestTag(nodeTag))
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(nodeTag).performScrollTo().assertIsDisplayed()
     }
 
     @Test
