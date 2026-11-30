@@ -1,10 +1,48 @@
 // Defense in depth; not a sandbox for untrusted build logic.
-gradle.taskGraph.whenReady { graph ->
-    def forbidden = graph.allTasks.findAll { t ->
-        def name = t.path.toLowerCase(java.util.Locale.ROOT)
-        name.contains('debug') || name.contains('androidtest') ||
-            (t.name ==~ /(?i)bundle(?:[A-Za-z0-9]*Release)?/)
+// These two AGP tasks process native symbols/metadata of the RELEASE variant.
+// Keep the exception scoped to the exact task paths reported by run 46364213645.
+def releaseSymbolTasks = [
+    ':app:stripReleaseDebugSymbols',
+    ':app:mergeReleaseNativeDebugMetadata'
+] as Set
+
+def isForbidden = { String path, String taskName ->
+    def name = path.toLowerCase(java.util.Locale.ROOT)
+    (name.contains('debug') && !releaseSymbolTasks.contains(path)) ||
+        name.contains('androidtest') ||
+        (taskName ==~ /(?i)bundle(?:[A-Za-z0-9]*Release)?/)
+}
+
+// Exercise the actual predicate before checking the real Gradle task graph.
+// No additional Gradle invocation, variant, or Android artifact is produced.
+def policyCases = [
+    ':app:stripReleaseDebugSymbols': false,
+    ':app:mergeReleaseNativeDebugMetadata': false,
+    ':app:testReleaseUnitTest': false,
+    ':app:lintRelease': false,
+    ':app:assembleRelease': false,
+    ':app:assembleDebug': true,
+    ':app:testDebugUnitTest': true,
+    ':app:compileDebugKotlin': true,
+    ':app:stripDebugDebugSymbols': true,
+    ':app:mergeDebugNativeDebugMetadata': true,
+    ':app:assembleReleaseAndroidTest': true,
+    ':app:connectedReleaseAndroidTest': true,
+    ':app:bundleRelease': true,
+    ':app:bundle': true,
+    ':app:bundlePaidRelease': true,
+    ':other:stripReleaseDebugSymbols': true,
+    ':app:stripReleaseDebugSymbolsExtra': true,
+    ':app:bundleReleaseClassesToRuntimeJar': false
+]
+policyCases.each { path, expected ->
+    if (isForbidden(path, path.tokenize(':').last()) != expected) {
+        throw new GradleException('Release task policy regression: ' + path)
     }
+}
+
+gradle.taskGraph.whenReady { graph ->
+    def forbidden = graph.allTasks.findAll { t -> isForbidden(t.path, t.name) }
     if (!forbidden.isEmpty()) {
         throw new GradleException('Forbidden Android tasks: ' + forbidden.collect { it.path }.join(', '))
     }
