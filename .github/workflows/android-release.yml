@@ -82,6 +82,7 @@ jobs:
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           test -s "$apk"
           test "$(find app/build/outputs/apk/release -type f -name '*.apk' | wc -l)" -eq 1
+          PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH" python3 scripts/verify_release.py --apk "$apk" --expected-package com.aistudio.selenialunar.kxmpzq --expected-version "$(python3 scripts/release_identity.py versionName)" --expected-version-code "$(python3 scripts/release_identity.py versionCode)" --manifest-only
           sha=$(sha256sum "$apk" | cut -d ' ' -f 1)
           openssl cms -encrypt -binary -aes-256-gcm -in "$apk" -outform DER -out "$RUNNER_TEMP/release-transfer.cms" .github/release-tools/transport-cert.pem
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
