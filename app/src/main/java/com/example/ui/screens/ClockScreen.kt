@@ -965,7 +965,7 @@ private fun WorldCityClockRow(
                 text = snapshot.formattedTime,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = accentColor
+                color = if (LocalAppDarkTheme.current) accentColor else MaterialTheme.colorScheme.primary
             )
 
             IconButton(

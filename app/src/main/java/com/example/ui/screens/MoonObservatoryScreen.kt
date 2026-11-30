@@ -162,7 +162,7 @@ fun MoonObservatoryScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pointerInput(uiState.selectedDate) {
+                        .pointerInput(uiState.selectedDate, hapticsEnabled) {
                             detectHorizontalDragGestures(
                                 onDragStart = { dragAccumulatedX = 0f },
                                 onDragEnd = {
@@ -789,7 +789,7 @@ private fun AstronomicalPhenomenonBadge(
             text = text,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = accentColor,
+            color = if (LocalAppDarkTheme.current) accentColor else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }

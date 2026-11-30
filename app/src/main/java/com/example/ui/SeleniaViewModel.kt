@@ -73,9 +73,6 @@ internal fun currentMonotonicMs(): Long {
 
 @Immutable
 data class SeleniaUiState(
-    val appearanceMode: AppearanceMode = AppearanceMode.DARK,
-    val animationsEnabled: Boolean = true,
-    val hapticsEnabled: Boolean = true,
     val currentDestination: AppDestination = AppDestination.CALENDAR,
     val today: SimpleDate = LunarAstronomer.today(),
     val selectedDate: SimpleDate = LunarAstronomer.today(),
@@ -117,7 +114,10 @@ data class SeleniaUiState(
     val expression: String = "",
     val liveResultPreview: String = "0",
     val lastAnswer: String = "0",
-    val calculationHistory: List<CalculationRecord> = emptyList()
+    val calculationHistory: List<CalculationRecord> = emptyList(),
+    val appearanceMode: AppearanceMode = AppearanceMode.DARK,
+    val animationsEnabled: Boolean = true,
+    val hapticsEnabled: Boolean = true
 ) {
     fun computeStopwatchElapsedMs(nowMonoMs: Long = currentMonotonicMs()): Long {
         return if (stopwatchRunning) {

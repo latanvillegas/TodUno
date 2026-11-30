@@ -5,7 +5,9 @@
 - Adaptive dashboards for calendar, lunar observatory, clock and calculator; preserve compact layouts and use two columns at sufficiently wide content widths.
 - Refined dark surfaces and navigation, localized module headings, and grouped full-screen settings with actual installed version and support links.
 - Preserve all original calculator key colors, existing behavior and data formats.
-- Added adaptive-layout and expanded-calculator regression tests. Android execution and device visual validation are pending. No new APK or version reservation yet.
+- Persisted dark, light and system appearance, navigation/form animations and control haptic preferences; calculator colors remain fixed.
+- Deterministic illustrative regolith texture on the large Moon and compact/full widgets selected by host dimensions, without increasing refresh frequency.
+- Added adaptive-layout, appearance, backup, widget and expanded-calculator regression tests. Android execution and device visual validation are pending. No new APK or version reservation yet.
 
 ## 0.0.2 Foundation — signed candidate (2026-11-30, not published)
 

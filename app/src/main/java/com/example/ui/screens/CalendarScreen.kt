@@ -297,7 +297,7 @@ fun CalendarScreen(
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pointerInput(uiState.displayYear, uiState.displayMonth) {
+                        .pointerInput(uiState.displayYear, uiState.displayMonth, hapticsEnabled) {
                             detectHorizontalDragGestures(
                                 onDragStart = { dragAccumulatedX = 0f },
                                 onDragEnd = {
