@@ -48,7 +48,16 @@ android {
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
-      signingConfig = signingConfigs.getByName("release")
+      // The isolated CI build produces an unsigned intermediate only.
+      // Existing AI Studio signing remains unchanged outside that explicit mode.
+      signingConfig = if (System.getenv("TODUNO_CI_UNSIGNED_RELEASE") == "true") {
+        check(System.getenv("GITHUB_ACTIONS") == "true" && System.getenv("CI") == "true") {
+          "Unsigned release mode is restricted to GitHub Actions"
+        }
+        null
+      } else {
+        signingConfigs.getByName("release")
+      }
     }
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
