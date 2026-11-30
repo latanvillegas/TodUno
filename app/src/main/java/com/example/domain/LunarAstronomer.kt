@@ -160,7 +160,8 @@ data class LunarDayInfo(
     val isExactMajorPhaseDay: Boolean,
     val isSupermoon: Boolean = false,
     val lunarEclipseKind: LunarEclipseKind = LunarEclipseKind.NONE,
-    val solarEclipseKind: SolarEclipseKind = SolarEclipseKind.NONE
+    val solarEclipseKind: SolarEclipseKind = SolarEclipseKind.NONE,
+    val majorPhaseJulianDayUt: Double? = null
 )
 
 @Immutable
@@ -324,25 +325,48 @@ object LunarAstronomer {
     private fun cosDeg(deg: Double): Double = cos(deg * DEG_TO_RAD)
 
     /**
-     * Approximate Terrestrial Time minus Universal Time (Delta-T = TT - UTC) in days
+     * Approximate Terrestrial Time minus UT1 (Delta-T = TT - UT1) in days
      * using NASA Espenak & Meeus polynomial approximations.
      */
-    private fun estimateDeltaTDays(decimalYear: Double): Double {
-        val deltaTSeconds = when {
-            decimalYear < 2005.0 -> {
-                val t = decimalYear - 2000.0
-                63.86 + 0.3345 * t - 0.060374 * t * t
-            }
-            decimalYear <= 2050.0 -> {
-                val t = decimalYear - 2000.0
-                62.92 + 0.32217 * t + 0.005589 * t * t
-            }
+    private fun estimateDeltaTDays(decimalYear: Double): Double =
+        estimateDeltaTSeconds(decimalYear) / 86400.0
+
+    // Espenak & Meeus piecewise polynomials; future values are predictions.
+    // https://eclipse.gsfc.nasa.gov/LEcat5/deltatpoly.html
+    internal fun estimateDeltaTSeconds(y: Double): Double {
+        require(y.isFinite())
+        fun polynomial(t: Double, vararg coefficients: Double): Double {
+            var value = 0.0
+            for (i in coefficients.lastIndex downTo 0) value = value * t + coefficients[i]
+            return value
+        }
+        return when {
+            y < -500.0 -> polynomial((y - 1820.0) / 100.0, -20.0, 0.0, 32.0)
+            y < 500.0 -> polynomial(y / 100.0, 10583.6, -1014.41, 33.78311,
+                -5.952053, -0.1798452, 0.022174192, 0.0090316521)
+            y < 1600.0 -> polynomial((y - 1000.0) / 100.0, 1574.2, -556.01,
+                71.23472, 0.319781, -0.8503463, -0.005050998, 0.0083572073)
+            y < 1700.0 -> polynomial(y - 1600.0, 120.0, -0.9808, -0.01532, 1.0 / 7129.0)
+            y < 1800.0 -> polynomial(y - 1700.0, 8.83, 0.1603, -0.0059285,
+                0.00013336, -1.0 / 1174000.0)
+            y < 1860.0 -> polynomial(y - 1800.0, 13.72, -0.332447, 0.0068612,
+                0.0041116, -0.00037436, 0.0000121272, -0.0000001699, 0.000000000875)
+            y < 1900.0 -> polynomial(y - 1860.0, 7.62, 0.5737, -0.251754,
+                0.01680668, -0.0004473624, 1.0 / 233174.0)
+            y < 1920.0 -> polynomial(y - 1900.0, -2.79, 1.494119, -0.0598939,
+                0.0061966, -0.000197)
+            y < 1941.0 -> polynomial(y - 1920.0, 21.20, 0.84493, -0.076100, 0.0020936)
+            y < 1961.0 -> polynomial(y - 1950.0, 29.07, 0.407, -1.0 / 233.0, 1.0 / 2547.0)
+            y < 1986.0 -> polynomial(y - 1975.0, 45.45, 1.067, -1.0 / 260.0, -1.0 / 718.0)
+            y < 2005.0 -> polynomial(y - 2000.0, 63.86, 0.3345, -0.060374,
+                0.0017275, 0.000651814, 0.00002373599)
+            y < 2050.0 -> polynomial(y - 2000.0, 62.92, 0.32217, 0.005589)
             else -> {
-                val u = (decimalYear - 1820.0) / 100.0
-                -20.0 + 32.0 * u * u
+                val u = (y - 1820.0) / 100.0
+                val adjustment = if (y < 2150.0) 0.5628 * (2150.0 - y) else 0.0
+                -20.0 + 32.0 * u * u - adjustment
             }
         }
-        return deltaTSeconds / 86400.0
     }
 
     /**
@@ -661,37 +685,13 @@ object LunarAstronomer {
         val totalMinutes = ((dayFrac * 1440.0).roundToInt() % 1440 + 1440) % 1440
         val hh = totalMinutes / 60
         val mm = totalMinutes % 60
-        return "%02d:%02d UTC".format(Locale.US, hh, mm)
+        val roundedJd = floor((jdUtc + 0.5) * 1440.0 + 0.5) / 1440.0 - 0.5
+        return "%s %02d:%02d UT".format(Locale.US, fromJulianDay(roundedJd).storageKey, hh, mm)
     }
 
-    private fun describeSolarEclipseVisibility(jdMaxUtc: Double, gamma: Double): String {
-        val dayFrac = (jdMaxUtc + 0.5) - floor(jdMaxUtc + 0.5)
-        val subSolarLon = norm180((0.5 - dayFrac) * 360.0)
-        val latBand = when {
-            gamma > 0.55 -> "Latitudes boreales"
-            gamma < -0.55 -> "Latitudes australes"
-            else -> "Franja tropical y templada"
-        }
-        val lonSector = when {
-            subSolarLon in -45.0..45.0 -> "Europa, África y Atlántico"
-            subSolarLon in 45.0..135.0 -> "Asia, Índico y Oceanía"
-            subSolarLon in -135.0..-45.0 -> "América y Atlántico"
-            else -> "Pacífico, Asia Oriental y América"
-        }
-        return "$latBand • $lonSector (Máx. ${formatUtcTimeFromJd(jdMaxUtc)})"
-    }
-
-    private fun describeLunarEclipseVisibility(jdMaxUtc: Double): String {
-        val dayFrac = (jdMaxUtc + 0.5) - floor(jdMaxUtc + 0.5)
-        val subLunarLon = norm180((0.0 - dayFrac) * 360.0)
-        val nightHemisphere = when {
-            subLunarLon in -45.0..45.0 -> "Europa, África y Atlántico"
-            subLunarLon in 45.0..135.0 -> "Asia, Índico y Oceanía"
-            subLunarLon in -135.0..-45.0 -> "América y Atlántico"
-            else -> "Pacífico, América y Asia Oriental"
-        }
-        return "Hemisferio nocturno: $nightHemisphere (Máx. ${formatUtcTimeFromJd(jdMaxUtc)})"
-    }
+    // A global maximum is not a topocentric visibility calculation.
+    private fun describeEclipseVisibility(jdMaxUt: Double): String =
+        "Máx. estimado: ${formatUtcTimeFromJd(jdMaxUt)} • Visibilidad local no calculada"
 
     fun getLunarInfo(date: SimpleDate): LunarDayInfo {
         val key = date.toPackedKey()
@@ -820,6 +820,7 @@ object LunarAstronomer {
         // Exact major phase detection & true lunar age via Meeus Ch. 49
         val kApprox = floor((jdUtcNoon - MEEUS_EPOCH_NEW_MOON_JDE) / SYNODIC_MONTH_DAYS).toInt()
         var exactMajorQuarter: Int? = null
+        var majorPhaseJulianDayUt: Double? = null
         var matchedLunationK: Int = kApprox
         var latestPrecedingNewMoonJd = jdUtcNoon
         var foundPrecedingNewMoon = false
@@ -837,6 +838,7 @@ object LunarAstronomer {
                 val qJd = if (q == 0) nmJd else computeExactPhaseJdUtc(k, q)
                 if (fromJulianDay(qJd) == date) {
                     exactMajorQuarter = q
+                    majorPhaseJulianDayUt = qJd
                     matchedLunationK = k
                     if (q == 0) {
                         sameDayNewMoonJd = qJd
@@ -902,7 +904,8 @@ object LunarAstronomer {
             isExactMajorPhaseDay = isExactMajor,
             isSupermoon = isSupermoon,
             lunarEclipseKind = lunarEclipseKind,
-            solarEclipseKind = solarEclipseKind
+            solarEclipseKind = solarEclipseKind,
+            majorPhaseJulianDayUt = majorPhaseJulianDayUt
         )
     }
 
@@ -1003,8 +1006,8 @@ object LunarAstronomer {
                     SolarEclipseKind.HYBRID ->
                         "Eclipse Solar Híbrido" to "Transición anular-total a lo largo de la franja central"
                     SolarEclipseKind.PARTIAL -> {
-                        val pct = (solarEclipse.partialMagnitude * 100.0).roundToInt().coerceIn(1, 99)
-                        "Eclipse Solar Parcial" to "Ocultación solar máxima del $pct% en penumbra"
+                        val magnitude = "%.3f".format(Locale.US, solarEclipse.partialMagnitude)
+                        "Eclipse Solar Parcial" to "Magnitud máxima estimada: $magnitude (fracción del diámetro solar)"
                     }
                     SolarEclipseKind.NONE -> "" to ""
                 }
@@ -1014,7 +1017,7 @@ object LunarAstronomer {
                         kind = CelestialEventKind.SOLAR_ECLIPSE,
                         title = title,
                         subtitle = subtitle,
-                        visibilityRegion = describeSolarEclipseVisibility(solarEclipse.jdMaxUtc, solarEclipse.gamma),
+                        visibilityRegion = describeEclipseVisibility(solarEclipse.jdMaxUtc),
                         phaseType = MoonPhaseType.NEW_MOON
                     )
                 }
@@ -1057,7 +1060,7 @@ object LunarAstronomer {
                         kind = CelestialEventKind.LUNAR_ECLIPSE,
                         title = baseTitle,
                         subtitle = mergedSubtitle,
-                        visibilityRegion = describeLunarEclipseVisibility(lunarEclipse.jdMaxUtc),
+                        visibilityRegion = describeEclipseVisibility(lunarEclipse.jdMaxUtc),
                         phaseType = MoonPhaseType.FULL_MOON
                     )
                 } else if (isSupermoon) {
@@ -1068,7 +1071,7 @@ object LunarAstronomer {
                             kind = CelestialEventKind.SUPERMOON,
                             title = "Superluna de Perigeo",
                             subtitle = "Distancia geocéntrica: ${fullInfo.distanceKm} km • Ø ${"%.1f".format(Locale.US, fullInfo.angularDiameterArcmin)}′",
-                            visibilityRegion = "Visible globalmente durante toda la noche",
+                            visibilityRegion = "Visibilidad según horizonte y condiciones locales",
                             phaseType = MoonPhaseType.FULL_MOON
                         )
                     }
