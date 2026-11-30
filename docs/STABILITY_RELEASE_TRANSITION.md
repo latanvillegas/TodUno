@@ -31,3 +31,5 @@ Required external configuration (managed privately by the authorized owner):
 
 The public certificate is intentionally not fabricated. Preflight fails closed
 while it is absent. No debug or AAB fallback is permitted.
+
+Integration follow-up: the dependency-review action was moved into the manual build job with explicit baseline and head SHAs; the skill runtime inventory init script is invoked in the same Release Gradle command. No additional jobs or automatic triggers. The check and inventory remain pending actual CI evidence.

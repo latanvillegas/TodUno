@@ -52,6 +52,14 @@ jobs:
           validate-wrappers: true
           cache-read-only: false
           dependency-graph: disabled
+      - name: Review newly introduced dependency vulnerabilities
+        uses: actions/dependency-review-action@05fe4576374b728f0c523d6a13d64c25081e0803 # v4.8.3
+        with:
+          base-ref: '6f1a2716c2074111934aad0ab462bc8701952b71'
+          head-ref: ${{ github.sha }}
+          fail-on-severity: high
+          comment-summary-in-pr: never
+          warn-only: false
       - name: Test verification tooling
         run: python3 -m unittest discover -s scripts/tests -v
       - name: Require a new release identity
@@ -66,7 +74,7 @@ jobs:
           set -euo pipefail
           cp .env.example .env
           chmod +x ./gradlew
-          ./gradlew --no-daemon --no-configuration-cache --build-cache --init-script .github/release-tools/release-only.init.gradle :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+          ./gradlew --no-daemon --no-configuration-cache --build-cache --init-script .github/release-tools/release-only.init.gradle --init-script .github/release-tools/release-inventory.init.gradle :app:releaseDependencyInventory :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
       - name: Encrypt unsigned release intermediate
         id: transfer
         run: |

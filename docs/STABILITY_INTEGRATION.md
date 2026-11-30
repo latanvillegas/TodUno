@@ -9,7 +9,7 @@ Proposed 0.1.0 (MINOR) instead of initial 0.0.2 PATCH because Settings and About
 
 ## Release gates
 - Do not create a main-targeted PR while its active workflow executes Debug tasks.
-- Review source and workflow pins, dependency review replacement and resolved runtime inventory; verify Gradle wrapper.
+- Review source and workflow pins, verify Gradle wrapper, and check GitHub dependency graph availability. The existing high-severity dependency review action now compares the exact baseline and candidate SHAs within the manual build job; no new job or automatic trigger. The skill runtime inventory task runs in the same Gradle invocation. Both remain unexecuted; graph coverage and actual inventory must be reviewed before distribution.
 - Configure protected android-release environment restricted to reviewed default branch. Commit only transport public certificate. Use existing production credentials as ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS (upload), ANDROID_KEY_PASSWORD; distinct ANDROID_TRANSPORT_PRIVATE_KEY. Independently verify ANDROID_RELEASE_CERT_SHA256 against previously distributed APK. Never rotate production key.
 - Run skill controller with complete reviewed checkout, active-run and exact-commit budget checks; dispatch only authorized default-branch commit. No automatic publication.
 - All Android tests, lint, signed APK verification, device upgrade/data, real alarms, TalkBack and performance are pending. Earlier Python tests mocked Android tools. Host-test Compose manifest added to test classpath, not runtime. Verify package contents.
