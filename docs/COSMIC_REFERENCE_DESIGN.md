@@ -1,0 +1,25 @@
+# Visual contract — owner-supplied Cosmic Premium references
+
+Baseline signed candidate 0.0.3 (20003): run 46441283939, commit 8e72492d6832285a83ca524012222e3bbdb20489; 58 Android tests passed. Preserve that artifact. This draft is not the signed candidate and must not be distributed under its identity. Next release number is not activated; continuing the owner-selected sequence suggests 0.0.4, subject to release reservation.
+
+## Visual source and rules
+
+Five supplied reference images: calendar, lunar observatory, astronomical clock, settings and calculator. Use the same night-blue scenery, cyan selection treatment, gold highlights, thin blue outlines, compact corners, meaningful side panels and exact existing calculator key colors. Artwork files are cropped directly from the supplied calendar image: 364×167 hero (moon and mountains), 112×719 approximate rail (stars, Earth, radio telescope); no screenshot labels or invented values. These are decorative images, not astronomical observations. Real calculations, notes and times remain live. Dark appearance follows the references; existing light/system modes remain accessible.
+
+## Layout acceptance
+
+- Compact phones: one column, bottom navigation, all real actions accessible and scrollable; no scaled-down tablet screenshot.
+- Medium: icon rail where suitable, stacked panels when content width is below 760 dp or font scale above 1.15.
+- Expanded tablets: branded 136 dp rail at window >= 840 dp, asymmetric 3:2 content panels at >=760 dp of available content. Calendar plus selected day/notes; lunar hero plus cycle, telemetry plus upcoming phases; clock plus world cities; calculator display, actions and keypad together beside history. Headers use actual supplied decorative art.
+- Existing preference fields, alarms, data schema, calculator colors, test tags and application ID are preserved. No static example city, notes, eclipse dates or result values.
+
+## Remaining exact-reference work before release
+
+1. Calendar: complete cycle, upcoming phases and events dashboard sections using existing astronomical state; improve today versus selection and backup status with real data.
+2. Observatory: circular cycle indicator, realistic phase texture, event imagery, layout refinements. The reference's position, altitude/azimuth and visibility controls require actual observer geometry; do not add fake controls.
+3. Clock: refine horizontal analog and digital composition; alarms and sunrise/sunset shown in the reference are not existing general alarm or location services. Implement and validate before exposing.
+4. Settings: grouped inline wide Preferences/About panels, reset confirmation and credits/licenses; keep real preference and permission handlers.
+5. Calculator: retain exact key colors; add real quick settings and scientific/astronomical/converter modes only when implemented. No example history.
+6. Verify reference fidelity with actual screenshots on compact 360/400 dp, medium 600/720 dp, expanded 840/1000/1200 dp, orientations, font scale, light/dark, TalkBack and all existing tests. Do not claim visual equivalence until real screenshots reviewed. No local Android build, no extra CI jobs and no automatic dispatch.
+
+First implementation slice only: reference decorative art, palette/outlined cards, brand rail, asymmetric dashboard and live selected-date panel. Remaining work is explicitly tracked above.

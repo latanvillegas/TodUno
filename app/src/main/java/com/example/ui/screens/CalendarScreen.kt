@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CosmicReferenceCard
+import com.example.ui.components.mainPanelItem
+import com.example.ui.components.sidePanelItem
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -283,14 +286,14 @@ fun CalendarScreen(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
-        PremiumDashboard(tag = "calendar_screen_list") {
+        PremiumDashboard(tag = "calendar_screen_list", referencePanels = true) {
             fullWidthItem("calendar_heading") {
                 PremiumSectionHeader(stringResource(R.string.premium_calendar_title), stringResource(R.string.premium_calendar_subtitle))
             }
             // 1. Month Header Bar + "Hoy" button
-            item(key = "month_header_grid") {
+            mainPanelItem("month_header_grid") {
               Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Card(
+                CosmicReferenceCard(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
@@ -477,8 +480,10 @@ fun CalendarScreen(
             }
 
             // 3. Personal Notes & Agenda for Selected Day (Create, Edit, Custom HH:mm Reminder & Search All)
-            item(key = "notes_card") {
-                Card(
+            sidePanelItem("notes_card") {
+              Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ReferenceSelectedDate(uiState, onJumpToToday)
+                CosmicReferenceCard(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
@@ -726,6 +731,7 @@ fun CalendarScreen(
                         }
                     }
                 }
+              }
             }
 
             // 2. Month Major Lunar Milestones Strip
@@ -760,7 +766,7 @@ fun CalendarScreen(
 
             // 4. Zero-Permission Local JSON Backup & Restore (Storage Access Framework)
             fullWidthItem("local_backup_card") {
-                Card(
+                CosmicReferenceCard(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
@@ -869,6 +875,49 @@ fun CalendarScreen(
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReferenceSelectedDate(uiState: SeleniaUiState, onToday: () -> Unit) {
+    val info = uiState.selectedDayLunarInfo
+    CosmicReferenceCard(Modifier.fillMaxWidth().testTag("calendar_selected_date_summary")) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.reference_selected_date), style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f))
+                TextButton(onClick = onToday) { Text(stringResource(R.string.reference_today)) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(72.dp)) {
+                    RealisticMoonCanvas(phaseFraction = info.phaseFraction,
+                        isNorthernHemisphere = uiState.isNorthernHemisphere, showAmbientGlow = false)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(info.phaseType.spanishName, style = MaterialTheme.typography.titleMedium)
+                    Text(uiState.selectedDate.formatSpanishLong(), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            val metrics = listOf(
+                stringResource(R.string.lunar_illumination_label) to "%.1f%%".format(Locale.US, info.illuminationPercent),
+                stringResource(R.string.lunar_age_label) to "%.2f d".format(Locale.US, info.lunarAgeDays),
+                stringResource(R.string.distance_earth_moon) to "${info.distanceKm} km",
+                stringResource(R.string.angular_diameter_label) to "%.1f′".format(Locale.US, info.angularDiameterArcmin),
+                stringResource(R.string.zodiac_constellation) to info.zodiacSign,
+                stringResource(R.string.ecliptic_latitude_label) to "%+.2f°".format(Locale.US, info.eclipticLatitudeDeg)
+            )
+            metrics.forEach { (label, value) ->
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f),
+                    shape = MaterialTheme.shapes.small) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        Text(value, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ReminderTimePickerDialog(
     initialHour: Int,

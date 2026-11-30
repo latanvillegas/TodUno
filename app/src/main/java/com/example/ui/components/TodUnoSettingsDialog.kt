@@ -173,7 +173,7 @@ internal fun TodUnoSettingsDialog(
 
 @Composable
 private fun SettingsSection(title: String, content: @Composable () -> Unit) {
-    Card(
+    CosmicReferenceCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)

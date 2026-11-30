@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CosmicReferenceCard
+import com.example.ui.components.mainPanelItem
+import com.example.ui.components.sidePanelItem
+import com.example.ui.components.AdaptiveHeroPair
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.components.PremiumDashboard
 import com.example.ui.components.PremiumSectionHeader
@@ -594,10 +598,10 @@ private fun AstronomicalAndWorldClockContent(
         )
     }
 
-    PremiumDashboard(tag = "world_clock_list", horizontalPadding = 0.dp, spacing = 14.dp) {
+    PremiumDashboard(tag = "world_clock_list", horizontalPadding = 0.dp, spacing = 14.dp, referencePanels = true) {
         // 1. Hero Moonphase Astronomical Watch Card with 3D Dial Presets
-        item(key = "hero_watch_card") {
-            Card(
+        mainPanelItem("hero_watch_card") {
+            CosmicReferenceCard(
                 shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 modifier = Modifier.fillMaxWidth()
@@ -737,8 +741,8 @@ private fun AstronomicalAndWorldClockContent(
         }
 
         // 2. User-Customizable World Clock Card (starts empty until the user adds cities)
-        item(key = "world_clocks_card") {
-            Card(
+        sidePanelItem("world_clocks_card") {
+            CosmicReferenceCard(
                 shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 modifier = Modifier
@@ -1478,7 +1482,7 @@ private fun StopwatchContent(
     PremiumDashboard(tag = "stopwatch_content_list", horizontalPadding = 0.dp, spacing = 14.dp,
         allowTwoPane = laps.isNotEmpty()) {
         item(key = "stopwatch_main_card") {
-            Card(
+            CosmicReferenceCard(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = MaterialTheme.shapes.extraLarge,
                 modifier = Modifier.fillMaxWidth()
@@ -1559,7 +1563,7 @@ private fun StopwatchContent(
 
         if (laps.isNotEmpty()) {
             item(key = "stopwatch_laps_card") {
-                Card(
+                CosmicReferenceCard(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
@@ -1686,7 +1690,7 @@ private fun TimerContent(
     PremiumDashboard(tag = "timer_content_list", horizontalPadding = 0.dp, spacing = 14.dp,
         allowTwoPane = false) {
         item(key = "timer_main_card") {
-            Card(
+            CosmicReferenceCard(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = MaterialTheme.shapes.extraLarge,
                 modifier = Modifier.fillMaxWidth()

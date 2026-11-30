@@ -1,5 +1,27 @@
 package com.example
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import com.example.ui.theme.LocalAppDarkTheme
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -208,36 +230,43 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
             ) {
-                NavigationRail(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.width(96.dp).fillMaxHeight(),
-                    header = {
-                        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary)
-                            SettingsEntry { showSettings = true }
+                if (maxWidth >= 840.dp && LocalDensity.current.fontScale <= 1.15f) {
+                    ReferenceNavigationRail(uiState.currentDestination, showSettings, viewModel::navigateTo) {
+                        showSettings = true
+                    }
+                } else {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.width(96.dp).fillMaxHeight(),
+                        header = {
+                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary)
+                                SettingsEntry { showSettings = true }
+                            }
+                        }
+                    ) {
+                        NAV_ITEMS.forEach { item ->
+                            val selected = uiState.currentDestination == item.destination
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { viewModel.navigateTo(item.destination) },
+                                icon = {
+                                    SeleniaModule3DIcon(
+                                        destination = item.destination,
+                                        selected = selected,
+                                        size = if (selected) 30.dp else 26.dp
+                                    )
+                                },
+                                label = {
+                                    Text(stringResource(item.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelSmall)
+                                },
+                                modifier = Modifier.testTag(item.testTag)
+                            )
                         }
                     }
-                ) {
-                    NAV_ITEMS.forEach { item ->
-                        val selected = uiState.currentDestination == item.destination
-                        NavigationRailItem(
-                            selected = selected,
-                            onClick = { viewModel.navigateTo(item.destination) },
-                            icon = {
-                                SeleniaModule3DIcon(
-                                    destination = item.destination,
-                                    selected = selected,
-                                    size = if (selected) 30.dp else 26.dp
-                                )
-                            },
-                            label = {
-                                Text(stringResource(item.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelSmall)
-                            },
-                            modifier = Modifier.testTag(item.testTag)
-                        )
-                    }
+    
                 }
 
                 SeleniaMainContent(
@@ -294,6 +323,69 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                     viewModel = viewModel,
                     modifier = Modifier.padding(innerPadding)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReferenceNavigationRail(
+    destination: AppDestination,
+    settingsOpen: Boolean,
+    onNavigate: (AppDestination) -> Unit,
+    onSettings: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.width(136.dp).fillMaxHeight().background(colors.surface)) {
+        if (LocalAppDarkTheme.current) {
+            Image(
+                painter = painterResource(R.drawable.cosmic_reference_rail), contentDescription = null,
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.64f)
+            )
+        }
+        Column(
+            Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(8.dp)
+                .selectableGroup(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null,
+                modifier = Modifier.size(64.dp))
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge,
+                color = colors.onSurface)
+            Text(stringResource(R.string.reference_nav_subtitle), style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant)
+            Spacer(Modifier.height(20.dp))
+            NAV_ITEMS.forEach { item ->
+                val selected = !settingsOpen && destination == item.destination
+                val shape = RoundedCornerShape(16.dp)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
+                        .background(if (selected) colors.secondaryContainer else Color.Transparent)
+                        .border(1.dp, if (selected) colors.secondary else Color.Transparent, shape)
+                        .selectable(selected, role = Role.Tab, onClick = { onNavigate(item.destination) })
+                        .padding(horizontal = 8.dp, vertical = 6.dp).testTag(item.testTag),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SeleniaModule3DIcon(destination = item.destination, selected = selected, size = 24.dp)
+                    Text(stringResource(item.labelRes), modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+                }
+            }
+            val shape = RoundedCornerShape(16.dp)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
+                    .background(if (settingsOpen) colors.secondaryContainer else Color.Transparent)
+                    .selectable(settingsOpen, role = Role.Tab, onClick = onSettings)
+                    .padding(horizontal = 8.dp).testTag("open_settings"),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Settings, contentDescription = null, tint = colors.primary)
+                Text(stringResource(R.string.settings_title), color = colors.onSurface,
+                    style = MaterialTheme.typography.labelLarge)
             }
         }
     }

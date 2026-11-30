@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CosmicReferenceCard
+import com.example.ui.components.mainPanelItem
+import com.example.ui.components.sidePanelItem
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalAppHaptics
 import com.example.ui.components.AdaptiveHeroPair
@@ -149,13 +152,13 @@ fun MoonObservatoryScreen(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
-        PremiumDashboard(tag = "moon_observatory_list") {
+        PremiumDashboard(tag = "moon_observatory_list", referencePanels = true) {
             fullWidthItem("moon_heading") {
                 PremiumSectionHeader(stringResource(R.string.premium_moon_title), stringResource(R.string.premium_moon_subtitle))
             }
             // 1. Hero Realistic Selenite Lunar Sphere & Interactive Date Stepper
-            fullWidthItem("hero_moon") {
-                Card(
+            mainPanelItem("hero_moon") {
+                CosmicReferenceCard(
                     shape = MaterialTheme.shapes.extraLarge,
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
@@ -420,8 +423,8 @@ fun MoonObservatoryScreen(
             }
 
             // 2. 8-Phase Interactive Synodic Cycle Strip
-            fullWidthItem("synodic_strip") {
-                Card(
+            sidePanelItem("synodic_strip") {
+                CosmicReferenceCard(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
@@ -503,7 +506,7 @@ fun MoonObservatoryScreen(
             }
 
             // 3. 100% Real Global Astronomical Telemetry Grid (6 cards — zero simulated horizon guesses)
-            item(key = "telemetry_grid") {
+            mainPanelItem("telemetry_grid") {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.testTag("moon_telemetry_grid")
@@ -573,8 +576,8 @@ fun MoonObservatoryScreen(
             }
 
             // 4. Upcoming 4 Major Phases (exact Meeus Ch. 49 dates)
-            item(key = "upcoming_phases") {
-                Card(
+            sidePanelItem("upcoming_phases") {
+                CosmicReferenceCard(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
@@ -651,7 +654,7 @@ fun MoonObservatoryScreen(
             // 5. Dynamically Computed Supermoons & Solar/Lunar Eclipses (Meeus Ch. 54 — any year/century)
             if (uiState.upcomingCelestialEvents.isNotEmpty()) {
                 fullWidthItem("celestial_events") {
-                    Card(
+                    CosmicReferenceCard(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier

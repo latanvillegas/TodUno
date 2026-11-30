@@ -1,5 +1,20 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardColors
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.R
+import com.example.ui.theme.LocalAppDarkTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +51,10 @@ import androidx.compose.ui.unit.dp
 internal fun dashboardColumnCount(widthDp: Float, fontScale: Float, allowTwoPane: Boolean = true): Int =
     if (allowTwoPane && widthDp >= 900f && fontScale <= 1.15f) 2 else 1
 
+/** A 3:2 panel split fits portrait tablets without shrinking calendar cells. */
+internal fun referencePanelCount(widthDp: Float, fontScale: Float): Int =
+    if (widthDp >= 760f && fontScale <= 1.15f) 5 else 1
+
 @Composable
 internal fun PremiumDashboard(
     modifier: Modifier = Modifier,
@@ -44,11 +63,14 @@ internal fun PremiumDashboard(
     verticalPadding: Dp = 12.dp,
     spacing: Dp = 16.dp,
     allowTwoPane: Boolean = true,
+    referencePanels: Boolean = false,
     content: LazyGridScope.() -> Unit
 ) {
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val columns = dashboardColumnCount(maxWidth.value, LocalDensity.current.fontScale, allowTwoPane)
-        val width = if (columns == 2) 1320.dp else 720.dp
+        val fontScale = LocalDensity.current.fontScale
+        val columns = if (referencePanels && allowTwoPane) referencePanelCount(maxWidth.value, fontScale)
+            else dashboardColumnCount(maxWidth.value, fontScale, allowTwoPane)
+        val width = if (columns > 1) 1440.dp else 760.dp
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.widthIn(max = width).fillMaxSize()
@@ -65,28 +87,63 @@ internal fun LazyGridScope.fullWidthItem(key: String, content: @Composable () ->
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 }
 
-/** Static orbital accents are decorative, not astronomical position data. */
+internal fun LazyGridScope.mainPanelItem(key: String, content: @Composable () -> Unit) {
+    item(key = key, span = { GridItemSpan(if (maxLineSpan == 5) 3 else maxLineSpan) }) { content() }
+}
+
+internal fun LazyGridScope.sidePanelItem(key: String, content: @Composable () -> Unit) {
+    item(key = key, span = { GridItemSpan(if (maxLineSpan == 5) 2 else maxLineSpan) }) { content() }
+}
+
+/** Artwork is cropped from the owner-supplied mockup; never used as data. */
 @Composable
 internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
+    val dark = LocalAppDarkTheme.current
     val shape = MaterialTheme.shapes.large
-    Box(modifier.fillMaxWidth().clip(shape)
-        .background(Brush.horizontalGradient(listOf(colors.surface, colors.background)))
-        .border(1.dp, colors.outlineVariant, shape)) {
-        Canvas(Modifier.matchParentSize()) {
-            val center = Offset(size.width * .91f, size.height * .18f)
-            val radius = size.height * .72f
-            drawCircle(colors.secondary.copy(alpha = .09f), radius, center)
-            drawCircle(colors.secondary.copy(alpha = .20f), radius, center, style = Stroke(1.dp.toPx()))
-            drawCircle(colors.primary.copy(alpha = .18f), radius * .73f, center, style = Stroke(1.dp.toPx()))
-            drawCircle(colors.primary.copy(alpha = .72f), 2.dp.toPx(), Offset(center.x - radius, center.y))
-            drawCircle(colors.secondary.copy(alpha = .58f), 1.5.dp.toPx(), Offset(size.width * .76f, size.height * .26f))
-        }
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    BoxWithConstraints(
+        modifier.fillMaxWidth().heightIn(min = 124.dp).clip(shape)
+            .background(colors.surface).border(1.dp, colors.outlineVariant, shape)
+    ) {
+        val wide = maxWidth >= 600.dp && LocalDensity.current.fontScale <= 1.15f
+        Image(
+            painter = painterResource(R.drawable.cosmic_reference_hero),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxWidth(if (wide) .52f else 1f)
+                .height(if (wide) 156.dp else 140.dp)
+        )
+        Box(Modifier.matchParentSize().background(
+            if (dark) Brush.horizontalGradient(listOf(
+                colors.background, colors.background.copy(alpha = if (wide) .86f else .96f),
+                colors.background.copy(alpha = if (wide) .10f else .76f)
+            )) else Brush.horizontalGradient(listOf(colors.surface, colors.surface.copy(alpha = .97f),
+                colors.surface.copy(alpha = if (wide) .50f else .90f)))
+        ))
+        Column(
+            Modifier.fillMaxWidth(if (wide) .64f else 1f).padding(horizontal = 20.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
                 color = colors.onSurface)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         }
+    }
+}
+
+@Composable
+internal fun CosmicReferenceCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.large,
+    colors: CardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(modifier = modifier, shape = shape, colors = colors,
+        border = BorderStroke(1.dp, scheme.outlineVariant)) {
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
+            scheme.surfaceVariant.copy(alpha = .35f), Color.Transparent
+        ))), content = content)
     }
 }
 

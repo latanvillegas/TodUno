@@ -85,6 +85,15 @@ internal val LocalAppDarkTheme = staticCompositionLocalOf { true }
 internal val LocalAppAnimations = staticCompositionLocalOf { true }
 internal val LocalAppHaptics = staticCompositionLocalOf { true }
 
+// Reference panels use restrained corners, but the calculator keeps its original shapes.
+private val ReferenceShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(18.dp)
+)
+
 val SeleniaShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
@@ -109,7 +118,7 @@ fun ApplicationTheme(
         MaterialTheme(
             colorScheme = if (dark) CosmicDarkColorScheme else CosmicLightColorScheme,
             typography = Typography,
-            shapes = SeleniaShapes,
+            shapes = ReferenceShapes,
             content = content
         )
     }
