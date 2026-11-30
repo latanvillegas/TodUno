@@ -5,6 +5,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import com.example.ui.components.CosmicReferenceCard
 import com.example.ui.components.mainPanelItem
 import com.example.ui.components.sidePanelItem
+import com.example.ui.components.focusableSidePanelItem
+import com.example.ui.components.focusableMainPanelItem
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -490,7 +492,7 @@ fun CalendarScreen(
 
             // 3. Personal Notes & Agenda for Selected Day (Create, Edit, Custom HH:mm Reminder & Search All)
             if (referenceTab == 3) fullWidthItem("focused_date_summary") { ReferenceSelectedDate(uiState, onJumpToToday) }
-            if (referenceTab == 0 || referenceTab == 3) sidePanelItem("notes_card") {
+            if (referenceTab == 0 || referenceTab == 3) focusableSidePanelItem("notes_card", focused = referenceTab == 3) {
               Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (referenceTab == 0) ReferenceSelectedDate(uiState, onJumpToToday)
                 CosmicReferenceCard(
@@ -774,7 +776,7 @@ fun CalendarScreen(
                 }
             }
 
-            if (referenceTab in 0..2) mainPanelItem("calendar_upcoming_phases") {
+            if (referenceTab in 0..2) focusableMainPanelItem("calendar_upcoming_phases", focused = referenceTab == 1) {
                 ReferenceCalendarPhases(uiState, onSelectDate)
             }
             if (referenceTab == 0 || referenceTab == 2) sidePanelItem("calendar_celestial_events") {

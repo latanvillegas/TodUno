@@ -100,6 +100,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.R
 import com.example.domain.LunarAstronomer
 import com.example.domain.SimpleDate
+import com.example.domain.SolarDayEvents
 import com.example.notifications.SeleniaAlertManager
 import com.example.ui.ClockSubTab
 import com.example.ui.SeleniaUiState
@@ -429,8 +430,6 @@ fun ClockScreen(
                     is24Hour = uiState.is24HourFormat,
                     watchDialPresetName = uiState.watchDialPresetName,
                     selectedWorldCityIds = uiState.selectedWorldCityIds,
-                    moonPhaseFraction = uiState.selectedDayLunarInfo.phaseFraction,
-                    moonPhaseName = uiState.selectedDayLunarInfo.phaseType.spanishName,
                     isNorthernHemisphere = uiState.isNorthernHemisphere,
                     timeZoneRevision = uiState.timeZoneRevision,
                     onSelectWatchDialPreset = onSelectWatchDialPreset,
@@ -545,8 +544,6 @@ private fun AstronomicalAndWorldClockContent(
     is24Hour: Boolean,
     watchDialPresetName: String,
     selectedWorldCityIds: List<String>,
-    moonPhaseFraction: Double,
-    moonPhaseName: String,
     isNorthernHemisphere: Boolean,
     timeZoneRevision: Int,
     onSelectWatchDialPreset: (String) -> Unit,
@@ -591,6 +588,10 @@ private fun AstronomicalAndWorldClockContent(
 
     val watchLitColor = selectedDialPreset.bezelGoldColor
     val localZoneId = remember(timeZoneRevision) { TimeZone.getDefault().id }
+    val localZone = remember(localZoneId, timeZoneRevision) { TimeZone.getTimeZone(localZoneId) }
+    val currentDateState = remember(currentMinuteEpoch, localZone) {
+        derivedStateOf { SolarDayEvents.civilDay(currentMinuteEpoch.value * 60_000L, localZone).date }
+    }
 
     if (showManageCitiesDialog) {
         WorldCitiesPickerDialog(
@@ -603,6 +604,8 @@ private fun AstronomicalAndWorldClockContent(
     PremiumDashboard(tag = "world_clock_list", horizontalPadding = 0.dp, spacing = 14.dp, referencePanels = true) {
         // 1. Hero Moonphase Astronomical Watch Card with 3D Dial Presets
         mainPanelItem("hero_watch_card") {
+            val currentDate = currentDateState.value
+            val todayMoon = remember(currentDate) { LunarAstronomer.getLunarInfo(currentDate) }
             CosmicReferenceCard(
                 shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -716,14 +719,15 @@ private fun AstronomicalAndWorldClockContent(
                                             .padding(2.dp)
                                     ) {
                                         RealisticMoonCanvas(
-                                            phaseFraction = moonPhaseFraction,
+                                            phaseFraction = todayMoon.phaseFraction,
                                             isNorthernHemisphere = isNorthernHemisphere,
                                             showAmbientGlow = false,
                                             litColor = watchLitColor
                                         )
                                     }
                                     Text(
-                                        text = moonPhaseName,
+                                        text = todayMoon.phaseType.spanishName,
+                                        modifier = Modifier.testTag("clock_today_moon_phase"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (LocalAppDarkTheme.current) selectedDialPreset.bezelGoldColor else MaterialTheme.colorScheme.onSurface
                                     )
@@ -745,16 +749,19 @@ private fun AstronomicalAndWorldClockContent(
             }
         }
 
-        mainPanelItem("reference_solar_card") {
-            ReferenceSolarCard(minuteEpochProvider, localZoneId, is24Hour)
-        }
-
         sidePanelItem("reference_recurring_alarms") {
             ReferenceRecurringAlarms(is24Hour)
         }
 
+        mainPanelItem("reference_solar_card") {
+            ReferenceSolarCard(minuteEpochProvider, localZoneId, is24Hour)
+        }
+        sidePanelItem("reference_time_settings") {
+            ReferenceClockTimeSettings(currentDateState.value, localZoneId, is24Hour, onToggle24Hour)
+        }
+
         // 2. User-Customizable World Clock Card (starts empty until the user adds cities)
-        sidePanelItem("world_clocks_card") {
+        fullWidthItem("world_clocks_card") {
             CosmicReferenceCard(
                 shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -843,6 +850,37 @@ private fun AstronomicalAndWorldClockContent(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Time and zone changes belong to Android; TodUno only controls its own display format. */
+@Composable
+private fun ReferenceClockTimeSettings(date: SimpleDate, zoneId: String, is24Hour: Boolean,
+    onToggle24Hour: () -> Unit) {
+    val context = LocalContext.current
+    var failed by rememberSaveable { mutableStateOf(false) }
+    CosmicReferenceCard(Modifier.fillMaxWidth().testTag("reference_time_settings")) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Hora y fecha", style = MaterialTheme.typography.titleMedium)
+            Text(date.formatSpanishLong(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Zona horaria", style = MaterialTheme.typography.labelMedium)
+            Text(zoneId)
+            Text("Formato de TodUno", style = MaterialTheme.typography.labelMedium)
+            TextButton(onClick = onToggle24Hour, modifier = Modifier.testTag("clock_settings_format")) {
+                Text(if (is24Hour) "24 horas · Cambiar a 12 horas" else "12 horas · Cambiar a 24 horas")
+            }
+            TextButton(onClick = {
+                failed = runCatching {
+                    context.startActivity(Intent(android.provider.Settings.ACTION_DATE_SETTINGS))
+                }.isFailure
+            }, modifier = Modifier.testTag("clock_system_date_settings")) {
+                Text("Fecha y hora del sistema")
+            }
+            Text("La hora automática y la zona se administran en Android.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (failed) Text("No se pudo abrir la configuración del sistema.",
+                color = MaterialTheme.colorScheme.error)
         }
     }
 }

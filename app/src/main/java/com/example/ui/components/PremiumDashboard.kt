@@ -104,6 +104,14 @@ internal fun LazyGridScope.sidePanelItem(key: String, content: @Composable () ->
     item(key = key, span = { GridItemSpan(if (maxLineSpan == 5) 2 else maxLineSpan) }) { content() }
 }
 
+internal fun LazyGridScope.focusableSidePanelItem(key: String, focused: Boolean, content: @Composable () -> Unit) {
+    item(key = key, span = { GridItemSpan(if (!focused && maxLineSpan == 5) 2 else maxLineSpan) }) { content() }
+}
+
+internal fun LazyGridScope.focusableMainPanelItem(key: String, focused: Boolean, content: @Composable () -> Unit) {
+    item(key = key, span = { GridItemSpan(if (!focused && maxLineSpan == 5) 3 else maxLineSpan) }) { content() }
+}
+
 /** Artwork is cropped from the owner-supplied mockup; never used as data. */
 @Composable
 internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Modifier = Modifier) {
