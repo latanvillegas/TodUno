@@ -3,7 +3,7 @@ package com.example
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -17,6 +17,7 @@ import com.example.ui.SeleniaViewModel
 import com.example.ui.theme.ApplicationTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,7 +31,11 @@ import org.robolectric.annotation.GraphicsMode
 class ExampleRobolectricTest {
 
     @get:Rule
-    val composeTestRule = createComposeRule()
+    val composeTestRule = createEmptyComposeRule()
+    private val host = ReleaseComposeHost()
+
+    @After
+    fun closeHost() = host.close()
 
     @Test
     fun `bounded backup reader rejects oversized or malformed UTF8 input`() {
@@ -208,7 +213,7 @@ class ExampleRobolectricTest {
     @Test
     fun `seleniaApp navigates cleanly across all four modules`() {
         val vm = SeleniaViewModel()
-        composeTestRule.setContent {
+        host.setContent {
             ApplicationTheme {
                 SeleniaApp(viewModel = vm)
             }
@@ -221,6 +226,8 @@ class ExampleRobolectricTest {
         composeTestRule.waitForIdle()
         vm.selectDate(com.example.domain.SimpleDate(2026, 3, 3))
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("moon_observatory_list")
+            .performScrollToNode(hasTestTag("active_lunar_eclipse_badge"))
         composeTestRule.onNodeWithTag("active_lunar_eclipse_badge")
             .performScrollTo()
             .assertIsDisplayed()
@@ -241,6 +248,8 @@ class ExampleRobolectricTest {
 
         composeTestRule.onNodeWithTag("manage_world_cities_button").performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("world_cities_picker_list")
+            .performScrollToNode(hasTestTag("picker_city_option_America/Lima"))
         composeTestRule.onNodeWithTag("picker_city_option_America/Lima").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("world_cities_dialog_done").performClick()
