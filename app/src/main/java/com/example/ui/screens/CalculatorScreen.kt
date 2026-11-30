@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,6 +52,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -132,8 +138,8 @@ fun CalculatorScreen(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
                 .widthIn(max = 720.dp)
+                .fillMaxSize()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -153,6 +159,7 @@ fun CalculatorScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ScientificCalculatorContent(
     uiState: SeleniaUiState,
@@ -265,10 +272,10 @@ private fun ScientificCalculatorContent(
 
         // 2. DEG/RAD, INV, Ans & Copy Quick Action Strip
         item(key = "calc_quick_strip") {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 FilterChip(
                     selected = uiState.isRadiansMode,
@@ -306,7 +313,6 @@ private fun ScientificCalculatorContent(
                     label = { Text("Ans") },
                     modifier = Modifier.testTag("calc_ans_chip")
                 )
-                Spacer(modifier = Modifier.weight(1f))
                 AssistChip(
                     onClick = { copyResultToClipboard() },
                     leadingIcon = {
@@ -411,7 +417,7 @@ private fun ScientificCalculatorContent(
                         color = Color.Transparent,
                         modifier = Modifier
                             .weight(1f)
-                            .height(54.dp)
+                            .heightIn(min = 54.dp)
                             .clip(KEY_SHAPE)
                             .background(STYLE_BACKSPACE.bgBrush)
                             .border(
@@ -424,7 +430,7 @@ private fun ScientificCalculatorContent(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = SeleniaVectorIcons.Backspace,
-                                contentDescription = "Borrar",
+                                contentDescription = stringResource(R.string.calc_backspace_desc),
                                 tint = STYLE_BACKSPACE.contentColor
                             )
                         }
@@ -601,6 +607,7 @@ private fun CalcKeyButton(
 
     val haptic = LocalHapticFeedback.current
     val height = if (isScientific) 48.dp else 54.dp
+    val spokenLabel = calculatorSpokenLabel(label)
 
     Surface(
         onClick = {
@@ -610,7 +617,7 @@ private fun CalcKeyButton(
         shape = KEY_SHAPE,
         color = Color.Transparent,
         modifier = modifier
-            .height(height)
+            .heightIn(min = height)
             .clip(KEY_SHAPE)
             .background(style.bgBrush)
             .border(
@@ -618,15 +625,49 @@ private fun CalcKeyButton(
                 brush = style.borderBrush,
                 shape = KEY_SHAPE
             )
+            .semantics { contentDescription = spokenLabel }
             .testTag(tag)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = label,
+                modifier = Modifier.clearAndSetSemantics {},
                 style = if (isScientific) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = style.contentColor
             )
         }
     }
+}
+
+
+@Composable
+private fun calculatorSpokenLabel(label: String): String {
+    val resource = when (label) {
+        "sin(" -> R.string.calc_a11y_sin
+        "sin⁻¹" -> R.string.calc_a11y_asin
+        "cos(" -> R.string.calc_a11y_cos
+        "cos⁻¹" -> R.string.calc_a11y_acos
+        "tan(" -> R.string.calc_a11y_tan
+        "tan⁻¹" -> R.string.calc_a11y_atan
+        "√(" -> R.string.calc_a11y_sqrt
+        "^" -> R.string.calc_a11y_power
+        "(" -> R.string.calc_a11y_open
+        ")" -> R.string.calc_a11y_close
+        "π" -> R.string.calc_a11y_pi
+        "e" -> R.string.calc_a11y_e
+        "log(" -> R.string.calc_a11y_log
+        "ln(" -> R.string.calc_a11y_ln
+        "x!" -> R.string.calc_a11y_factorial
+        "%" -> R.string.calc_a11y_percent
+        "AC" -> R.string.calc_a11y_clear
+        "÷" -> R.string.calc_a11y_divide
+        "×" -> R.string.calc_a11y_multiply
+        "−" -> R.string.calc_a11y_minus
+        "+" -> R.string.calc_a11y_plus
+        "=" -> R.string.calc_a11y_equals
+        "." -> R.string.calc_a11y_decimal
+        else -> return label
+    }
+    return stringResource(resource)
 }

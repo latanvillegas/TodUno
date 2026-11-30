@@ -80,4 +80,45 @@
     <!-- Home Screen Widget -->
     <string name="widget_moon_title">TodUno: Fase Lunar</string>
     <string name="widget_moon_description">Fase lunar en vivo, porcentaje de iluminación, edad sinódica y acceso rápido al calendario.</string>
+    <!-- Settings and accessibility -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_hemisphere">Hemisferio norte</string>
+    <string name="settings_24h">Formato de 24 horas</string>
+    <string name="settings_radians">Ángulos en radianes</string>
+    <string name="settings_lunar_alerts">Alertas lunares</string>
+    <string name="settings_notification_denied">El permiso de notificaciones no está concedido.</string>
+    <string name="about_title">Acerca de TodUno</string>
+    <string name="about_version">Versión %1$s (código %2$d)</string>
+    <string name="about_repository_label">Proyecto: latanvillegas/TodUno</string>
+    <string name="about_source">Repositorio del proyecto</string>
+    <string name="about_support">Reportar un problema</string>
+    <string name="about_privacy">Política de privacidad</string>
+    <string name="about_link_error">No se pudo abrir el enlace.</string>
+    <string name="calendar_a11y_today">Hoy</string>
+    <string name="calendar_a11y_has_notes">Contiene notas</string>
+    <string name="calendar_a11y_other_month">Otro mes</string>
+    <string name="calc_backspace_desc">Borrar último carácter</string>
+    <string name="calc_a11y_sin">Seno</string>
+    <string name="calc_a11y_asin">Arcoseno</string>
+    <string name="calc_a11y_cos">Coseno</string>
+    <string name="calc_a11y_acos">Arcocoseno</string>
+    <string name="calc_a11y_tan">Tangente</string>
+    <string name="calc_a11y_atan">Arcotangente</string>
+    <string name="calc_a11y_sqrt">Raíz cuadrada</string>
+    <string name="calc_a11y_power">Potencia</string>
+    <string name="calc_a11y_open">Abrir paréntesis</string>
+    <string name="calc_a11y_close">Cerrar paréntesis</string>
+    <string name="calc_a11y_pi">Constante pi</string>
+    <string name="calc_a11y_e">Constante de Euler</string>
+    <string name="calc_a11y_log">Logaritmo decimal</string>
+    <string name="calc_a11y_ln">Logaritmo natural</string>
+    <string name="calc_a11y_factorial">Factorial</string>
+    <string name="calc_a11y_percent">Porcentaje</string>
+    <string name="calc_a11y_clear">Limpiar expresión</string>
+    <string name="calc_a11y_divide">Dividir</string>
+    <string name="calc_a11y_multiply">Multiplicar</string>
+    <string name="calc_a11y_minus">Restar</string>
+    <string name="calc_a11y_plus">Sumar</string>
+    <string name="calc_a11y_equals">Calcular resultado</string>
+    <string name="calc_a11y_decimal">Separador decimal</string>
 </resources>

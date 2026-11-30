@@ -76,7 +76,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -269,8 +273,8 @@ fun CalendarScreen(
     ) {
         LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
                 .widthIn(max = 720.dp)
+                .fillMaxSize()
                 .testTag("calendar_screen_list"),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -1148,13 +1152,20 @@ private fun CalendarDayCellItem(
         else -> MaterialTheme.colorScheme.background.copy(alpha = 0.25f)
     }
 
-    val textAlpha = if (cell.isCurrentMonth) 1f else 0.42f
+    val textAlpha = if (cell.isCurrentMonth) 1f else 0.85f
+    val dayDescription = buildList {
+        add(cell.date.formatSpanishLong())
+        add(cell.lunarInfo.phaseType.spanishName)
+        if (cell.isToday) add(stringResource(R.string.calendar_a11y_today))
+        if (hasNotes) add(stringResource(R.string.calendar_a11y_has_notes))
+        if (!cell.isCurrentMonth) add(stringResource(R.string.calendar_a11y_other_month))
+    }.joinToString(", ")
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .height(64.dp)
+            .heightIn(min = 64.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(containerColor)
             .border(
@@ -1162,12 +1173,14 @@ private fun CalendarDayCellItem(
                 color = borderColor,
                 shape = RoundedCornerShape(12.dp)
             )
-            .clickable(role = Role.Button, onClick = onClick)
+            .selectable(selected = isSelected, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = dayDescription }
             .padding(vertical = 4.dp, horizontal = 2.dp)
             .testTag("calendar_day_${cell.date.toStorageKey()}")
     ) {
         Text(
             text = cell.date.day.toString(),
+            modifier = Modifier.clearAndSetSemantics {},
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (isSelected || cell.isToday || cell.lunarInfo.isExactMajorPhaseDay) FontWeight.Bold else FontWeight.Medium,
             color = (if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)

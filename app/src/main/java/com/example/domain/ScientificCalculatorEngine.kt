@@ -35,7 +35,7 @@ object ScientificCalculatorEngine {
     private val standardFormat = DecimalFormat("#,##0.########", symbols).apply {
         isGroupingUsed = false
     }
-    private val scientificFormat = DecimalFormat("0.######E0", symbols)
+    private val scientificFormat = DecimalFormat("0.###############E0", symbols)
 
     private val MULTI_CHAR_TOKENS = listOf(
         "Error",
@@ -54,7 +54,7 @@ object ScientificCalculatorEngine {
     fun formatNumber(value: Double): String {
         if (value.isNaN() || value.isInfinite()) return "Error"
         val absVal = abs(value)
-        if (absVal < 1e-12) return "0"
+        if (value == 0.0) return "0"
         return if (absVal >= 1e12 || absVal < 1e-6) {
             synchronized(scientificFormat) {
                 scientificFormat.format(value)
@@ -262,6 +262,17 @@ object ScientificCalculatorEngine {
             }
         }
 
+        // Explicit parentheses delimit the argument; postfix and power
+        // operators outside them apply to the function result.
+        private fun parseFunctionArgument(): Double {
+            if (!eat('('.code)) return parseUnary()
+            val arg = parseExpression()
+            if (!eat(')'.code) && pos < input.length) {
+                throw IllegalArgumentException("Missing closing parenthesis")
+            }
+            return arg
+        }
+
         private fun parsePrimary(): Double {
             val startPos = pos
             return if (eat('('.code)) {
@@ -287,7 +298,7 @@ object ScientificCalculatorEngine {
                 PI
             } else if (ch == '√'.code) {
                 nextChar()
-                val arg = parseUnary()
+                val arg = parseFunctionArgument()
                 if (arg < 0.0) throw ArithmeticException("Negative square root")
                 sqrt(arg)
             } else if (ch in 'a'.code..'z'.code || ch in 'A'.code..'Z'.code) {
@@ -296,36 +307,23 @@ object ScientificCalculatorEngine {
                 if (func == "e") {
                     E
                 } else {
-                    val arg = parseUnary()
-                    val degEquiv = if (isRadians) Math.toDegrees(arg) else arg
-                    val radEquiv = if (isRadians) arg else Math.toRadians(arg)
+                    val arg = parseFunctionArgument()
+                    val halfTurn = if (isRadians) PI else 180.0
+                    val quarterTurn = halfTurn / 2.0
+                    val remainder = abs(arg % halfTurn)
+                    val radEquiv = if (isRadians) arg else Math.toRadians(arg % 360.0)
                     when (func) {
                         "sqrt" -> {
                             if (arg < 0.0) throw ArithmeticException("Negative square root")
                             sqrt(arg)
                         }
-                        "sin" -> {
-                            val normDeg = ((degEquiv % 360.0) + 360.0) % 360.0
-                            if (abs(normDeg) < 1e-9 || abs(normDeg - 180.0) < 1e-9) {
-                                0.0
-                            } else {
-                                sin(radEquiv)
-                            }
-                        }
-                        "cos" -> {
-                            val normDeg = ((degEquiv % 360.0) + 360.0) % 360.0
-                            if (abs(normDeg - 90.0) < 1e-9 || abs(normDeg - 270.0) < 1e-9) {
-                                0.0
-                            } else {
-                                cos(radEquiv)
-                            }
-                        }
+                        "sin" -> if (remainder == 0.0) 0.0 else sin(radEquiv)
+                        "cos" -> if (remainder == quarterTurn) 0.0 else cos(radEquiv)
                         "tan" -> {
-                            val normDeg = ((degEquiv % 180.0) + 180.0) % 180.0
-                            if (abs(normDeg - 90.0) < 1e-7) {
-                                throw ArithmeticException("Tangent undefined at 90°")
+                            if (remainder == quarterTurn) {
+                                throw ArithmeticException("Tangent undefined at odd quarter turn")
                             }
-                            if (abs(normDeg) < 1e-9) 0.0 else tan(radEquiv)
+                            if (remainder == 0.0) 0.0 else tan(radEquiv)
                         }
                         "asin" -> {
                             if (arg < -1.0 || arg > 1.0) {

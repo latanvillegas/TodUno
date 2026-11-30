@@ -9,6 +9,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.util.Log
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
@@ -44,6 +46,45 @@ object SeleniaAlertManager {
     private const val TIMER_NOTIFICATION_ID = 4001
     private const val LUNAR_BASE_ID = 5000
     private const val NOTE_BASE_ID = 8000
+    private const val ACTION_NOTE_REMINDER = "com.example.action.NOTE_REMINDER"
+
+    internal fun noteReminderIntent(context: Context, noteId: Long): Intent =
+        Intent(context, LunarNotificationReceiver::class.java).apply {
+            action = ACTION_NOTE_REMINDER
+            data = Uri.Builder().scheme("toduno").authority("note-reminder")
+                .appendPath(noteId.toString()).build()
+        }
+
+    internal fun noteIdFromIntent(intent: Intent): Long? {
+        val uri = intent.data ?: return null
+        if (intent.action != ACTION_NOTE_REMINDER || uri.scheme != "toduno" ||
+            uri.authority != "note-reminder" || uri.pathSegments.size != 1) return null
+        return uri.lastPathSegment?.toLongOrNull()?.takeIf { it > 0L }
+    }
+
+    internal fun isLegacyNoteAlarm(intent: Intent): Boolean =
+        intent.action == null && intent.data == null &&
+            intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1) in NOTE_BASE_ID until (NOTE_BASE_ID + 10_000)
+
+    internal fun noteNotificationTag(noteId: Long): String = "note:$noteId"
+
+    internal fun reminderTriggerMs(
+        date: SimpleDate, hour: Int, minute: Int, nowMs: Long,
+        timeZone: java.util.TimeZone, allowMissedToday: Boolean
+    ): Long? {
+        val calendar = Calendar.getInstance(timeZone).apply {
+            clear()
+            set(date.year, date.month - 1, date.day, hour.coerceIn(0, 23), minute.coerceIn(0, 59), 0)
+        }
+        val target = calendar.timeInMillis
+        if (target > nowMs) return target
+        if (!allowMissedToday) return null
+        val today = Calendar.getInstance(timeZone).apply { timeInMillis = nowMs }
+        val sameDay = today.get(Calendar.YEAR) == date.year &&
+            today.get(Calendar.MONTH) + 1 == date.month &&
+            today.get(Calendar.DAY_OF_MONTH) == date.day
+        return if (sameDay) nowMs + 8_000L else null
+    }
 
     private val isChimePlaying = AtomicBoolean(false)
 
@@ -161,8 +202,8 @@ object SeleniaAlertManager {
     }
 
     /**
-     * Schedules a battery-friendly window alarm anchored on monotonic [SystemClock.elapsedRealtime]
-     * so wall-clock/NTP adjustments cannot prematurely fire or delay an active countdown.
+     * Schedules an inexact idle-capable alarm anchored on [SystemClock.elapsedRealtime].
+     * Android may defer delivery; this is not an exact-alarm guarantee.
      */
     fun scheduleBackgroundTimerAlert(context: Context, remainingDurationMs: Long, totalSeconds: Int) {
         val appCtx = context.applicationContext
@@ -187,11 +228,12 @@ object SeleniaAlertManager {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val triggerElapsedMs = SystemClock.elapsedRealtime() + remainingDurationMs.coerceAtLeast(1_000L)
-        alarmManager.setWindow(
+        val maxDurationMs = com.example.data.SeleniaRepository.MAX_TIMER_SECONDS * 1000L
+        val triggerElapsedMs = SystemClock.elapsedRealtime() +
+            remainingDurationMs.coerceIn(1L, maxDurationMs)
+        alarmManager.setAndAllowWhileIdle(
             AlarmManager.ELAPSED_REALTIME_WAKEUP,
             triggerElapsedMs,
-            2_500L,
             pi
         )
     }
@@ -219,61 +261,49 @@ object SeleniaAlertManager {
         title: String,
         category: String,
         reminderHour: Int = 9,
-        reminderMinute: Int = 0
+        reminderMinute: Int = 0,
+        allowMissedToday: Boolean = false
     ) {
+        if (noteId <= 0L) return
         val appCtx = context.applicationContext
         val alarmManager = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        cancelNoteReminder(appCtx, noteId)
         val safeHour = reminderHour.coerceIn(0, 23)
         val safeMinute = reminderMinute.coerceIn(0, 59)
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.YEAR, date.year)
-            set(Calendar.MONTH, date.month - 1)
-            set(Calendar.DAY_OF_MONTH, date.day)
-            set(Calendar.HOUR_OF_DAY, safeHour)
-            set(Calendar.MINUTE, safeMinute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val now = System.currentTimeMillis()
-        val triggerMs = if (cal.timeInMillis <= now) {
-            if (date == LunarAstronomer.today()) now + 8_000L else return
-        } else {
-            cal.timeInMillis
-        }
-
+        val triggerMs = reminderTriggerMs(date, safeHour, safeMinute, System.currentTimeMillis(),
+            java.util.TimeZone.getDefault(), allowMissedToday) ?: return
         val safeTitle = title.take(160)
         val safeCategory = category.take(36)
         val formattedTime = "%02d:%02d".format(Locale.US, safeHour, safeMinute)
-        val reqCode = NOTE_BASE_ID + ((noteId and 0x7FFF_FFFFL) % 10000L).toInt()
-        val intent = Intent(appCtx, LunarNotificationReceiver::class.java).apply {
-            putExtra(EXTRA_NOTIFICATION_ID, reqCode)
+        val intent = noteReminderIntent(appCtx, noteId).apply {
+            putExtra(EXTRA_NOTIFICATION_ID, NOTE_BASE_ID)
             putExtra(EXTRA_TITLE, "Recordatorio TodUno • $safeCategory ($formattedTime)")
             putExtra(EXTRA_BODY, "$safeTitle (${date.formatSpanishShort()})")
             putExtra(EXTRA_IS_TIMER, false)
         }
         val pi = PendingIntent.getBroadcast(
-            appCtx,
-            reqCode,
-            intent,
+            appCtx, NOTE_BASE_ID, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         alarmManager.setWindow(AlarmManager.RTC_WAKEUP, triggerMs, 5 * 60 * 1000L, pi)
     }
 
     fun cancelNoteReminder(context: Context, noteId: Long) {
+        if (noteId <= 0L) return
         val appCtx = context.applicationContext
         val alarmManager = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        val reqCode = NOTE_BASE_ID + ((noteId and 0x7FFF_FFFFL) % 10000L).toInt()
-        val intent = Intent(appCtx, LunarNotificationReceiver::class.java)
-        val pi = PendingIntent.getBroadcast(
-            appCtx,
-            reqCode,
-            intent,
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        val legacyCode = NOTE_BASE_ID + ((noteId and 0x7FFF_FFFFL) % 10000L).toInt()
+        val identities = listOf(
+            NOTE_BASE_ID to noteReminderIntent(appCtx, noteId),
+            legacyCode to Intent(appCtx, LunarNotificationReceiver::class.java)
         )
-        if (pi != null) {
-            alarmManager.cancel(pi)
-            pi.cancel()
+        for ((requestCode, intent) in identities) {
+            val pi = PendingIntent.getBroadcast(appCtx, requestCode, intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+            if (pi != null) {
+                alarmManager.cancel(pi)
+                pi.cancel()
+            }
         }
     }
 
@@ -337,7 +367,8 @@ object SeleniaAlertManager {
         notificationId: Int,
         title: String,
         body: String,
-        isTimer: Boolean
+        isTimer: Boolean,
+        notificationTag: String? = null
     ) {
         val appCtx = context.applicationContext
         ensureChannels(appCtx)
@@ -374,7 +405,9 @@ object SeleniaAlertManager {
         ) return
 
         try {
-            NotificationManagerCompat.from(appCtx).notify(notificationId, notification)
+            val manager = NotificationManagerCompat.from(appCtx)
+            if (notificationTag == null) manager.notify(notificationId, notification)
+            else manager.notify(notificationTag, notificationId, notification)
         } catch (_: SecurityException) {
             // Permission can change concurrently; skip the notification without crashing.
         }
@@ -388,6 +421,10 @@ class LunarNotificationReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra(SeleniaAlertManager.EXTRA_TITLE) ?: "TodUno"
         val body = intent.getStringExtra(SeleniaAlertManager.EXTRA_BODY) ?: "Evento astronómico programado"
         val isTimer = intent.getBooleanExtra(SeleniaAlertManager.EXTRA_IS_TIMER, false)
+        // Future notes are rebuilt on package replacement. Legacy alarms have ambiguous IDs.
+        if (SeleniaAlertManager.isLegacyNoteAlarm(intent)) return
+        val noteId = SeleniaAlertManager.noteIdFromIntent(intent)
+        if (intent.data != null && noteId == null) return
 
         if (isTimer) {
             SeleniaAlertManager.vibrateAlertPattern(appCtx, longAlert = true)
@@ -401,7 +438,8 @@ class LunarNotificationReceiver : BroadcastReceiver() {
             notificationId = id,
             title = title,
             body = body,
-            isTimer = isTimer
+            isTimer = isTimer,
+            notificationTag = noteId?.let(SeleniaAlertManager::noteNotificationTag)
         )
     }
 }
@@ -422,9 +460,7 @@ class BootRescheduleReceiver : BroadcastReceiver() {
             try {
                 val repository = com.example.data.SeleniaRepository.getInstance(appCtx)
                 val settings = repository.getPersistedSettingsSnapshot()
-                if (settings.lunarAlertsEnabled) {
-                    SeleniaAlertManager.syncUpcomingLunarPhaseAlerts(appCtx, true)
-                }
+                SeleniaAlertManager.syncUpcomingLunarPhaseAlerts(appCtx, settings.lunarAlertsEnabled)
                 val reminderNotes = repository.getReminderNotes()
                 reminderNotes.forEach { note ->
                     SeleniaAlertManager.scheduleNoteReminder(
@@ -451,7 +487,10 @@ class BootRescheduleReceiver : BroadcastReceiver() {
                     context = appCtx,
                     isNorthernHemisphereOverride = settings.isNorthernHemisphere
                 )
-            } catch (_: Throwable) {
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.w("TodUnoAlerts", "Alarm reconciliation failed: ${failure.javaClass.simpleName}")
             } finally {
                 pendingResult.finish()
             }

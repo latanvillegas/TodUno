@@ -30,7 +30,7 @@ def main() -> int:
     parser.add_argument("--apk", type=Path, required=True)
     parser.add_argument("--expected-package", required=True)
     parser.add_argument("--expected-version", required=True)
-    parser.add_argument("--min-version-code", required=True, type=int)
+    parser.add_argument("--expected-version-code", required=True, type=int)
     parser.add_argument("--expected-cert", required=True)
     args = parser.parse_args()
 
@@ -38,8 +38,8 @@ def main() -> int:
         parser.error("--expected-cert must be a 64-digit SHA-256 fingerprint")
     if not args.apk.is_file() or args.apk.stat().st_size == 0:
         parser.error("Signed APK is absent or empty")
-    if args.min_version_code < 1:
-        parser.error("--min-version-code must be positive")
+    if args.expected_version_code < 1:
+        parser.error("--expected-version-code must be positive")
 
     badging_tool = shutil.which("aapt2") or shutil.which("aapt")
     if not badging_tool:
@@ -56,13 +56,24 @@ def main() -> int:
         raise RuntimeError(f"Unexpected applicationId: {package_name}")
     if version_name != args.expected_version:
         raise RuntimeError(f"Unexpected versionName: {version_name}")
-    if not version_code or int(version_code) < args.min_version_code:
-        raise RuntimeError(f"versionCode is missing or too low: {version_code}")
+    if not version_code or int(version_code) != args.expected_version_code:
+        raise RuntimeError(f"versionCode does not exactly match reviewed source: {version_code}")
+
+    if re.search(r"^application-debuggable(?:\s|$)", badging, flags=re.MULTILINE):
+        raise RuntimeError("Debuggable APK is forbidden")
+    if fields.get("split"):
+        raise RuntimeError("Split APK is forbidden")
+    if not re.search(r"^sdkVersion:'24'\s*$", badging, flags=re.MULTILINE):
+        raise RuntimeError("Unexpected minimum SDK")
+    if not re.search(r"^targetSdkVersion:'36'\s*$", badging, flags=re.MULTILINE):
+        raise RuntimeError("Unexpected target SDK")
 
     signing = run(
         "apksigner", "verify", "--verbose", "--print-certs",
         "--min-sdk-version", "24", str(args.apk)
     )
+    if re.search(r"^Signer #\d+ certificate DN:.*CN=Android Debug(?:,|$)", signing, flags=re.MULTILINE | re.IGNORECASE):
+        raise RuntimeError("Debug signing certificate is forbidden")
     signers = re.findall(
         r"^Signer #([0-9]+) certificate SHA-256 digest: ([0-9a-fA-F]{64})$",
         signing,

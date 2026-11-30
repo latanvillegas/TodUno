@@ -247,6 +247,22 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun timerDurationClampsLargeDeltasAndIgnoresPrematureCompletion() {
+        val vm = SeleniaViewModel()
+        vm.selectTimerPresetSeconds(86_399)
+        vm.toggleTimerStartPause()
+        val before = vm.uiState.value.timerEndTargetMonoMs
+        vm.adjustTimerSeconds(Int.MAX_VALUE)
+        assertEquals(86_399, vm.uiState.value.timerTotalSeconds)
+        assertEquals(before, vm.uiState.value.timerEndTargetMonoMs)
+        vm.onForegroundTimerReachedZero()
+        assertTrue(vm.uiState.value.timerRunning)
+        vm.resetTimer()
+        vm.adjustTimerSeconds(Int.MIN_VALUE)
+        assertEquals(1, vm.uiState.value.timerTotalSeconds)
+    }
+
+    @Test
     fun antiDuplication_preventsRepeatedEventsNotesCalculationsAndWorldClocks() {
         // 1. Celestial events never repeat the same date even when Eclipse + Supermoon coincide
         val events = LunarAstronomer.getUpcomingCelestialEvents(SimpleDate(2026, 2, 1), count = 6)

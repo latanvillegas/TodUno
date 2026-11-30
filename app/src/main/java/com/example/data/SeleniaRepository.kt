@@ -15,6 +15,7 @@ import com.example.domain.CalculationRecord
 import com.example.domain.SimpleDate
 import com.example.ui.CalendarNote
 import com.example.ui.StopwatchLap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -37,6 +38,9 @@ data class BackupImportSummary(
     val calculationsImported: Int,
     val worldCitiesCount: Int
 )
+
+class BackupPreferencesRestoreException(cause: Exception) :
+    IOException("Database merge committed; preference restore failed", cause)
 
 @Immutable
 data class SeleniaPersistedSettings(
@@ -63,7 +67,8 @@ data class SeleniaPersistedSettings(
 
 class SeleniaRepository(
     context: Context,
-    private val dao: SeleniaDao
+    private val dao: SeleniaDao,
+    private val preferencesStore: DataStore<Preferences> = context.applicationContext.seleniaDataStore
 ) {
     private val appContext: Context = context.applicationContext
 
@@ -117,7 +122,7 @@ class SeleniaRepository(
         .distinctUntilChanged()
         .flowOn(Dispatchers.Default)
 
-    val settingsFlow: Flow<SeleniaPersistedSettings> = appContext.seleniaDataStore.data
+    val settingsFlow: Flow<SeleniaPersistedSettings> = preferencesStore.data
         .catch { exception ->
             if (exception is IOException) {
                 emit(emptyPreferences())
@@ -237,29 +242,29 @@ class SeleniaRepository(
 
     suspend fun setNorthernHemisphere(isNorthern: Boolean) {
         syncWidgetHemispherePref(appContext, isNorthern)
-        appContext.seleniaDataStore.edit { it[Keys.IS_NORTHERN_HEMISPHERE] = isNorthern }
+        preferencesStore.edit { it[Keys.IS_NORTHERN_HEMISPHERE] = isNorthern }
     }
 
     suspend fun set24HourFormat(is24Hour: Boolean) {
-        appContext.seleniaDataStore.edit { it[Keys.IS_24_HOUR_FORMAT] = is24Hour }
+        preferencesStore.edit { it[Keys.IS_24_HOUR_FORMAT] = is24Hour }
     }
 
     suspend fun setRadiansMode(isRadians: Boolean) {
-        appContext.seleniaDataStore.edit { it[Keys.IS_RADIANS_MODE] = isRadians }
+        preferencesStore.edit { it[Keys.IS_RADIANS_MODE] = isRadians }
     }
 
     suspend fun setLunarAlertsEnabled(enabled: Boolean) {
-        appContext.seleniaDataStore.edit { it[Keys.LUNAR_ALERTS_ENABLED] = enabled }
+        preferencesStore.edit { it[Keys.LUNAR_ALERTS_ENABLED] = enabled }
     }
 
     suspend fun setSelectedWorldCityIds(cityIds: List<String>) {
-        appContext.seleniaDataStore.edit {
+        preferencesStore.edit {
             it[Keys.SELECTED_WORLD_CITIES] = cityIds.distinct().joinToString("|")
         }
     }
 
     suspend fun setWatchDialPresetName(presetName: String) {
-        appContext.seleniaDataStore.edit {
+        preferencesStore.edit {
             it[Keys.WATCH_DIAL_PRESET] = presetName
         }
     }
@@ -271,7 +276,7 @@ class SeleniaRepository(
         laps: List<StopwatchLap>
     ) {
         val encodedLaps = encodeStopwatchLaps(laps)
-        appContext.seleniaDataStore.edit { prefs ->
+        preferencesStore.edit { prefs ->
             prefs[Keys.STOPWATCH_RUNNING] = running
             prefs[Keys.STOPWATCH_ACCUMULATED_MS] = accumulatedMs.coerceAtLeast(0L)
             prefs[Keys.STOPWATCH_START_WALL_MS] = startWallEpochMs.coerceAtLeast(0L)
@@ -285,7 +290,7 @@ class SeleniaRepository(
         remainingPausedMs: Long,
         endWallEpochMs: Long
     ) {
-        appContext.seleniaDataStore.edit { prefs ->
+        preferencesStore.edit { prefs ->
             prefs[Keys.TIMER_TOTAL_SECONDS] = totalSeconds.coerceIn(MIN_TIMER_SECONDS, MAX_TIMER_SECONDS)
             prefs[Keys.TIMER_RUNNING] = running
             prefs[Keys.TIMER_REMAINING_PAUSED_MS] = remainingPausedMs.coerceAtLeast(0L)
@@ -380,8 +385,6 @@ class SeleniaRepository(
             "Demasiadas ciudades tras combinar los datos"
         }
 
-        val existingNoteSignatures = dao.getAllNotesSnapshot()
-            .mapTo(HashSet()) { "${it.dateKey}|${it.title.lowercase()}|${it.category.lowercase()}" }
         val notesToInsert = ArrayList<CalendarNoteEntity>()
         val notesArr = root.getJSONArray("notes")
         for (i in 0 until notesArr.length()) {
@@ -392,27 +395,22 @@ class SeleniaRepository(
             val title = obj.getString("title").trim()
             val category = obj.getString("category").trim()
             val date = SimpleDate(year, month, day)
-            val signature = "${date.storageKey}|${title.lowercase()}|${category.lowercase()}"
-            if (existingNoteSignatures.add(signature)) {
-                notesToInsert.add(
-                    CalendarNoteEntity(
-                        dateKey = date.storageKey,
-                        year = year,
-                        month = month,
-                        day = day,
-                        title = title,
-                        category = category,
-                        reminderEnabled = obj.optBoolean("reminderEnabled", false),
-                        reminderHour = obj.optInt("reminderHour", 9),
-                        reminderMinute = obj.optInt("reminderMinute", 0),
-                        createdAt = obj.optLong("createdAt", System.currentTimeMillis())
-                    )
+            notesToInsert.add(
+                CalendarNoteEntity(
+                    dateKey = date.storageKey,
+                    year = year,
+                    month = month,
+                    day = day,
+                    title = title,
+                    category = category,
+                    reminderEnabled = obj.optBoolean("reminderEnabled", false),
+                    reminderHour = obj.optInt("reminderHour", 9),
+                    reminderMinute = obj.optInt("reminderMinute", 0),
+                    createdAt = obj.optLong("createdAt", System.currentTimeMillis())
                 )
-            }
+            )
         }
 
-        val existingHistorySignatures = dao.getAllHistorySnapshot()
-            .mapTo(HashSet()) { "${it.expression}|${it.result}" }
         val historyToInsert = ArrayList<CalculationHistoryEntity>()
         val historyArr = root.getJSONArray("calculationHistory")
         // Preserve the established oldest-first import semantics.
@@ -420,41 +418,56 @@ class SeleniaRepository(
             val obj = historyArr.getJSONObject(i)
             val expr = obj.getString("expression").trim()
             val result = obj.getString("result").trim()
-            if (existingHistorySignatures.add("${expr}|${result}")) {
-                historyToInsert.add(
-                    CalculationHistoryEntity(
-                        expression = expr,
-                        result = result,
-                        badgeLabel = obj.optString("badgeLabel", "")
-                            .trim().takeIf { it.isNotEmpty() },
-                        createdAt = obj.optLong("createdAt", System.currentTimeMillis())
-                    )
+            historyToInsert.add(
+                CalculationHistoryEntity(
+                    expression = expr,
+                    result = result,
+                    badgeLabel = if (obj.isNull("badgeLabel")) null
+                        else obj.getString("badgeLabel").trim().takeIf { it.isNotEmpty() },
+                    createdAt = obj.optLong("createdAt", System.currentTimeMillis())
                 )
-            }
+            )
         }
 
-        // SQLite changes are atomic: a failed insertion cannot leave partial notes or history.
-        dao.insertBackupRecords(notesToInsert, historyToInsert)
-        // DataStore and Room do not support a single cross-store transaction. Their individual
-        // writes are atomic, and this step runs only after full validation and a successful DB commit.
-        appContext.seleniaDataStore.edit { prefs ->
-            prefs[Keys.IS_NORTHERN_HEMISPHERE] = isNorthern
-            prefs[Keys.IS_24_HOUR_FORMAT] = is24h
-            prefs[Keys.IS_RADIANS_MODE] = isRad
-            prefs[Keys.LUNAR_ALERTS_ENABLED] = lunarAlerts
-            prefs[Keys.WATCH_DIAL_PRESET] = preset
-            prefs[Keys.SELECTED_WORLD_CITIES] = mergedWorldCities.joinToString("|")
-            if (!(prefs[Keys.TIMER_RUNNING] ?: false)) {
-                prefs[Keys.TIMER_TOTAL_SECONDS] = timerSec
-                prefs[Keys.TIMER_REMAINING_PAUSED_MS] = timerSec * 1000L
+        val merged = dao.mergeBackupRecords(notesToInsert, historyToInsert)
+        // Room and DataStore cannot commit atomically together. Never undo committed rows
+        // or silently report success when the preference write fails. A retry merges again.
+        var committedCitiesCount = mergedWorldCities.size
+        try {
+            preferencesStore.edit { prefs ->
+                // Read current preferences inside the atomic edit, not from a stale snapshot.
+                val liveCities = prefs[Keys.SELECTED_WORLD_CITIES].orEmpty()
+                    .split("|").filter { it.isNotBlank() }.distinct()
+                val importedCities = settingsObj.optJSONArray("worldCityIds")?.let { array ->
+                    (0 until array.length()).map { array.getString(it).trim() }
+                }.orEmpty()
+                val cities = (liveCities + importedCities).distinct()
+                require(cities.size <= BackupImportValidator.MAX_CITIES) {
+                    "Demasiadas ciudades tras combinar los datos"
+                }
+                committedCitiesCount = cities.size
+                if (settingsObj.has("isNorthernHemisphere")) prefs[Keys.IS_NORTHERN_HEMISPHERE] = isNorthern
+                if (settingsObj.has("is24HourFormat")) prefs[Keys.IS_24_HOUR_FORMAT] = is24h
+                if (settingsObj.has("isRadiansMode")) prefs[Keys.IS_RADIANS_MODE] = isRad
+                if (settingsObj.has("lunarAlertsEnabled")) prefs[Keys.LUNAR_ALERTS_ENABLED] = lunarAlerts
+                if (settingsObj.has("watchDialPresetName")) prefs[Keys.WATCH_DIAL_PRESET] = preset
+                if (settingsObj.has("worldCityIds")) prefs[Keys.SELECTED_WORLD_CITIES] = cities.joinToString("|")
+                if (settingsObj.has("timerTotalSeconds") && !(prefs[Keys.TIMER_RUNNING] ?: false)) {
+                    prefs[Keys.TIMER_TOTAL_SECONDS] = timerSec
+                    prefs[Keys.TIMER_REMAINING_PAUSED_MS] = timerSec * 1000L
+                }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            throw BackupPreferencesRestoreException(failure)
         }
-        syncWidgetHemispherePref(appContext, isNorthern)
+        if (settingsObj.has("isNorthernHemisphere")) syncWidgetHemispherePref(appContext, isNorthern)
 
         BackupImportSummary(
-            notesImported = notesToInsert.size,
-            calculationsImported = historyToInsert.size,
-            worldCitiesCount = mergedWorldCities.size
+            notesImported = merged.notesImported,
+            calculationsImported = merged.calculationsImported,
+            worldCitiesCount = committedCitiesCount
         )
     }
 

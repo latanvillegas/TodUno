@@ -52,6 +52,29 @@ class SeleniaMoonWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private const val WIDGET_BITMAP_SIZE_PX = 160
+        private const val OPEN_APP_REQUEST_CODE = 0
+        private data class WidgetBitmapKey(
+            val phaseFraction: Double,
+            val northern: Boolean,
+            val umbralEclipse: Boolean
+        )
+
+        // At most one retained 160 x 160 ARGB bitmap. A host may still own an
+        // older bitmap through RemoteViews; never recycle or mutate it.
+        private val widgetBitmapCache =
+            com.example.domain.BoundedMemoCache<WidgetBitmapKey, Bitmap>(1)
+
+        internal fun getWidgetBitmap(
+            phaseFraction: Double,
+            isNorthernHemisphere: Boolean,
+            isUmbralLunarEclipse: Boolean
+        ): Bitmap {
+            val key = WidgetBitmapKey(phaseFraction, isNorthernHemisphere, isUmbralLunarEclipse)
+            return widgetBitmapCache.getOrCompute(key) {
+                renderMoonBitmap(WIDGET_BITMAP_SIZE_PX, phaseFraction,
+                    isNorthernHemisphere, isUmbralLunarEclipse)
+            }
+        }
         private const val WIDGET_STEPS = 32
         private val UNIT_T = FloatArray(WIDGET_STEPS + 1) { i ->
             -1f + 2f * (i.toFloat() / WIDGET_STEPS)
@@ -119,34 +142,30 @@ class SeleniaMoonWidgetProvider : AppWidgetProvider() {
             val isUmbralLunarEclipse = info.lunarEclipseKind == LunarEclipseKind.TOTAL ||
                 info.lunarEclipseKind == LunarEclipseKind.PARTIAL
 
-            val moonBitmap = renderMoonBitmap(
-                sizePx = WIDGET_BITMAP_SIZE_PX,
+            val moonBitmap = getWidgetBitmap(
                 phaseFraction = info.phaseFraction,
                 isNorthernHemisphere = isNorthernHemisphere,
                 isUmbralLunarEclipse = isUmbralLunarEclipse
             )
 
-            appWidgetIds.forEach { appWidgetId ->
-                val views = RemoteViews(context.packageName, R.layout.widget_selenia_moon)
-                views.setTextViewText(R.id.widget_date_text, dateHeader)
-                views.setTextViewText(R.id.widget_phase_name, phaseHeadline)
-                views.setTextViewText(R.id.widget_illumination_text, illuminationLine)
-                views.setTextViewText(R.id.widget_rise_set_text, ephemerisLine)
-                views.setImageViewBitmap(R.id.widget_moon_bitmap, moonBitmap)
-
-                val openIntent = Intent(context, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                }
-                val pendingIntent = PendingIntent.getActivity(
-                    context,
-                    appWidgetId,
-                    openIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                views.setOnClickPendingIntent(R.id.widget_root_container, pendingIntent)
-
-                appWidgetManager.updateAppWidget(appWidgetId, views)
+            // All instances show the same content and open the same activity.
+            // Update the IDs in one call instead of rebuilding and parcelling
+            // identical RemoteViews once per widget.
+            val views = RemoteViews(context.packageName, R.layout.widget_selenia_moon)
+            views.setTextViewText(R.id.widget_date_text, dateHeader)
+            views.setTextViewText(R.id.widget_phase_name, phaseHeadline)
+            views.setTextViewText(R.id.widget_illumination_text, illuminationLine)
+            views.setTextViewText(R.id.widget_rise_set_text, ephemerisLine)
+            views.setImageViewBitmap(R.id.widget_moon_bitmap, moonBitmap)
+            val openIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
+            val pendingIntent = PendingIntent.getActivity(
+                context, OPEN_APP_REQUEST_CODE, openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_root_container, pendingIntent)
+            appWidgetManager.updateAppWidget(appWidgetIds, views)
         }
 
         internal fun renderMoonBitmap(

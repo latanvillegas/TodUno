@@ -1,96 +1,173 @@
-name: TodUno one-time signing credential migration
+name: Android signed APK candidate
 
 on:
   workflow_dispatch:
     inputs:
       expected_commit:
-        description: Reviewed migration-only main commit (full SHA)
+        description: Reviewed default-branch commit SHA
         required: true
         type: string
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: android-release-${{ github.repository }}
   cancel-in-progress: false
 
 jobs:
-  migrate:
-    if: github.repository == 'latanvillegas/TodUno' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+  build:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    environment: android-release
+    timeout-minutes: 40
+    outputs:
+      apk_sha256: ${{ steps.transfer.outputs.sha256 }}
+      artifact_id: ${{ steps.upload-transfer.outputs.artifact-id }}
     steps:
-      - name: Check exact reviewed commit
+      - name: Reject stale dispatch
         env:
           EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+        run: test "$EXPECTED_COMMIT" = "$GITHUB_SHA"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Require a new release identity
         run: |
           set -euo pipefail
-          [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
-          test "$EXPECTED_COMMIT" = "$GITHUB_SHA"
-      - name: Verify original signer and migrate within this repository
-        env:
-          GH_TOKEN: ${{ secrets.TODUNO_MIGRATION_TOKEN }}
-          LEGACY_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 }}
-          LEGACY_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          LEGACY_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          LEGACY_CERT: ${{ secrets.RELEASE_CERT_SHA256 }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ENV_CERT: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
-          GH_PROMPT_DISABLED: '1'
-        shell: bash
+          test "$(python3 scripts/release_identity.py versionCode)" -gt 20001
+          test "$(python3 scripts/release_identity.py versionName)" != 0.0.1
+      - name: Require reviewed public transport certificate
         run: |
-          set +x
+          set -euo pipefail
+          test -s .github/release-tools/transport-cert.pem
+          openssl x509 -in .github/release-tools/transport-cert.pem -checkend 0 -noout
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      - name: Prepare exact SDK
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-36.1/android.jar" || sdkmanager --install 'platforms;android-36.1'
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager --install 'build-tools;36.0.0'
+          test -f "$ANDROID_HOME/platforms/android-36.1/android.jar"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          validate-wrappers: true
+          cache-read-only: false
+          dependency-graph: disabled
+      - name: Review newly introduced dependency vulnerabilities
+        uses: actions/dependency-review-action@05fe4576374b728f0c523d6a13d64c25081e0803 # v4.8.3
+        with:
+          base-ref: '6f1a2716c2074111934aad0ab462bc8701952b71'
+          head-ref: ${{ github.sha }}
+          fail-on-severity: high
+          comment-summary-in-pr: never
+          warn-only: false
+      - name: Test verification tooling
+        run: python3 -m unittest discover -s scripts/tests -v
+      - name: Test, lint and assemble release
+        env:
+          TODUNO_CI_UNSIGNED_RELEASE: 'true'
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --no-configuration-cache --build-cache --init-script .github/release-tools/release-only.init.gradle --init-script .github/release-tools/release-inventory.init.gradle :app:releaseDependencyInventory :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+      - name: Encrypt unsigned release intermediate
+        id: transfer
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$apk"
+          test "$(find app/build/outputs/apk/release -type f -name '*.apk' | wc -l)" -eq 1
+          sha=$(sha256sum "$apk" | cut -d ' ' -f 1)
+          openssl cms -encrypt -binary -aes-256-gcm -in "$apk" -outform DER -out "$RUNNER_TEMP/release-transfer.cms" .github/release-tools/transport-cert.pem
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: upload-transfer
+        with:
+          name: internal-encrypted-transfer
+          path: ${{ runner.temp }}/release-transfer.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: android-release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      - name: Prepare signing tools
+        run: |
+          set -euo pipefail
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager --install 'build-tools;36.0.0'
+          for tool in aapt2 apksigner zipalign; do
+            test -x "$ANDROID_HOME/build-tools/36.0.0/$tool"
+          done
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/transfer
+      - name: Decrypt authenticated transfer
+        env:
+          TRANSPORT_PRIVATE_KEY: ${{ secrets.ANDROID_TRANSPORT_PRIVATE_KEY }}
+          EXPECTED_SHA256: ${{ needs.build.outputs.apk_sha256 }}
+        run: |
           set -euo pipefail
           umask 077
-          readonly repo='latanvillegas/TodUno'
-          readonly target='android-release'
-          readonly known_cert='8388ac50c1cfba89cff8d0df9c08f196e612d91f4836ef425ce5b14138778afe'
-          test "$GITHUB_REPOSITORY" = "$repo"
-          test "$GITHUB_REF" = refs/heads/main
-          test -n "$GH_TOKEN"
-          test -n "$LEGACY_KEYSTORE"
-          test -n "$LEGACY_STORE_PASSWORD"
-          test -n "$LEGACY_KEY_PASSWORD"
-          test "$KEY_ALIAS" = upload
-          test "${LEGACY_CERT,,}" = "$known_cert"
-          test "${ENV_CERT,,}" = "$known_cert"
-
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          test -n "$TRANSPORT_PRIVATE_KEY"
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
-          printf '%s' "$LEGACY_KEYSTORE" | base64 --decode > "$tmp/production.jks"
-          keytool -exportcert -rfc -keystore "$tmp/production.jks" -alias upload \
-            -storepass:env LEGACY_STORE_PASSWORD -file "$tmp/public.pem" >/dev/null 2>&1
-          actual=$(openssl x509 -in "$tmp/public.pem" -outform DER | sha256sum | cut -d ' ' -f 1)
-          test "$actual" = "$known_cert"
-          # A CSR proves the original private key can be used with the legacy key password.
-          keytool -certreq -keystore "$tmp/production.jks" -alias upload \
-            -storepass:env LEGACY_STORE_PASSWORD -keypass:env LEGACY_KEY_PASSWORD \
-            -file "$tmp/proof.csr" >/dev/null 2>&1
-          openssl req -in "$tmp/proof.csr" -verify -noout >/dev/null 2>&1
-          openssl req -in "$tmp/proof.csr" -pubkey -noout > "$tmp/csr.pub"
-          openssl x509 -in "$tmp/public.pem" -pubkey -noout > "$tmp/cert.pub"
-          cmp -s "$tmp/csr.pub" "$tmp/cert.pub"
-          rm -f "$tmp/production.jks" "$tmp/proof.csr" "$tmp/public.pem" "$tmp/csr.pub" "$tmp/cert.pub"
-
-          # Never overwrite an existing destination. A partial migration needs review.
-          names=$(gh api "repos/$repo/environments/$target/secrets" --paginate --jq '.secrets[].name')
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD; do
-            if grep -Fxq "$name" <<< "$names"; then
-              echo "Destination already exists; stop for owner review: $name" >&2
-              exit 1
-            fi
-          done
-          printf '%s' "$LEGACY_KEYSTORE" | gh secret set ANDROID_KEYSTORE_BASE64 --repo "$repo" --env "$target" >/dev/null
-          unset LEGACY_KEYSTORE
-          printf '%s' "$LEGACY_STORE_PASSWORD" | gh secret set ANDROID_KEYSTORE_PASSWORD --repo "$repo" --env "$target" >/dev/null
-          unset LEGACY_STORE_PASSWORD
-          printf '%s' "$LEGACY_KEY_PASSWORD" | gh secret set ANDROID_KEY_PASSWORD --repo "$repo" --env "$target" >/dev/null
-          unset LEGACY_KEY_PASSWORD
-          names=$(gh api "repos/$repo/environments/$target/secrets" --paginate --jq '.secrets[].name')
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD; do
-            grep -Fxq "$name" <<< "$names"
-          done
-          unset GH_TOKEN
-          echo "Original certificate and private-key access verified; three destination names confirmed."
-          echo "Revoke temporary token and remove TODUNO_MIGRATION_TOKEN before enabling release CI."
+          printf '%s' "$TRANSPORT_PRIVATE_KEY" > "$tmp/transport.pem"
+          unset TRANSPORT_PRIVATE_KEY
+          openssl cms -decrypt -binary -inform DER -in "$RUNNER_TEMP/transfer/release-transfer.cms" -recip .github/release-tools/transport-cert.pem -inkey "$tmp/transport.pem" -out "$tmp/unsigned.apk"
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$tmp/unsigned.apk" | sha256sum -c -
+          mv "$tmp/unsigned.apk" "$RUNNER_TEMP/unsigned.apk"
+      - name: Sign and verify APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          EXPECTED_CERT: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$KEYSTORE_BASE64"
+          test -n "$STORE_PASSWORD"
+          test -n "$KEY_PASSWORD"
+          test "$KEY_ALIAS" = upload
+          [[ "$EXPECTED_CERT" =~ ^[[:xdigit:]]{64}$ ]]
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"; rm -f "$RUNNER_TEMP/unsigned.apk"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$tmp/key.jks"
+          unset KEYSTORE_BASE64
+          zipalign -P 16 -f 4 "$RUNNER_TEMP/unsigned.apk" "$tmp/aligned.apk"
+          apksigner sign --ks "$tmp/key.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$tmp/app-release.apk" "$tmp/aligned.apk"
+          unset STORE_PASSWORD KEY_PASSWORD KEY_ALIAS
+          python3 scripts/verify_release.py --apk "$tmp/app-release.apk" --expected-package com.aistudio.selenialunar.kxmpzq --expected-version "$(python3 scripts/release_identity.py versionName)" --expected-version-code "$(python3 scripts/release_identity.py versionCode)" --expected-cert "$EXPECTED_CERT"
+          mkdir "$RUNNER_TEMP/verified"
+          mv "$tmp/app-release.apk" "$RUNNER_TEMP/verified/app-release.apk"
+          sha256sum "$RUNNER_TEMP/verified/app-release.apk" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Commit: %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: app-release-apk
+          path: ${{ runner.temp }}/verified/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

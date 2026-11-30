@@ -24,8 +24,8 @@ private val CelestialDarkColorScheme = darkColorScheme(
     onSurface = StarlightWhite,
     surfaceVariant = ElevatedAstrolabe,
     onSurfaceVariant = MoonstoneSilver,
-    outline = SoftNebula,
-    outlineVariant = MutedSlate,
+    outline = MutedSlate,
+    outlineVariant = SoftNebula,
     error = EclipseCoral
 )
 

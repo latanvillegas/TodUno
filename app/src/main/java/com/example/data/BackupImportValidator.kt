@@ -121,7 +121,7 @@ internal object BackupImportValidator {
 
     private fun boundedString(obj: JSONObject, key: String, min: Int, max: Int): String {
         val value = obj.opt(key)
-        require(value is String && value.trim().length in min..max &&
+        require(value is String && value.length <= max && value.trim().length in min..max &&
             value.none(Char::isISOControl)) { "Campo de texto inválido: $key" }
         return value
     }
