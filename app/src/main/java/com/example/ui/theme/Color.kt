@@ -30,3 +30,10 @@ val ParchmentSurface = Color(0xFFF2ECE0)
 val ParchmentCard = Color(0xFFE7DFCF)
 val DeepIndigoInk = Color(0xFF121A36)
 val WarmAmberAccent = Color(0xFFB57C00)
+
+// Cosmic Premium surfaces; kept separate from the legacy calculator palette.
+val CosmicBackground = Color(0xFF080D18)
+val CosmicSurface = Color(0xFF141E32)
+val CosmicElevated = Color(0xFF1D2A43)
+val CosmicOutline = Color(0xFF8292AC)
+val CosmicBorder = Color(0xFF40536D)

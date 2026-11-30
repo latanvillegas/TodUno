@@ -7,7 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
-private val CelestialDarkColorScheme = darkColorScheme(
+private val CalculatorDarkColorScheme = darkColorScheme(
     primary = LunarGold,
     onPrimary = OnLunarGold,
     primaryContainer = LunarGoldContainer,
@@ -29,6 +29,29 @@ private val CelestialDarkColorScheme = darkColorScheme(
     error = EclipseCoral
 )
 
+// Cosmic surfaces for the non-calculator modules. The calculator retains its exact legacy palette.
+private val CosmicDarkColorScheme = darkColorScheme(
+    primary = LunarGold,
+    onPrimary = OnLunarGold,
+    primaryContainer = LunarGoldContainer,
+    onPrimaryContainer = LunarGoldBright,
+    secondary = CelestialCyan,
+    onSecondary = OnCelestialCyan,
+    secondaryContainer = CelestialCyanContainer,
+    onSecondaryContainer = CelestialCyan,
+    tertiary = AuroraMint,
+    onTertiary = MidnightCosmos,
+    background = CosmicBackground,
+    onBackground = StarlightWhite,
+    surface = CosmicSurface,
+    onSurface = StarlightWhite,
+    surfaceVariant = CosmicElevated,
+    onSurfaceVariant = MoonstoneSilver,
+    outline = CosmicOutline,
+    outlineVariant = CosmicBorder,
+    error = EclipseCoral
+)
+
 val SeleniaShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
@@ -42,7 +65,18 @@ fun ApplicationTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = CelestialDarkColorScheme,
+        colorScheme = CosmicDarkColorScheme,
+        typography = Typography,
+        shapes = SeleniaShapes,
+        content = content
+    )
+}
+
+/** Do not alter the calculator key colors or its original Material color roles. */
+@Composable
+fun CalculatorTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = CalculatorDarkColorScheme,
         typography = Typography,
         shapes = SeleniaShapes,
         content = content

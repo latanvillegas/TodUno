@@ -121,4 +121,19 @@
     <string name="calc_a11y_plus">Sumar</string>
     <string name="calc_a11y_equals">Calcular resultado</string>
     <string name="calc_a11y_decimal">Separador decimal</string>
+    <string name="premium_calendar_title">Calendario lunar</string>
+    <string name="premium_calendar_subtitle">Fases, agenda y respaldo de tus datos</string>
+    <string name="premium_moon_title">Observatorio lunar</string>
+    <string name="premium_moon_subtitle">Ciclo lunar, datos astronómicos y próximos fenómenos</string>
+    <string name="premium_clock_title">Reloj astronómico</string>
+    <string name="premium_clock_subtitle">Hora local, relojes mundiales y medición del tiempo</string>
+    <string name="premium_calculator_title">Calculadora científica</string>
+    <string name="premium_calculator_subtitle">Funciones, resultados e historial local</string>
+    <string name="premium_settings_title">Tus preferencias</string>
+    <string name="premium_settings_subtitle">Personaliza las herramientas de TodUno</string>
+    <string name="premium_settings_astronomy">Astronomía y avisos</string>
+    <string name="premium_settings_formats">Formatos y unidades</string>
+    <string name="premium_settings_information">Información y privacidad</string>
+    <string name="premium_settings_local_data">Las notas, el historial y las preferencias se guardan en el dispositivo. Puedes exportar o restaurar un respaldo JSON desde Calendario.</string>
+    <string name="premium_changelog">Novedades y registro de cambios</string>
 </resources>

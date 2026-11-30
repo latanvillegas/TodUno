@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.PremiumDashboard
+import com.example.ui.components.PremiumSectionHeader
+import com.example.ui.components.fullWidthItem
 import android.Manifest
 import android.os.Build
 import android.widget.Toast
@@ -271,16 +274,13 @@ fun CalendarScreen(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .widthIn(max = 720.dp)
-                .fillMaxSize()
-                .testTag("calendar_screen_list"),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        PremiumDashboard(tag = "calendar_screen_list") {
+            fullWidthItem("calendar_heading") {
+                PremiumSectionHeader(stringResource(R.string.premium_calendar_title), stringResource(R.string.premium_calendar_subtitle))
+            }
             // 1. Month Header Bar + "Hoy" button
             item(key = "month_header_grid") {
+              Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
@@ -430,10 +430,8 @@ fun CalendarScreen(
                         }
                     }
                 }
-            }
 
-            // 1.5 Phase Legend Strip with Colored Mini-Moons
-            item(key = "phase_legend") {
+                // Phase legend remains attached to the calendar in both layouts.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -466,36 +464,7 @@ fun CalendarScreen(
                         isNorthernHemisphere = uiState.isNorthernHemisphere
                     )
                 }
-            }
-
-            // 2. Month Major Lunar Milestones Strip
-            if (uiState.monthMilestones.isNotEmpty()) {
-                item(key = "month_milestones") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = stringResource(R.string.month_lunar_milestones),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.testTag("month_milestones_row")
-                        ) {
-                            items(
-                                items = uiState.monthMilestones,
-                                key = { it.date.toPackedKey() }
-                            ) { milestone ->
-                                MilestoneChipCard(
-                                    milestone = milestone,
-                                    isSelected = milestone.date == uiState.selectedDate,
-                                    moonLitColor = milestone.phaseType.recommendedCalendarLitColor(),
-                                    isNorthernHemisphere = uiState.isNorthernHemisphere,
-                                    onClick = { onSelectDate(milestone.date) }
-                                )
-                            }
-                        }
-                    }
-                }
+              }
             }
 
             // 3. Personal Notes & Agenda for Selected Day (Create, Edit, Custom HH:mm Reminder & Search All)
@@ -747,8 +716,38 @@ fun CalendarScreen(
                 }
             }
 
+            // 2. Month Major Lunar Milestones Strip
+            if (uiState.monthMilestones.isNotEmpty()) {
+                fullWidthItem("month_milestones") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.month_lunar_milestones),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.testTag("month_milestones_row")
+                        ) {
+                            items(
+                                items = uiState.monthMilestones,
+                                key = { it.date.toPackedKey() }
+                            ) { milestone ->
+                                MilestoneChipCard(
+                                    milestone = milestone,
+                                    isSelected = milestone.date == uiState.selectedDate,
+                                    moonLitColor = milestone.phaseType.recommendedCalendarLitColor(),
+                                    isNorthernHemisphere = uiState.isNorthernHemisphere,
+                                    onClick = { onSelectDate(milestone.date) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // 4. Zero-Permission Local JSON Backup & Restore (Storage Access Framework)
-            item(key = "local_backup_card") {
+            fullWidthItem("local_backup_card") {
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface

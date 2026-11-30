@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Cosmic Premium
+
+- Adaptive dashboards for calendar, lunar observatory, clock and calculator; preserve compact layouts and use two columns at sufficiently wide content widths.
+- Refined dark surfaces and navigation, localized module headings, and grouped full-screen settings with actual installed version and support links.
+- Preserve all original calculator key colors, existing behavior and data formats.
+- Added adaptive-layout and expanded-calculator regression tests. Android execution and device visual validation are pending. No new APK or version reservation yet.
+
 ## 0.0.2 Foundation — signed candidate (2026-11-30, not published)
 
 ### Added

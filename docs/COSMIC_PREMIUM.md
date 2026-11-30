@@ -1,0 +1,15 @@
+# Cosmic Premium — implementation slice
+
+Baseline: 31371b8c8810165b56a5428746aad28beb088723. The reference images are conceptual design mockups, not app screenshots or verified astronomy data. User requirement: preserve the calculator's original color palette. Implemented native Compose dashboards and grouped settings without introducing runtime dependencies, permissions, data migrations, signing changes, or a new CI trigger. Existing screen actions and ViewModel callbacks remain in place.
+
+## Acceptance and scope
+
+- Compact layout: one scrollable column, bottom navigation on phones. Expanded content width >= 900 dp and font scale <= 1.15: two columns where supported. Large font scale uses a single column.
+- Calendar places notes next to the month when expanded; lunar metrics and upcoming phases, world clocks and analog dial, calculator keypad and history share wide rows.
+- Existing calculator gradient/key constants and original Material colors are preserved. Other screens use separate Cosmic surface tokens. Settings uses a full-screen dialog with grouped existing controls, permission flow, About and working source, changelog, support and privacy links.
+- Existing features are not replaced with static mockup data. No unsupported alarm, location, converter or visibility claims.
+- Tests added for layout boundaries and expanded calculator; existing settings regression adapted to scroll the grid. Android tests/lint/build not run (release-only Actions, no dispatch). Physical-device visual, font scale, orientation, screen reader and upgrade checks pending.
+
+## Deferred
+
+Light/system themes, detailed astronomical textures, new tools, additional widget functionality, configurable haptics/motion and offline third-party notices need independent implementation and validation. No claims of measured speed or battery gains. No fake controls. 0.1.0 / 20003 is a proposed next release identity, not activated; version high-water review and updated v6.1.2 controller integration are required before dispatch. Skill archive SHA-256: 5a618451998e1235ece42e5e4dceab8dfd6701b7c8db752a07f8277142a5afd4. The previous signed 0.0.2 candidate remains unchanged.

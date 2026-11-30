@@ -1,5 +1,8 @@
 package com.example
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextOverflow
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -189,8 +192,14 @@ fun SeleniaApp(
             ) {
                 NavigationRail(
                     containerColor = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxHeight(),
-                    header = { SettingsEntry { showSettings = true } }
+                    modifier = Modifier.width(96.dp).fillMaxHeight(),
+                    header = {
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary)
+                            SettingsEntry { showSettings = true }
+                        }
+                    }
                 ) {
                     NAV_ITEMS.forEach { item ->
                         val selected = uiState.currentDestination == item.destination
@@ -204,7 +213,10 @@ fun SeleniaApp(
                                     size = if (selected) 30.dp else 26.dp
                                 )
                             },
-                            label = { Text(stringResource(item.labelRes)) },
+                            label = {
+                                Text(stringResource(item.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelSmall)
+                            },
                             modifier = Modifier.testTag(item.testTag)
                         )
                     }

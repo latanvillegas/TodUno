@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.PremiumDashboard
+import com.example.ui.components.PremiumSectionHeader
+import com.example.ui.components.fullWidthItem
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -142,16 +145,12 @@ fun MoonObservatoryScreen(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .widthIn(max = 720.dp)
-                .fillMaxSize()
-                .testTag("moon_observatory_list"),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        PremiumDashboard(tag = "moon_observatory_list") {
+            fullWidthItem("moon_heading") {
+                PremiumSectionHeader(stringResource(R.string.premium_moon_title), stringResource(R.string.premium_moon_subtitle))
+            }
             // 1. Hero Realistic Selenite Lunar Sphere & Interactive Date Stepper
-            item(key = "hero_moon") {
+            fullWidthItem("hero_moon") {
                 Card(
                     shape = MaterialTheme.shapes.extraLarge,
                     colors = CardDefaults.cardColors(
@@ -414,7 +413,7 @@ fun MoonObservatoryScreen(
             }
 
             // 2. 8-Phase Interactive Synodic Cycle Strip
-            item(key = "synodic_strip") {
+            fullWidthItem("synodic_strip") {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = MaterialTheme.shapes.large,
@@ -643,7 +642,7 @@ fun MoonObservatoryScreen(
 
             // 5. Dynamically Computed Supermoons & Solar/Lunar Eclipses (Meeus Ch. 54 — any year/century)
             if (uiState.upcomingCelestialEvents.isNotEmpty()) {
-                item(key = "celestial_events") {
+                fullWidthItem("celestial_events") {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         shape = MaterialTheme.shapes.large,
