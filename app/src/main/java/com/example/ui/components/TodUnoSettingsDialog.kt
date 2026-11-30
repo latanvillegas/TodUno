@@ -298,6 +298,30 @@ private fun TodUnoAboutContent() {
         TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno/blob/main/docs/PRIVACY_POLICY.md") }) {
             Text(stringResource(R.string.about_privacy))
         }
+        Text(stringResource(R.string.about_credits_title), style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag("about_credits"))
+        Text(stringResource(R.string.about_credits_owner))
+        Text(stringResource(R.string.about_credits_stack), style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { openLink("https://developer.android.com/jetpack/androidx") }) {
+            Text(stringResource(R.string.about_credits_androidx))
+        }
+        TextButton(onClick = { openLink("https://github.com/JetBrains/kotlin") }) {
+            Text(stringResource(R.string.about_credits_kotlin))
+        }
+        TextButton(onClick = { openLink("https://github.com/Kotlin/kotlinx.coroutines") }) {
+            Text(stringResource(R.string.about_credits_coroutines))
+        }
+        TextButton(onClick = { openLink("https://aa.usno.navy.mil/faq/sun_approx") }) {
+            Text(stringResource(R.string.about_credits_solar))
+        }
+        TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno/tree/main/docs") }) {
+            Text(stringResource(R.string.about_documentation))
+        }
+        Text(stringResource(R.string.about_license_title), style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag("about_license"))
+        Text(stringResource(R.string.about_license_unassigned), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.about_notices_pending), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (linkFailed) Text(stringResource(R.string.about_link_error), color = MaterialTheme.colorScheme.error)
     }
 }

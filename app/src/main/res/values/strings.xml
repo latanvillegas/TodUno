@@ -155,4 +155,15 @@
     <string name="reference_reset_confirmation">Se restablecerán apariencia, animaciones, vibración de controles, hemisferio, formato horario, ángulos y alertas lunares. No se eliminarán notas, historial, ciudades ni temporizadores.</string>
     <string name="reference_reset_success">Preferencias restablecidas.</string>
     <string name="reference_reset_error">No se pudo completar el restablecimiento. Comprueba las preferencias actuales.</string>
+    <string name="about_credits_title">Créditos y agradecimientos</string>
+    <string name="about_credits_owner">Repositorio del proyecto: latanvillegas/TodUno</string>
+    <string name="about_credits_stack">Tecnologías principales: Kotlin, Jetpack Compose, Material 3, AndroidX, Room, DataStore y kotlinx.coroutines.</string>
+    <string name="about_credits_androidx">Proyecto AndroidX</string>
+    <string name="about_credits_kotlin">Proyecto Kotlin</string>
+    <string name="about_credits_coroutines">Proyecto kotlinx.coroutines</string>
+    <string name="about_credits_solar">Referencia astronómica solar — USNO</string>
+    <string name="about_documentation">Documentación del proyecto</string>
+    <string name="about_license_title">Licencia y avisos</string>
+    <string name="about_license_unassigned">El repositorio no incluye una licencia de redistribución autorizada. La disponibilidad pública del código no concede derechos de reutilización.</string>
+    <string name="about_notices_pending">Los avisos de terceros y derechos de los recursos visuales requieren revisión completa antes de la publicación.</string>
 </resources>
