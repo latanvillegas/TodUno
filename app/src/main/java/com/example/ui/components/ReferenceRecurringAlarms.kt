@@ -2,9 +2,16 @@ package com.example.ui.components
 
 import android.Manifest
 import android.os.Build
+import android.content.Intent
+import android.provider.Settings
+import android.app.NotificationManager
+import android.content.Context
+import androidx.core.app.NotificationManagerCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,7 +28,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,14 +62,34 @@ private val dayLabels = listOf("Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"
 @Composable
 internal fun ReferenceRecurringAlarms(is24Hour: Boolean) {
     val context = LocalContext.current.applicationContext
-    val snapshot by RecurringAlarmStore.state.collectAsState()
+    val snapshot by RecurringAlarmStore.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var busy by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
-    var permitted by rememberSaveable { mutableStateOf(SeleniaAlertManager.hasNotificationPermission(context)) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permitted = it }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    fun notificationsAvailable(): Boolean {
+        if (!SeleniaAlertManager.hasNotificationPermission(context) ||
+            !NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= 26) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (manager.getNotificationChannel(RecurringAlarmStore.CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        }
+        return true
+    }
+    var permitted by remember { mutableStateOf(notificationsAvailable()) }
+    var settingsFailed by remember { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        permitted = notificationsAvailable()
+    }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) permitted = notificationsAvailable()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     fun perform(block: () -> Unit) {
         if (busy) return
         busy = true
@@ -66,27 +98,40 @@ internal fun ReferenceRecurringAlarms(is24Hour: Boolean) {
         }
     }
     LaunchedEffect(context) {
-        busy = false
         withContext(Dispatchers.IO) { RecurringAlarmStore.reconcile(context) }
-        permitted = SeleniaAlertManager.hasNotificationPermission(context)
+        permitted = notificationsAvailable()
     }
     CosmicReferenceCard(Modifier.fillMaxWidth().testTag("reference_recurring_alarms")) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Alarmas", style = MaterialTheme.typography.titleLarge)
             Text("Avisos semanales en hora local. Android puede retrasar su entrega; no sustituyen un despertador exacto.",
                 style = MaterialTheme.typography.bodySmall)
-            if (!permitted && Build.VERSION.SDK_INT >= 33) {
-                Text("Las notificaciones están desactivadas.", color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
-                    Text("Permitir notificaciones")
+            if (!permitted) {
+                Text("Las notificaciones de alarmas están desactivadas.", color = MaterialTheme.colorScheme.error)
+                if (Build.VERSION.SDK_INT >= 33 && !SeleniaAlertManager.hasNotificationPermission(context)) {
+                    TextButton(onClick = { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                        Text("Permitir notificaciones")
+                    }
                 }
+                TextButton(onClick = {
+                    val settings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(android.net.Uri.parse("package:" + context.packageName))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    settingsFailed = runCatching { context.startActivity(settings) }
+                        .recoverCatching { context.startActivity(fallback) }.isFailure
+                }) { Text("Configurar notificaciones") }
+                if (settingsFailed) Text("No se pudo abrir la configuración.", color = MaterialTheme.colorScheme.error)
             }
             if (snapshot.error) {
                 Text("No se pudo guardar o programar alguna alarma. Revisa e inténtalo de nuevo.",
                     color = MaterialTheme.colorScheme.error)
                 TextButton(enabled = !busy, onClick = { perform { RecurringAlarmStore.reconcile(context) } }) { Text("Reintentar") }
             }
-            if (snapshot.loaded && snapshot.entries.isEmpty()) Text("Todavía no hay alarmas.")
+            if (!snapshot.loaded) Text("Cargando alarmas…")
+            else if (snapshot.entries.isEmpty() && !snapshot.error) Text("Todavía no hay alarmas.")
             snapshot.entries.sortedWith(compareBy({ it.hour }, { it.minute })).forEach { row ->
                 val time = if (is24Hour) "%02d:%02d".format(Locale.US, row.hour, row.minute)
                     else "%d:%02d %s".format(Locale.US, (row.hour + 11) % 12 + 1, row.minute,
@@ -121,7 +166,7 @@ internal fun ReferenceRecurringAlarms(is24Hour: Boolean) {
             }
         }
     }
-    if (editorOpen) {
+    if (editorOpen && snapshot.loaded && (editorId == null || snapshot.entries.any { it.id == editorId })) {
         val entry = snapshot.entries.firstOrNull { it.id == editorId }
         AlarmEditor(entry, onDismiss = { editorOpen = false }, onSave = { hour, minute, days ->
             val id = editorId
@@ -140,9 +185,10 @@ internal fun ReferenceRecurringAlarms(is24Hour: Boolean) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FlowRowCompat(edit: () -> Unit, delete: () -> Unit, enabled: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         TextButton(onClick = edit, enabled = enabled) { Text("Editar") }
         TextButton(onClick = delete, enabled = enabled) { Text("Eliminar") }
     }
@@ -159,7 +205,7 @@ private fun AlarmEditor(entry: RecurringAlarmStore.Entry?, onDismiss: () -> Unit
     val m = minute.toIntOrNull()?.takeIf { it in 0..59 }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (entry == null) "Nueva alarma" else "Editar alarma") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(hour, { if (it.length <= 2) hour = it }, label = { Text("Hora (24 h)") },
                         isError = h == null, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

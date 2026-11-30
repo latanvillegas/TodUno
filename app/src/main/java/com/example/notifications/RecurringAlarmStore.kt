@@ -33,7 +33,7 @@ internal object RecurringAlarmStore {
     const val MAX_ALARMS = 32
     private const val PREFS = "toduno_recurring_alarms"
     private const val KEY = "alarms_v1"
-    private const val CHANNEL = "toduno_recurring_clock"
+    const val CHANNEL = "toduno_recurring_clock"
     private const val ACTION = "com.example.action.RECURRING_ALARM"
     private const val REQUEST = 7910
     private const val MAX_LATENESS = 2 * 60 * 60 * 1000L
@@ -154,7 +154,7 @@ internal object RecurringAlarmStore {
         val now = System.currentTimeMillis()
         val zone = TimeZone.getDefault()
         rows.map { row ->
-            if (recompute || row.nextMillis <= now - MAX_LATENESS || !row.enabled)
+            if (recompute || row.nextMillis <= 0L || row.nextMillis <= now - MAX_LATENESS || !row.enabled)
                 next(row, now, zone) else row
         }
     }
@@ -187,7 +187,10 @@ internal object RecurringAlarmStore {
                 val dueIds = due.mapTo(HashSet()) { it.id }
                 // Persist advancement first: duplicate or stale broadcasts cannot replay an occurrence.
                 publish(context, rows.map { if (it.id in dueIds) next(it, now, zone) else it })
-                due.filter { now - it.nextMillis <= MAX_LATENESS }.forEach { notify(context, it) }
+                due.filter { now - it.nextMillis <= MAX_LATENESS }.forEach { row ->
+                    // Failure of one notification must not prevent subsequent due rows from being attempted.
+                    runCatching { notify(context, row) }
+                }
             } catch (_: Exception) {
                 mutable.value = mutable.value.copy(loaded = true, error = true)
             }
@@ -218,6 +221,8 @@ internal object RecurringAlarmStore {
             .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_ALARM)
             .setContentIntent(open)
         if (Build.VERSION.SDK_INT < 26) builder.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context,
+                Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         try { nm.notify("recurring:" + row.id, REQUEST, builder.build()) } catch (_: SecurityException) { }
     }
 }

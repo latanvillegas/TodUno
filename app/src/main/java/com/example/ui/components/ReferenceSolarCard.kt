@@ -12,6 +12,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -28,6 +32,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
+private data class SolarCalculation(val complete: Boolean = false, val events: SolarDayEvents.Events? = null)
+
 @Composable
 internal fun ReferenceSolarCard(minuteEpochProvider: () -> Long, zoneId: String, is24Hour: Boolean) {
     var latitudeRaw by rememberSaveable { mutableStateOf("") }
@@ -38,9 +44,15 @@ internal fun ReferenceSolarCard(minuteEpochProvider: () -> Long, zoneId: String,
     val minute = minuteEpochProvider()
     val day = remember(minute, zone) { SolarDayEvents.civilDay(minute * 60_000L, zone) }
     val lunarInfo = remember(day.date) { LunarAstronomer.getLunarInfo(day.date) }
-    val events = remember(day, latitude, longitude) {
-        if (latitude != null && longitude != null) SolarDayEvents.calculate(day, latitude, longitude) else null
+    val calculation by key(day, latitude, longitude) {
+        produceState(initialValue = SolarCalculation()) {
+            val result = if (latitude != null && longitude != null) {
+                withContext(Dispatchers.Default) { SolarDayEvents.calculate(day, latitude, longitude) }
+            } else null
+            value = SolarCalculation(complete = true, events = result)
+        }
     }
+    val events = calculation.events
     val formatter = remember(is24Hour, zone) {
         SimpleDateFormat(if (is24Hour) "HH:mm" else "h:mm a", Locale("es", "PE")).apply {
             timeZone = zone
@@ -49,6 +61,7 @@ internal fun ReferenceSolarCard(minuteEpochProvider: () -> Long, zoneId: String,
     fun format(at: Long?): String = when {
         at != null -> formatter.format(Date(at))
         events != null -> "Sin evento detectado"
+        latitude != null && longitude != null && !calculation.complete -> "Calculando…"
         else -> "—"
     }
     CosmicReferenceCard(Modifier.fillMaxWidth().testTag("reference_solar_card")) {
@@ -82,7 +95,7 @@ internal fun ReferenceSolarCard(minuteEpochProvider: () -> Long, zoneId: String,
                 isError = longitudeRaw.isNotBlank() && longitude == null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                 modifier = Modifier.fillMaxWidth().testTag("solar_longitude"))
-            if (latitude != null && longitude != null && events == null) {
+            if (latitude != null && longitude != null && calculation.complete && events == null) {
                 Text("Fecha fuera del intervalo de cálculo (1800–2200).",
                     color = MaterialTheme.colorScheme.error)
             }
