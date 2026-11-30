@@ -67,3 +67,7 @@ Static review found that the clock used the calendar selection for its lunar dia
 ## Twelfth implementation slice — lifecycle and responsiveness review
 
 Recurring notification availability now checks app permission, global notification settings and the specific channel; refreshes when returning to the app, and offers a real system settings route. Alarm editing scrolls for larger fonts and actions wrap in narrow panes. The scheduler recovers nonpositive trigger timestamps and isolates notification delivery failures per due reminder. Solar crossing calculation runs on Dispatchers.Default with a keyed loading state, avoiding stale results after changing coordinates or day. Source inspection only; Android build, TalkBack and device results remain pending. No changes to signing, release identity, permission declarations, workflow or dependencies.
+
+## Release preparation checkpoint
+
+See [0.0.4 pre-activation review](RELEASE_0_0_4_PREPARATION.md). This records prior CI evidence and explicitly distinguishes a proposed release from a reserved or compiled release. No activation or dispatch.
