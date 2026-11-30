@@ -998,9 +998,15 @@ class SeleniaViewModel(
                     }
                 }
                 .onFailure {
-                    _uiState.update {
-                        it.copy(backupStatusMessage = "Archivo JSON inválido o incompatible.")
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    val message = when (it) {
+                        is com.example.data.BackupPreferencesRestoreException ->
+                            "Se guardaron los datos disponibles, pero no todas las preferencias. Vuelve a importar el respaldo."
+                        is java.io.IOException -> "No se pudo completar la restauración. Inténtalo nuevamente."
+                        is IllegalArgumentException, is org.json.JSONException -> "Archivo JSON inválido o incompatible."
+                        else -> "No se pudo completar la restauración."
                     }
+                    _uiState.update { state -> state.copy(backupStatusMessage = message) }
                 }
         }
     }
