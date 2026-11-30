@@ -225,12 +225,12 @@ object LunarAstronomer {
         "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
     )
 
-    // Bounded LRU cache (512 dates) so multi-month grids and upcoming ephemeris searches never thrash
-    private val lunarInfoCache = object : LinkedHashMap<Int, LunarDayInfo>(512, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, LunarDayInfo>?): Boolean {
-            return size > 512
-        }
-    }
+    // Fixed-size independent caches: day computations may access phase/eclipse
+    // caches, but phase/eclipse computations never access the day cache.
+    private val lunarInfoCache = BoundedMemoCache<SimpleDate, LunarDayInfo>(512)
+    private val majorPhaseCache = BoundedMemoCache<Long, Double>(1024)
+    private val solarEclipseCache = BoundedMemoCache<Int, ComputedSolarEclipse?>(128)
+    private val lunarEclipseCache = BoundedMemoCache<Int, ComputedLunarEclipse?>(128)
 
     fun today(): SimpleDate {
         val cal = Calendar.getInstance()
@@ -350,6 +350,14 @@ object LunarAstronomer {
      * [quarterIndex]: 0 = New Moon, 1 = First Quarter, 2 = Full Moon, 3 = Last Quarter.
      */
     private fun computeExactPhaseJdUtc(lunationK: Int, quarterIndex: Int): Double {
+        require(quarterIndex in 0..3)
+        val key = lunationK.toLong() * 4L + quarterIndex
+        return majorPhaseCache.getOrCompute(key) {
+            calculateExactPhaseJdUtc(lunationK, quarterIndex)
+        }
+    }
+
+    private fun calculateExactPhaseJdUtc(lunationK: Int, quarterIndex: Int): Double {
         val kEff = lunationK.toDouble() + quarterIndex * 0.25
         val t = kEff / 1236.85
         val t2 = t * t
@@ -459,7 +467,10 @@ object LunarAstronomer {
      * Dynamically computes Solar Eclipse Besselian elements for New Moon [lunationK]
      * using Jean Meeus Chapter 54 (works for any century without lookup tables).
      */
-    private fun evaluateSolarEclipseAtLunation(lunationK: Int): ComputedSolarEclipse? {
+    private fun evaluateSolarEclipseAtLunation(lunationK: Int): ComputedSolarEclipse? =
+        solarEclipseCache.getOrCompute(lunationK) { calculateSolarEclipseAtLunation(lunationK) }
+
+    private fun calculateSolarEclipseAtLunation(lunationK: Int): ComputedSolarEclipse? {
         val kEff = lunationK.toDouble()
         val t = kEff / 1236.85
         val t2 = t * t
@@ -565,7 +576,10 @@ object LunarAstronomer {
      * Dynamically computes Lunar Eclipse Besselian elements for Full Moon [lunationK] + 0.5
      * using Jean Meeus Chapter 54 (works for any century without lookup tables).
      */
-    private fun evaluateLunarEclipseAtLunation(lunationK: Int): ComputedLunarEclipse? {
+    private fun evaluateLunarEclipseAtLunation(lunationK: Int): ComputedLunarEclipse? =
+        lunarEclipseCache.getOrCompute(lunationK) { calculateLunarEclipseAtLunation(lunationK) }
+
+    private fun calculateLunarEclipseAtLunation(lunationK: Int): ComputedLunarEclipse? {
         val kEff = lunationK.toDouble() + 0.5
         val t = kEff / 1236.85
         val t2 = t * t
@@ -693,17 +707,8 @@ object LunarAstronomer {
         return "Hemisferio nocturno: $nightHemisphere (Máx. ${formatUtcTimeFromJd(jdMaxUtc)})"
     }
 
-    fun getLunarInfo(date: SimpleDate): LunarDayInfo {
-        val key = date.toPackedKey()
-        synchronized(lunarInfoCache) {
-            lunarInfoCache[key]?.let { return it }
-        }
-        val computed = computeLunarInfoInternal(date)
-        synchronized(lunarInfoCache) {
-            lunarInfoCache[key] = computed
-        }
-        return computed
-    }
+    fun getLunarInfo(date: SimpleDate): LunarDayInfo =
+        lunarInfoCache.getOrCompute(date) { computeLunarInfoInternal(date) }
 
     private fun computeLunarInfoInternal(date: SimpleDate): LunarDayInfo {
         val jdUtcNoon = toJulianDay(date.year, date.month, date.day)

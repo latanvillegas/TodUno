@@ -559,9 +559,12 @@ private fun AstronomicalAndWorldClockContent(
         }
     }
 
-    // Derived second & minute epochs prevent parent LazyColumn from recomposing at 4 Hz!
-    val currentSecondEpoch by remember { derivedStateOf { currentMillis / 1_000L } }
-    val currentMinuteEpoch by remember { derivedStateOf { currentMillis / 60_000L } }
+    // Read derived epochs in the leaf composables, not in the LazyColumn items.
+    val currentSecondEpoch = remember { derivedStateOf { currentMillis / 1_000L } }
+    val currentMinuteEpoch = remember { derivedStateOf { currentMillis / 60_000L } }
+    val secondEpochProvider = remember(currentSecondEpoch) { { currentSecondEpoch.value } }
+    val minuteEpochProvider = remember(currentMinuteEpoch) { { currentMinuteEpoch.value } }
+    val timeMillisProvider = remember { { currentMillis } }
 
     val selectedDialPreset = remember(watchDialPresetName) {
         WatchDialPreset.entries.firstOrNull { it.name == watchDialPresetName }
@@ -687,7 +690,7 @@ private fun AstronomicalAndWorldClockContent(
                             .testTag("analog_astronomical_clock")
                     ) {
                         AstronomicalAnalogClockCanvas(
-                            timeMillisProvider = { currentMillis },
+                            timeMillisProvider = timeMillisProvider,
                             dialPreset = selectedDialPreset,
                             timeZoneRevision = timeZoneRevision
                         )
@@ -723,7 +726,7 @@ private fun AstronomicalAndWorldClockContent(
 
                     // Leaf 1-Hz Digital, UTC, and Sidereal Readout
                     OneHertzAstronomicalReadout(
-                        secondEpoch = currentSecondEpoch,
+                        secondEpochProvider = secondEpochProvider,
                         is24Hour = is24Hour,
                         localZoneId = localZoneId,
                         timeZoneRevision = timeZoneRevision,
@@ -813,7 +816,7 @@ private fun AstronomicalAndWorldClockContent(
                             userAddedCities.forEach { city ->
                                 WorldCityClockRow(
                                     city = city,
-                                    minuteEpoch = currentMinuteEpoch,
+                                    minuteEpochProvider = minuteEpochProvider,
                                     is24Hour = is24Hour,
                                     timeZoneRevision = timeZoneRevision,
                                     onRemoveCity = { onToggleWorldCity(city.timeZoneId) }
@@ -837,11 +840,12 @@ private data class WorldCityClockSnapshot(
 @Composable
 private fun WorldCityClockRow(
     city: WorldCitySpec,
-    minuteEpoch: Long,
+    minuteEpochProvider: () -> Long,
     is24Hour: Boolean,
     timeZoneRevision: Int,
     onRemoveCity: () -> Unit
 ) {
+    val minuteEpoch = minuteEpochProvider()
     val zone = remember(city.timeZoneId) { TimeZone.getTimeZone(city.timeZoneId) }
     val localZone = remember(timeZoneRevision) { TimeZone.getDefault() }
     val cityCal = remember(zone) { Calendar.getInstance(zone) }
@@ -1104,12 +1108,13 @@ private fun WorldCitiesPickerDialog(
 
 @Composable
 private fun OneHertzAstronomicalReadout(
-    secondEpoch: Long,
+    secondEpochProvider: () -> Long,
     is24Hour: Boolean,
     localZoneId: String,
     timeZoneRevision: Int,
     dialPreset: WatchDialPreset
 ) {
+    val secondEpoch = secondEpochProvider()
     val localCal = remember(timeZoneRevision) { Calendar.getInstance() }
     val utcCal = remember { Calendar.getInstance(TimeZone.getTimeZone("UTC")) }
 
@@ -1934,31 +1939,28 @@ private fun LiveTimerCountdownDial(
     ) {
         val primaryColor = MaterialTheme.colorScheme.primary
         val trackColor = MaterialTheme.colorScheme.surfaceVariant
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeW = 10.dp.toPx()
-            val arcSize = Size(size.width - strokeW, size.height - strokeW)
-            val topLeft = Offset(strokeW / 2f, strokeW / 2f)
-            val strokeStyle = Stroke(width = strokeW, cap = StrokeCap.Round)
-            val progress = (liveRemainingMs.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f)
-            drawArc(
-                color = trackColor,
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = strokeStyle
-            )
-            drawArc(
-                color = primaryColor,
-                startAngle = -90f,
-                sweepAngle = 360f * progress,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = strokeStyle
-            )
-        }
+        Spacer(
+            modifier = Modifier.fillMaxSize().drawWithCache {
+                val strokeW = 10.dp.toPx()
+                val arcSize = Size(
+                    (size.width - strokeW).coerceAtLeast(0f),
+                    (size.height - strokeW).coerceAtLeast(0f)
+                )
+                val topLeft = Offset(strokeW / 2f, strokeW / 2f)
+                val strokeStyle = Stroke(width = strokeW, cap = StrokeCap.Round)
+                onDrawBehind {
+                    val progress = (liveRemainingMs.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f)
+                    drawArc(
+                        color = trackColor, startAngle = 0f, sweepAngle = 360f,
+                        useCenter = false, topLeft = topLeft, size = arcSize, style = strokeStyle
+                    )
+                    drawArc(
+                        color = primaryColor, startAngle = -90f, sweepAngle = 360f * progress,
+                        useCenter = false, topLeft = topLeft, size = arcSize, style = strokeStyle
+                    )
+                }
+            }
+        )
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val hrs = displaySeconds / 3600
