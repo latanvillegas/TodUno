@@ -1,5 +1,7 @@
 package com.example
 
+import androidx.compose.ui.unit.Dp
+import com.example.ui.components.TodUnoQuickSettings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -207,14 +209,8 @@ fun SeleniaApp(
 @Composable
 private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewModel) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    if (showSettings) {
-        TodUnoSettingsDialog(uiState, viewModel, onDismiss = { showSettings = false })
-    }
-
-    if (uiState.currentDestination != AppDestination.CALENDAR) {
-        BackHandler {
-            viewModel.navigateTo(AppDestination.CALENDAR)
-        }
+    BackHandler(enabled = showSettings || uiState.currentDestination != AppDestination.CALENDAR) {
+        if (showSettings) showSettings = false else viewModel.navigateTo(AppDestination.CALENDAR)
     }
 
     BoxWithConstraints(
@@ -223,6 +219,11 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
             .background(MaterialTheme.colorScheme.background)
     ) {
         val isWideScreen = maxWidth >= 600.dp
+        val illustratedRail = maxWidth >= 840.dp && LocalDensity.current.fontScale <= 1.15f
+        val railWidth = if (maxWidth >= 940.dp) 136.dp else 120.dp
+        if (showSettings && !illustratedRail) {
+            TodUnoSettingsDialog(uiState, viewModel, onDismiss = { showSettings = false })
+        }
 
         if (isWideScreen) {
             Row(
@@ -230,14 +231,17 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
             ) {
-                if (maxWidth >= 840.dp && LocalDensity.current.fontScale <= 1.15f) {
-                    ReferenceNavigationRail(uiState.currentDestination, showSettings, viewModel::navigateTo) {
+                if (illustratedRail) {
+                    ReferenceNavigationRail(uiState.currentDestination, showSettings, railWidth, {
+                        showSettings = false
+                        viewModel.navigateTo(it)
+                    }) {
                         showSettings = true
                     }
                 } else {
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.width(96.dp).fillMaxHeight(),
+                        modifier = Modifier.width(if (maxWidth >= 760.dp && LocalDensity.current.fontScale <= 1.15f) 84.dp else 96.dp).fillMaxHeight(),
                         header = {
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleSmall,
@@ -269,13 +273,17 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
     
                 }
 
-                SeleniaMainContent(
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
+                if (showSettings && illustratedRail) {
+                    TodUnoSettingsDialog(uiState, viewModel, onDismiss = { showSettings = false },
+                        inline = true, modifier = Modifier.weight(1f).fillMaxHeight())
+                } else {
+                    SeleniaMainContent(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        onOpenSettings = { showSettings = true },
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                }
             }
         } else {
             Scaffold(
@@ -321,6 +329,7 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                 SeleniaMainContent(
                     uiState = uiState,
                     viewModel = viewModel,
+                    onOpenSettings = { showSettings = true },
                     modifier = Modifier.padding(innerPadding)
                 )
             }
@@ -332,11 +341,12 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
 private fun ReferenceNavigationRail(
     destination: AppDestination,
     settingsOpen: Boolean,
+    railWidth: Dp,
     onNavigate: (AppDestination) -> Unit,
     onSettings: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    Box(Modifier.width(136.dp).fillMaxHeight().background(colors.surface)) {
+    Box(Modifier.width(railWidth).fillMaxHeight().background(colors.surface)) {
         if (LocalAppDarkTheme.current) {
             Image(
                 painter = painterResource(R.drawable.cosmic_reference_rail), contentDescription = null,
@@ -402,6 +412,7 @@ private fun SettingsEntry(onClick: () -> Unit) {
 private fun SeleniaMainContent(
     uiState: SeleniaUiState,
     viewModel: SeleniaViewModel,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Crossfade(
@@ -461,7 +472,8 @@ private fun SeleniaMainContent(
                 onBackspace = viewModel::onCalculatorBackspace,
                 onEvaluate = viewModel::onCalculatorEvaluate,
                 onUseHistoryItem = viewModel::useHistoryItem,
-                onClearHistory = viewModel::clearHistory
+                onClearHistory = viewModel::clearHistory,
+                quickSettings = { TodUnoQuickSettings(uiState, viewModel, onOpenSettings) }
             )
         }
     }

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.LinearProgressIndicator
 import com.example.ui.components.CosmicReferenceCard
 import com.example.ui.components.mainPanelItem
 import com.example.ui.components.sidePanelItem
@@ -424,7 +425,7 @@ fun CalendarScreen(
                             weeks.forEach { weekCells ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     weekCells.forEach { cell ->
                                         val hasNotes = cell.date.storageKey in datesWithNotes
@@ -476,6 +477,7 @@ fun CalendarScreen(
                         isNorthernHemisphere = uiState.isNorthernHemisphere
                     )
                 }
+                ReferenceCalendarCycle(uiState)
               }
             }
 
@@ -764,6 +766,13 @@ fun CalendarScreen(
                 }
             }
 
+            mainPanelItem("calendar_upcoming_phases") {
+                ReferenceCalendarPhases(uiState, onSelectDate)
+            }
+            sidePanelItem("calendar_celestial_events") {
+                ReferenceCalendarEvents(uiState, onSelectDate)
+            }
+
             // 4. Zero-Permission Local JSON Backup & Restore (Storage Access Framework)
             fullWidthItem("local_backup_card") {
                 CosmicReferenceCard(
@@ -874,7 +883,74 @@ fun CalendarScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReferenceCalendarCycle(state: SeleniaUiState) {
+    val fraction = state.selectedDayLunarInfo.phaseFraction.toFloat().coerceIn(0f, 1f)
+    CosmicReferenceCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.synodic_progress), style = MaterialTheme.typography.titleMedium)
+            Text("%.1f%%".format(Locale.US, fraction * 100f), color = MaterialTheme.colorScheme.primary)
+            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.secondaryContainer)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                MoonPhaseType.entries.forEach { phase ->
+                    MoonPhaseBadgeIcon(phaseType = phase, size = 22.dp,
+                        litColor = phase.recommendedCalendarLitColor(),
+                        southernHemisphere = !state.isNorthernHemisphere)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReferenceCalendarPhases(state: SeleniaUiState, onSelect: (SimpleDate) -> Unit) {
+    CosmicReferenceCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.upcoming_major_phases), style = MaterialTheme.typography.titleMedium)
+            state.upcomingMajorPhases.forEach { phase ->
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onSelect(phase.date) }) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        MoonPhaseBadgeIcon(phaseType = phase.phaseType, size = 28.dp,
+                            litColor = phase.phaseType.recommendedCalendarLitColor(),
+                            southernHemisphere = !state.isNorthernHemisphere)
+                        Column(Modifier.weight(1f)) {
+                            Text(phase.phaseType.spanishName, style = MaterialTheme.typography.titleSmall)
+                            Text(phase.date.formatSpanishLong(), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReferenceCalendarEvents(state: SeleniaUiState, onSelect: (SimpleDate) -> Unit) {
+    CosmicReferenceCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.upcoming_eclipses_supermoons), style = MaterialTheme.typography.titleMedium)
+            if (state.upcomingCelestialEvents.isEmpty()) {
+                Text(stringResource(R.string.reference_no_events), style = MaterialTheme.typography.bodySmall)
+            }
+            state.upcomingCelestialEvents.take(4).forEach { event ->
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onSelect(event.date) }) {
+                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(event.title, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                        Text(event.date.formatSpanishLong(), style = MaterialTheme.typography.bodySmall)
+                        Text(event.subtitle, style = MaterialTheme.typography.bodySmall)
+                        Text(event.visibilityRegion, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ReferenceSelectedDate(uiState: SeleniaUiState, onToday: () -> Unit) {
     val info = uiState.selectedDayLunarInfo
@@ -918,6 +994,7 @@ private fun ReferenceSelectedDate(uiState: SeleniaUiState, onToday: () -> Unit) 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReminderTimePickerDialog(
     initialHour: Int,

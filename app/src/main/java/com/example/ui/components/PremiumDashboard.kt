@@ -1,7 +1,12 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import com.example.ui.SeleniaUiState
+import java.util.Locale
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.ColumnScope
@@ -15,16 +20,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.example.R
 import com.example.ui.theme.LocalAppDarkTheme
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -53,7 +55,7 @@ internal fun dashboardColumnCount(widthDp: Float, fontScale: Float, allowTwoPane
 
 /** A 3:2 panel split fits portrait tablets without shrinking calendar cells. */
 internal fun referencePanelCount(widthDp: Float, fontScale: Float): Int =
-    if (widthDp >= 760f && fontScale <= 1.15f) 5 else 1
+    if (widthDp >= 680f && fontScale <= 1.15f) 5 else 1
 
 @Composable
 internal fun PremiumDashboard(
@@ -71,13 +73,16 @@ internal fun PremiumDashboard(
         val columns = if (referencePanels && allowTwoPane) referencePanelCount(maxWidth.value, fontScale)
             else dashboardColumnCount(maxWidth.value, fontScale, allowTwoPane)
         val width = if (columns > 1) 1440.dp else 760.dp
+        val densePanels = referencePanels && columns == 5 && maxWidth < 840.dp
+        val panelPadding = if (densePanels) minOf(horizontalPadding, 8.dp) else horizontalPadding
+        val panelGap = if (densePanels) minOf(spacing, 8.dp) else spacing
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.widthIn(max = width).fillMaxSize()
                 .then(if (tag != null) Modifier.testTag(tag) else Modifier),
-            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
-            verticalArrangement = Arrangement.spacedBy(spacing),
-            horizontalArrangement = Arrangement.spacedBy(spacing),
+            contentPadding = PaddingValues(horizontal = panelPadding, vertical = verticalPadding),
+            verticalArrangement = Arrangement.spacedBy(panelGap),
+            horizontalArrangement = Arrangement.spacedBy(panelGap),
             content = content
         )
     }
@@ -150,7 +155,7 @@ internal fun CosmicReferenceCard(
 @Composable
 internal fun AdaptiveHeroPair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 680.dp && LocalDensity.current.fontScale <= 1.15f) {
+        if (maxWidth >= 520.dp && LocalDensity.current.fontScale <= 1.15f) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(.42f), horizontalAlignment = Alignment.CenterHorizontally) { first() }
@@ -162,6 +167,27 @@ internal fun AdaptiveHeroPair(first: @Composable () -> Unit, second: @Composable
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 first()
                 second()
+            }
+        }
+    }
+}
+
+/** Progress is derived from the selected date, not the reference image. */
+@Composable
+internal fun ReferenceCycleGauge(state: SeleniaUiState, modifier: Modifier = Modifier) {
+    val fraction = state.selectedDayLunarInfo.phaseFraction.toFloat().coerceIn(0f, 1f)
+    val colors = MaterialTheme.colorScheme
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(144.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxSize(),
+                color = colors.primary, trackColor = colors.secondaryContainer, strokeWidth = 9.dp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("%.1f d".format(Locale.US, state.selectedDayLunarInfo.lunarAgeDays),
+                    style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+                Text("%.1f%%".format(Locale.US, fraction * 100f),
+                    style = MaterialTheme.typography.titleMedium, color = colors.primary)
+                Text(stringResource(R.string.reference_cycle_label), textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
         }
     }

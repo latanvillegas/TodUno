@@ -686,55 +686,58 @@ private fun AstronomicalAndWorldClockContent(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Analog Astrolabe Watch Face: deferred state read in draw phase -> 0 recompositions at 4 Hz!
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(230.dp)
-                            .testTag("analog_astronomical_clock")
-                    ) {
-                        AstronomicalAnalogClockCanvas(
-                            timeMillisProvider = timeMillisProvider,
-                            dialPreset = selectedDialPreset,
-                            timeZoneRevision = timeZoneRevision
-                        )
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(top = 74.dp)
-                        ) {
+                    AdaptiveHeroPair(
+                        first = {
+                            // Analog Astrolabe Watch Face: deferred state read in draw phase -> 0 recompositions at 4 Hz!
                             Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.background)
-                                    .border(1.dp, selectedDialPreset.bezelGoldColor.copy(alpha = 0.75f), CircleShape)
-                                    .padding(2.dp)
+                                    .size(208.dp)
+                                    .testTag("analog_astronomical_clock")
                             ) {
-                                RealisticMoonCanvas(
-                                    phaseFraction = moonPhaseFraction,
-                                    isNorthernHemisphere = isNorthernHemisphere,
-                                    showAmbientGlow = false,
-                                    litColor = watchLitColor
+                                AstronomicalAnalogClockCanvas(
+                                    timeMillisProvider = timeMillisProvider,
+                                    dialPreset = selectedDialPreset,
+                                    timeZoneRevision = timeZoneRevision
                                 )
+        
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(top = 74.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.background)
+                                            .border(1.dp, selectedDialPreset.bezelGoldColor.copy(alpha = 0.75f), CircleShape)
+                                            .padding(2.dp)
+                                    ) {
+                                        RealisticMoonCanvas(
+                                            phaseFraction = moonPhaseFraction,
+                                            isNorthernHemisphere = isNorthernHemisphere,
+                                            showAmbientGlow = false,
+                                            litColor = watchLitColor
+                                        )
+                                    }
+                                    Text(
+                                        text = moonPhaseName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (LocalAppDarkTheme.current) selectedDialPreset.bezelGoldColor else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
-                            Text(
-                                text = moonPhaseName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (LocalAppDarkTheme.current) selectedDialPreset.bezelGoldColor else MaterialTheme.colorScheme.onSurface
+                        },
+                        second = {
+                            // Leaf 1-Hz Digital, UTC, and Sidereal Readout
+                            OneHertzAstronomicalReadout(
+                                secondEpochProvider = secondEpochProvider,
+                                is24Hour = is24Hour,
+                                localZoneId = localZoneId,
+                                timeZoneRevision = timeZoneRevision,
+                                dialPreset = selectedDialPreset
                             )
                         }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Leaf 1-Hz Digital, UTC, and Sidereal Readout
-                    OneHertzAstronomicalReadout(
-                        secondEpochProvider = secondEpochProvider,
-                        is24Hour = is24Hour,
-                        localZoneId = localZoneId,
-                        timeZoneRevision = timeZoneRevision,
-                        dialPreset = selectedDialPreset
                     )
                 }
             }

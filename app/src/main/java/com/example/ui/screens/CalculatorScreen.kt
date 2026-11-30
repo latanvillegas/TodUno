@@ -141,7 +141,8 @@ fun CalculatorScreen(
     onEvaluate: (String?) -> Unit,
     onUseHistoryItem: (CalculationRecord) -> Unit,
     onClearHistory: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    quickSettings: (@Composable () -> Unit)? = null
 ) {
     CalculatorTheme {
         Box(
@@ -158,7 +159,8 @@ fun CalculatorScreen(
                 onBackspace = onBackspace,
                 onEvaluate = onEvaluate,
                 onUseHistoryItem = onUseHistoryItem,
-                onClearHistory = onClearHistory
+                onClearHistory = onClearHistory,
+                quickSettings = quickSettings
             )
         }
     }
@@ -176,7 +178,8 @@ private fun ScientificCalculatorContent(
     onBackspace: () -> Unit,
     onEvaluate: (String?) -> Unit,
     onUseHistoryItem: (CalculationRecord) -> Unit,
-    onClearHistory: () -> Unit
+    onClearHistory: () -> Unit,
+    quickSettings: (@Composable () -> Unit)?
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -497,6 +500,7 @@ private fun ScientificCalculatorContent(
 
         // 4. Calculation History Tape
         sidePanelItem("calc_history") {
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             CosmicReferenceCard(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = MaterialTheme.shapes.large,
@@ -587,6 +591,8 @@ private fun ScientificCalculatorContent(
                     }
                 }
             }
+            quickSettings?.invoke()
+          }
         }
     }
 }

@@ -127,10 +127,12 @@ fun ApplicationTheme(
 /** Do not alter the calculator key colors or its original Material color roles. */
 @Composable
 fun CalculatorTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = CalculatorDarkColorScheme,
-        typography = Typography,
-        shapes = SeleniaShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalAppDarkTheme provides true) {
+        MaterialTheme(
+            colorScheme = CalculatorDarkColorScheme,
+            typography = Typography,
+            shapes = SeleniaShapes,
+            content = content
+        )
+    }
 }

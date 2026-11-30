@@ -9,8 +9,8 @@ Five supplied reference images: calendar, lunar observatory, astronomical clock,
 ## Layout acceptance
 
 - Compact phones: one column, bottom navigation, all real actions accessible and scrollable; no scaled-down tablet screenshot.
-- Medium: icon rail where suitable, stacked panels when content width is below 760 dp or font scale above 1.15.
-- Expanded tablets: branded 136 dp rail at window >= 840 dp, asymmetric 3:2 content panels at >=760 dp of available content. Calendar plus selected day/notes; lunar hero plus cycle, telemetry plus upcoming phases; clock plus world cities; calculator display, actions and keypad together beside history. Headers use actual supplied decorative art.
+- Medium: icon rail where suitable, stacked panels when content width is below 680 dp or font scale above 1.15.
+- Expanded tablets: branded 120–136 dp rail at window >= 840 dp, asymmetric 3:2 content panels at >=680 dp of available content (dense spacing below 840 dp). Calendar plus selected day/notes; lunar hero plus cycle, telemetry plus upcoming phases; clock plus world cities; calculator display, actions and keypad together beside history. Headers use actual supplied decorative art.
 - Existing preference fields, alarms, data schema, calculator colors, test tags and application ID are preserved. No static example city, notes, eclipse dates or result values.
 
 ## Remaining exact-reference work before release
@@ -23,3 +23,7 @@ Five supplied reference images: calendar, lunar observatory, astronomical clock,
 6. Verify reference fidelity with actual screenshots on compact 360/400 dp, medium 600/720 dp, expanded 840/1000/1200 dp, orientations, font scale, light/dark, TalkBack and all existing tests. Do not claim visual equivalence until real screenshots reviewed. No local Android build, no extra CI jobs and no automatic dispatch.
 
 First implementation slice only: reference decorative art, palette/outlined cards, brand rail, asymmetric dashboard and live selected-date panel. Remaining work is explicitly tracked above.
+
+## Second implementation slice
+
+Calendar now includes actual selected-date phase and six metrics, cycle progress, upcoming phases and up to four calculated events, beside the agenda. Observatory uses a circular gauge derived from selected-date fraction; clock uses width-aware analog/digital grouping. Expanded Settings stays inside the illustrated rail and shows actual About/version beside grouped preferences. Calculator includes real quick preference toggles and notification-permission handling beside existing history. Phone layouts stack and large font scale disables asymmetric panels. No new alarm scheduler, local ephemeris, converter, or fabricated data. No release identity change or CI dispatch. Remaining requirements above should be read as a checklist, not as assertions that each feature is finished.

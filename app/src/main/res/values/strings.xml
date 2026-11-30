@@ -148,4 +148,7 @@
     <string name="reference_nav_subtitle">Observatorio astronómico</string>
     <string name="reference_selected_date">Fecha seleccionada</string>
     <string name="reference_today">Ver hoy</string>
+    <string name="reference_cycle_label">del ciclo lunar</string>
+    <string name="reference_no_events">Sin fenómenos próximos en el intervalo calculado.</string>
+    <string name="reference_quick_settings">Ajustes rápidos</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.ReferenceCycleGauge
 import com.example.ui.components.CosmicReferenceCard
 import com.example.ui.components.mainPanelItem
 import com.example.ui.components.sidePanelItem
@@ -278,7 +279,7 @@ fun MoonObservatoryScreen(
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(228.dp)
+                                        .size(208.dp)
                                         .testTag("hero_moon_canvas")
                                 ) {
                                     RealisticMoonCanvas(
@@ -452,15 +453,7 @@ fun MoonObservatoryScreen(
                             )
                         }
 
-                        LinearProgressIndicator(
-                            progress = { (info.phaseFraction).toFloat().coerceIn(0f, 1f) },
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                        )
+                        ReferenceCycleGauge(uiState)
 
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
