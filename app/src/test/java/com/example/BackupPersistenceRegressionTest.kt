@@ -227,4 +227,58 @@ class BackupPersistenceRegressionTest {
             } finally { db.close() }
         } finally { context.deleteDatabase(name) }
     }
+
+    @Test
+    fun recurringAlarmBackupRoundTripAndLegacyImportPreserveLocalEdits() = runBlocking {
+        val prefs = context.getSharedPreferences("toduno_recurring_alarms", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            val id = "d5d80d18-8f03-4bdc-9a0a-68ce48ec5374"
+            val row = JSONObject().put("id", id).put("hour", 6).put("minute", 30)
+                .put("days", 62).put("enabled", false).put("next", 1L)
+            val input = JSONObject(backup()).put("recurringAlarms", JSONArray().put(row)).toString()
+            assertEquals(1, repo.importBackupJson(input).alarmsImported)
+            val exported = JSONObject(repo.exportBackupJson()).getJSONArray("recurringAlarms")
+            assertEquals(1, exported.length())
+            assertEquals(id, exported.getJSONObject(0).getString("id"))
+            assertEquals(false, exported.getJSONObject(0).getBoolean("enabled"))
+            assertTrue(!exported.getJSONObject(0).has("next"))
+            com.example.notifications.RecurringAlarmStore.save(context, id, 8, 45, 127)
+            assertEquals(0, repo.importBackupJson(input).alarmsImported)
+            assertEquals(0, repo.importBackupJson(backup()).alarmsImported)
+            assertEquals(0, repo.importBackupJson(JSONObject(backup())
+                .put("recurringAlarms", JSONArray()).toString()).alarmsImported)
+            val current = JSONObject(repo.exportBackupJson()).getJSONArray("recurringAlarms").getJSONObject(0)
+            assertEquals(8, current.getInt("hour"))
+            assertEquals(45, current.getInt("minute"))
+        } finally {
+            prefs.edit().clear().commit()
+            com.example.notifications.RecurringAlarmStore.reconcile(context, recompute = true)
+            db.close()
+        }
+    }
+
+    @Test
+    fun invalidOrDuplicateRecurringAlarmsRejectedBeforeAnyWrite() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            val valid = JSONObject().put("id", "d5d80d18-8f03-4bdc-9a0a-68ce48ec5374")
+                .put("hour", 6).put("minute", 30).put("days", 62).put("enabled", false)
+            val malformed = listOf(
+                JSONArray().put(JSONObject(valid.toString()).put("days", 0)),
+                JSONArray().put(JSONObject(valid.toString()).put("hour", "6")),
+                JSONArray().put(JSONObject(valid.toString()).put("enabled", "false")),
+                JSONArray().put(valid).put(valid)
+            )
+            for (rows in malformed) {
+                val raw = JSONObject(backup(note("Should not persist", "Personal")))
+                    .put("recurringAlarms", rows).toString()
+                assertTrue(runCatching { repo.importBackupJson(raw) }.isFailure)
+                assertTrue(db.seleniaDao().getAllNotesSnapshot().isEmpty())
+            }
+        } finally { db.close() }
+    }
 }

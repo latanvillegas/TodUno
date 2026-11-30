@@ -75,6 +75,45 @@ internal object RecurringAlarmStore {
         check(prefs(context).edit().putString(KEY, array.toString()).commit())
     }
 
+    /** Portable definition only; absolute trigger times are never exported or trusted. */
+    fun exportBackup(context: Context): JSONArray = synchronized(lock) {
+        JSONArray().apply {
+            read(context).forEach { row ->
+                put(JSONObject().put("id", row.id).put("hour", row.hour)
+                    .put("minute", row.minute).put("days", row.days).put("enabled", row.enabled))
+            }
+        }
+    }
+
+    private fun mergeDefinitions(existing: List<Entry>, incoming: JSONArray, now: Long, zone: TimeZone): List<Entry> {
+        val ids = existing.mapTo(HashSet()) { it.id }
+        val merged = existing.toMutableList()
+        for (i in 0 until incoming.length()) {
+            val row = incoming.getJSONObject(i)
+            val id = row.getString("id")
+            if (!ids.add(id)) continue
+            require(merged.size < MAX_ALARMS) { "Demasiadas alarmas tras combinar los datos" }
+            merged.add(next(Entry(id, row.getInt("hour"), row.getInt("minute"),
+                row.getInt("days"), row.getBoolean("enabled")), now, zone))
+        }
+        return merged
+    }
+
+    /** Called only after strict portable-format validation. Recheck capacity on actual merge. */
+    fun preflightBackup(context: Context, incoming: JSONArray) = synchronized(lock) {
+        mergeDefinitions(read(context), incoming, System.currentTimeMillis(), TimeZone.getDefault())
+        Unit
+    }
+
+    /** Existing definitions and scheduled occurrences win on UUID collisions. */
+    fun importBackup(context: Context, incoming: JSONArray): Int = synchronized(lock) {
+        val rows = read(context)
+        val merged = mergeDefinitions(rows, incoming, System.currentTimeMillis(), TimeZone.getDefault())
+        publish(context, merged)
+        check(!mutable.value.error) { "Recurring alarm scheduling failed after persistence" }
+        merged.size - rows.size
+    }
+
     private fun intent(context: Context) = Intent(context, RecurringAlarmReceiver::class.java)
         .setAction(ACTION)
 

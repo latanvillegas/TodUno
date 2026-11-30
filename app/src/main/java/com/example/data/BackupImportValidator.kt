@@ -1,6 +1,8 @@
 package com.example.data
 
 import com.example.domain.AppearanceMode
+import com.example.notifications.RecurringAlarmStore
+import java.util.UUID
 import com.example.domain.LunarAstronomer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -113,6 +115,19 @@ internal object BackupImportValidator {
                 boundedString(row, "badgeLabel", 1, 64)
             }
             if (row.has("createdAt")) longNonnegative(row, "createdAt")
+        }
+        if (root.has("recurringAlarms")) {
+            val alarms = requireArray(root, "recurringAlarms", RecurringAlarmStore.MAX_ALARMS)
+            val ids = HashSet<String>()
+            for (i in 0 until alarms.length()) {
+                val alarm = requireObject(alarms, i)
+                val id = boundedString(alarm, "id", 36, 36)
+                require(UUID.fromString(id).toString() == id && ids.add(id)) { "Identificador de alarma inválido o duplicado" }
+                intInRange(alarm, "hour", 0, 23)
+                intInRange(alarm, "minute", 0, 59)
+                intInRange(alarm, "days", 1, 127)
+                require(alarm.opt("enabled") is Boolean) { "Estado de alarma inválido" }
+            }
         }
         return root
     }

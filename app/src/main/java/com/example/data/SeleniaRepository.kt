@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.domain.AppearanceMode
+import com.example.notifications.RecurringAlarmStore
 import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
@@ -37,11 +38,15 @@ private val Context.seleniaDataStore: DataStore<Preferences> by preferencesDataS
 data class BackupImportSummary(
     val notesImported: Int,
     val calculationsImported: Int,
-    val worldCitiesCount: Int
+    val worldCitiesCount: Int,
+    val alarmsImported: Int = 0
 )
 
 class BackupPreferencesRestoreException(cause: Exception) :
     IOException("Database merge committed; preference restore failed", cause)
+
+class BackupAlarmsRestoreException(cause: Exception) :
+    IOException("Database and preferences committed; recurring alarm restore or scheduling failed", cause)
 
 @Immutable
 data class SeleniaPersistedSettings(
@@ -397,6 +402,7 @@ class SeleniaRepository(
             put("settings", settingsObj)
             put("notes", notesArray)
             put("calculationHistory", historyArray)
+            put("recurringAlarms", RecurringAlarmStore.exportBackup(appContext))
         }.toString(2).replace("\\/", "/")
     }
 
@@ -407,6 +413,8 @@ class SeleniaRepository(
     suspend fun importBackupJson(jsonText: String): BackupImportSummary = withContext(Dispatchers.IO) {
         // Fully validate structure, calendar dates, field lengths and array sizes before any write.
         val root = BackupImportValidator.validate(jsonText)
+        val importedAlarms = root.optJSONArray("recurringAlarms")
+        if (importedAlarms != null) RecurringAlarmStore.preflightBackup(appContext, importedAlarms)
         val currentSettings = getPersistedSettingsSnapshot()
         val settingsObj = root.getJSONObject("settings")
         var mergedWorldCities = currentSettings.selectedWorldCityIds
@@ -509,10 +517,19 @@ class SeleniaRepository(
         }
         if (settingsObj.has("isNorthernHemisphere")) syncWidgetHemispherePref(appContext, isNorthern)
 
+        val alarmsImported = try {
+            if (importedAlarms != null) RecurringAlarmStore.importBackup(appContext, importedAlarms) else 0
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            throw BackupAlarmsRestoreException(failure)
+        }
+
         BackupImportSummary(
             notesImported = merged.notesImported,
             calculationsImported = merged.calculationsImported,
-            worldCitiesCount = committedCitiesCount
+            worldCitiesCount = committedCitiesCount,
+            alarmsImported = alarmsImported
         )
     }
 

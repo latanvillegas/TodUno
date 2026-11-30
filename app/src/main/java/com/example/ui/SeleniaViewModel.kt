@@ -1056,7 +1056,8 @@ class SeleniaViewModel(
                     _uiState.update {
                         it.copy(
                             backupStatusMessage = "Restaurado: ${summary.notesImported} notas nuevas, " +
-                                "${summary.calculationsImported} cálculos y ${summary.worldCitiesCount} ciudades."
+                                "${summary.calculationsImported} cálculos, ${summary.worldCitiesCount} ciudades y " +
+                                "${summary.alarmsImported} alarmas nuevas."
                         )
                     }
                 }
@@ -1065,6 +1066,8 @@ class SeleniaViewModel(
                     val message = when (it) {
                         is com.example.data.BackupPreferencesRestoreException ->
                             "Se guardaron los datos disponibles, pero no todas las preferencias. Vuelve a importar el respaldo."
+                        is com.example.data.BackupAlarmsRestoreException ->
+                            "Se restauraron notas, historial y preferencias, pero no se completó la restauración o programación de alarmas. Reintenta el respaldo."
                         is java.io.IOException -> "No se pudo completar la restauración. Inténtalo nuevamente."
                         is IllegalArgumentException, is org.json.JSONException -> "Archivo JSON inválido o incompatible."
                         else -> "No se pudo completar la restauración."

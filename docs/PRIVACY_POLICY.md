@@ -8,7 +8,7 @@ TodUno es una aplicación Android para consultar un calendario lunar, observar f
 
 - Las notas del calendario y sus recordatorios se guardan localmente mediante una base de datos Room.
 - El historial de la calculadora, los husos horarios seleccionados y las preferencias se guardan en el dispositivo.
-- Las alarmas recurrentes del reloj guardan sus horas, días, estado y próxima ejecución en preferencias locales independientes. Se pueden eliminar desde el reloj. No están incluidas en la exportación JSON ni en las reglas actuales de transferencia entre dispositivos.
+- Las alarmas recurrentes del reloj guardan sus horas, días, estado y próxima ejecución en preferencias locales independientes. Se pueden eliminar desde el reloj. Se incluyen en la exportación JSON manual, sin la fecha absoluta de la próxima ejecución; no se incluyen en las reglas actuales de transferencia entre dispositivos.
 - Las coordenadas manuales del observatorio y del reloj se usan para cálculos locales y se conservan temporalmente en el estado de la interfaz; no se envían a servidores ni se añaden a la base de datos.
 - La aplicación puede generar un archivo JSON cuando el usuario elige exportar una copia de sus datos. El usuario decide dónde guardar o compartir dicho archivo mediante el selector de archivos de Android.
 
