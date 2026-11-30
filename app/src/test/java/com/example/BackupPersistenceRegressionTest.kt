@@ -1,0 +1,161 @@
+package com.example
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.BackupImportValidator
+import com.example.data.BackupPreferencesRestoreException
+import com.example.data.CalendarNoteEntity
+import com.example.data.CalculationHistoryEntity
+import com.example.data.SeleniaDatabase
+import com.example.data.SeleniaRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.IOException
+import java.util.UUID
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class BackupPersistenceRegressionTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    private class TestPreferences : DataStore<Preferences> {
+        private val state = MutableStateFlow<Preferences>(emptyPreferences())
+        override val data: Flow<Preferences> = state
+        var failWrites = false
+        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+            if (failWrites) throw IOException("Synthetic preferences write failure")
+            return transform(state.value).also { state.value = it }
+        }
+    }
+
+    private fun note(title: String, category: String) = CalendarNoteEntity(
+        dateKey = "2026-08-12", year = 2026, month = 8, day = 12,
+        title = title, category = category
+    )
+
+    private fun backup(vararg notes: CalendarNoteEntity): String = JSONObject().apply {
+        put("app", "TodUno")
+        put("backupFormatVersion", 1)
+        put("settings", JSONObject().put("isNorthernHemisphere", false))
+        put("notes", JSONArray().apply {
+            notes.forEach { n ->
+                put(JSONObject().put("year", n.year).put("month", n.month).put("day", n.day)
+                    .put("title", n.title).put("category", n.category))
+            }
+        })
+        put("calculationHistory", JSONArray().put(JSONObject().put("expression", "2+2")
+            .put("result", "4").put("badgeLabel", JSONObject.NULL)))
+    }.toString()
+
+    @Test
+    fun distinctNotesAndCalculationsWithDelimiterCharactersArePreserved() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val dao = db.seleniaDao()
+            val merged = dao.mergeBackupRecords(
+                listOf(note("a|b", "c"), note("a", "b|c")),
+                listOf(CalculationHistoryEntity(expression = "a|b", result = "c"),
+                    CalculationHistoryEntity(expression = "a", result = "b|c"))
+            )
+            assertEquals(2, merged.notesImported)
+            assertEquals(2, merged.calculationsImported)
+            assertEquals(2, dao.getAllNotesSnapshot().size)
+            assertEquals(2, dao.getAllHistorySnapshot().size)
+        } finally { db.close() }
+    }
+
+    @Test
+    fun concurrentImportsDeduplicateInsideTheDatabaseTransaction() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val dao = db.seleniaDao()
+            val results = List(8) {
+                async(kotlinx.coroutines.Dispatchers.IO) {
+                    dao.mergeBackupRecords(listOf(note("Unique", "Personal")),
+                        listOf(CalculationHistoryEntity(expression = "2+2", result = "4")))
+                }
+            }.awaitAll()
+            assertEquals(1, results.sumOf { it.notesImported })
+            assertEquals(1, results.sumOf { it.calculationsImported })
+            assertEquals(1, dao.getAllNotesSnapshot().size)
+            assertEquals(1, dao.getAllHistorySnapshot().size)
+        } finally { db.close() }
+    }
+
+    @Test
+    fun preferenceFailureReportsPartialRestoreAndRetryDoesNotDuplicateRows() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val prefs = TestPreferences()
+            val repo = SeleniaRepository(context, db.seleniaDao(), prefs)
+            val json = backup(note("Recoverable", "Personal"))
+            prefs.failWrites = true
+            val failure = runCatching { repo.importBackupJson(json) }.exceptionOrNull()
+            assertTrue(failure is BackupPreferencesRestoreException)
+            assertEquals(1, db.seleniaDao().getAllNotesSnapshot().size)
+            assertNull(db.seleniaDao().getAllHistorySnapshot().single().badgeLabel)
+            prefs.failWrites = false
+            val retry = repo.importBackupJson(json)
+            assertEquals(0, retry.notesImported)
+            assertEquals(0, retry.calculationsImported)
+            assertEquals(false, repo.getPersistedSettingsSnapshot().isNorthernHemisphere)
+        } finally { db.close() }
+    }
+
+    @Test
+    fun oversizedPaddedTitleIsRejectedBeforePersistence() {
+        val json = backup(note(" ".repeat(240) + "x", "Personal"))
+        assertTrue(runCatching { BackupImportValidator.validate(json) }.isFailure)
+    }
+
+    @Test
+    fun syntheticVersionThreeMigrationPreservesExistingRowsAndReminderDefaults() = runBlocking {
+        val name = "migration-regression-${UUID.randomUUID()}.db"
+        val path = context.getDatabasePath(name)
+        check(path.parentFile?.mkdirs() == true || path.parentFile?.isDirectory == true)
+        try {
+            SQLiteDatabase.openOrCreateDatabase(path, null).use { legacy ->
+                legacy.execSQL("CREATE TABLE calendar_notes (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, dateKey TEXT NOT NULL, year INTEGER NOT NULL, month INTEGER NOT NULL, day INTEGER NOT NULL, title TEXT NOT NULL, category TEXT NOT NULL, reminderEnabled INTEGER NOT NULL, createdAt INTEGER NOT NULL)")
+                legacy.execSQL("CREATE INDEX index_calendar_notes_dateKey ON calendar_notes(dateKey)")
+                legacy.execSQL("CREATE INDEX index_calendar_notes_createdAt ON calendar_notes(createdAt)")
+                legacy.execSQL("CREATE TABLE calculation_history (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, expression TEXT NOT NULL, result TEXT NOT NULL, badgeLabel TEXT, createdAt INTEGER NOT NULL)")
+                legacy.execSQL("CREATE INDEX index_calculation_history_createdAt ON calculation_history(createdAt)")
+                legacy.execSQL("INSERT INTO calendar_notes VALUES (7, '2026-08-12', 2026, 8, 12, 'Existing note', 'Personal', 1, 123)")
+                legacy.execSQL("INSERT INTO calculation_history VALUES (11, '5!', '120', NULL, 456)")
+                legacy.version = 3
+            }
+            val db = Room.databaseBuilder(context, SeleniaDatabase::class.java, name)
+                .addMigrations(SeleniaDatabase.MIGRATION_3_4).build()
+            try {
+                val saved = db.seleniaDao().getAllNotesSnapshot().single()
+                assertEquals(7L, saved.id)
+                assertEquals("Existing note", saved.title)
+                assertEquals(123L, saved.createdAt)
+                assertTrue(saved.reminderEnabled)
+                assertEquals(9, saved.reminderHour)
+                assertEquals(0, saved.reminderMinute)
+                val calculation = db.seleniaDao().getAllHistorySnapshot().single()
+                assertEquals(11L, calculation.id)
+                assertEquals("120", calculation.result)
+            } finally { db.close() }
+        } finally { context.deleteDatabase(name) }
+    }
+}

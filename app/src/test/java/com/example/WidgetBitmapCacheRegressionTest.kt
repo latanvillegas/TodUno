@@ -1,0 +1,31 @@
+package com.example
+
+import com.example.widget.SeleniaMoonWidgetProvider
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36])
+class WidgetBitmapCacheRegressionTest {
+    @Test
+    fun bitmapReuseRespectsAllVisualInputsAndDoesNotRecycleEvictedBitmaps() {
+        val first = SeleniaMoonWidgetProvider.getWidgetBitmap(0.25, true, false)
+        assertSame(first, SeleniaMoonWidgetProvider.getWidgetBitmap(0.25, true, false))
+        assertEquals(160, first.width)
+        assertEquals(160, first.height)
+        val south = SeleniaMoonWidgetProvider.getWidgetBitmap(0.25, false, false)
+        assertNotSame(first, south)
+        val eclipse = SeleniaMoonWidgetProvider.getWidgetBitmap(0.25, false, true)
+        assertNotSame(south, eclipse)
+        val nextPhase = SeleniaMoonWidgetProvider.getWidgetBitmap(0.5, false, true)
+        assertNotSame(eclipse, nextPhase)
+        assertFalse(first.isRecycled)
+        assertFalse(south.isRecycled)
+        assertFalse(eclipse.isRecycled)
+    }
+}

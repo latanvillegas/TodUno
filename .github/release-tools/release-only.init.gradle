@@ -1,0 +1,11 @@
+// Defense in depth; not a sandbox for untrusted build logic.
+gradle.taskGraph.whenReady { graph ->
+    def forbidden = graph.allTasks.findAll { t ->
+        def name = t.path.toLowerCase(java.util.Locale.ROOT)
+        name.contains('debug') || name.contains('androidtest') ||
+            (t.name ==~ /(?i)bundle(?:[A-Za-z0-9]*Release)?/)
+    }
+    if (!forbidden.isEmpty()) {
+        throw new GradleException('Forbidden Android tasks: ' + forbidden.collect { it.path }.join(', '))
+    }
+}

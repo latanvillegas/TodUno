@@ -51,6 +51,20 @@ data class CalculationHistoryEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+data class BackupRowsMergeResult(
+    val notesImported: Int,
+    val calculationsImported: Int
+)
+
+private data class BackupNoteKey(val dateKey: String, val title: String, val category: String)
+private data class BackupCalculationKey(val expression: String, val result: String)
+
+private fun CalendarNoteEntity.backupKey() =
+    BackupNoteKey(dateKey, title.trim().lowercase(), category.trim().lowercase())
+
+private fun CalculationHistoryEntity.backupKey() =
+    BackupCalculationKey(expression.trim(), result.trim())
+
 @Dao
 interface SeleniaDao {
     @Query("SELECT * FROM calendar_notes ORDER BY reminderHour ASC, reminderMinute ASC, createdAt ASC")
@@ -122,15 +136,30 @@ interface SeleniaDao {
     @Query("DELETE FROM calculation_history")
     suspend fun clearCalculationHistory()
 
-    // All imported SQLite rows succeed or roll back together.
+    // Read, deduplicate, insert and prune under the same Room transaction.
     @Transaction
-    suspend fun insertBackupRecords(
+    suspend fun mergeBackupRecords(
         notes: List<CalendarNoteEntity>,
         history: List<CalculationHistoryEntity>
-    ) {
-        notes.forEach { insertNote(it) }
-        history.forEach { insertHistoryRecord(it) }
-        if (history.isNotEmpty()) pruneOldHistoryRecords(keepLimit = 50)
+    ): BackupRowsMergeResult {
+        val noteKeys = getAllNotesSnapshot().mapTo(HashSet()) { it.backupKey() }
+        val calculationKeys = getAllHistorySnapshot().mapTo(HashSet()) { it.backupKey() }
+        var notesImported = 0
+        var calculationsImported = 0
+        for (note in notes) {
+            if (noteKeys.add(note.backupKey())) {
+                insertNote(note.copy(id = 0L))
+                notesImported++
+            }
+        }
+        for (record in history) {
+            if (calculationKeys.add(record.backupKey())) {
+                insertHistoryRecord(record.copy(id = 0L))
+                calculationsImported++
+            }
+        }
+        if (calculationsImported > 0) pruneOldHistoryRecords(keepLimit = 50)
+        return BackupRowsMergeResult(notesImported, calculationsImported)
     }
 }
 

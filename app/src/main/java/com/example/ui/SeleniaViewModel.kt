@@ -206,7 +206,8 @@ class SeleniaViewModel(
                             var hydratedTimerFinished = false
 
                             if (settings.timerRunning && settings.timerEndWallEpochMs > 0L) {
-                                val remainingMs = settings.timerEndWallEpochMs - nowWall
+                                val remainingMs = (settings.timerEndWallEpochMs - nowWall)
+                                    .coerceAtMost(SeleniaRepository.MAX_TIMER_SECONDS * 1000L)
                                 if (remainingMs > 0L) {
                                     hydratedTimerRunning = true
                                     hydratedTimerPausedMs = remainingMs
@@ -568,10 +569,10 @@ class SeleniaViewModel(
         lateinit var updated: SeleniaUiState
 
         _uiState.update { current ->
-            val nextSec = (current.timerTotalSeconds + deltaSec).coerceIn(
-                SeleniaRepository.MIN_TIMER_SECONDS,
-                SeleniaRepository.MAX_TIMER_SECONDS
-            )
+            val nextSec = (current.timerTotalSeconds.toLong() + deltaSec.toLong()).coerceIn(
+                SeleniaRepository.MIN_TIMER_SECONDS.toLong(),
+                SeleniaRepository.MAX_TIMER_SECONDS.toLong()
+            ).toInt()
             scheduleTotalSec = nextSec
             val next = if (!current.timerRunning) {
                 current.copy(
@@ -580,8 +581,10 @@ class SeleniaViewModel(
                     timerRemainingPausedMs = nextSec * 1000L
                 )
             } else {
-                val adjustedEnd = (current.timerEndTargetMonoMs + deltaSec * 1000L)
-                    .coerceAtLeast(nowMono + 1_000L)
+                val appliedDeltaMs = (nextSec.toLong() - current.timerTotalSeconds) * 1000L
+                val adjustedEnd = if (appliedDeltaMs == 0L) current.timerEndTargetMonoMs
+                    else nowMono + ((current.timerEndTargetMonoMs - nowMono).coerceAtLeast(0L) +
+                        appliedDeltaMs).coerceIn(1L, SeleniaRepository.MAX_TIMER_SECONDS * 1000L)
                 scheduleRemainingMs = adjustedEnd - nowMono
                 current.copy(
                     timerTotalSeconds = nextSec,
@@ -667,7 +670,7 @@ class SeleniaViewModel(
         var didTransitionToFinished = false
         var updated: SeleniaUiState? = null
         _uiState.update { current ->
-            if (!current.timerRunning) return@update current
+            if (!current.timerRunning || nowMono < current.timerEndTargetMonoMs) return@update current
             didTransitionToFinished = true
             val next = current.copy(
                 timerRunning = false,
@@ -830,7 +833,8 @@ class SeleniaViewModel(
                         title = cleanTitle,
                         category = cleanCategory,
                         reminderHour = safeHour,
-                        reminderMinute = safeMinute
+                        reminderMinute = safeMinute,
+                        allowMissedToday = true
                     )
                 }
             }
@@ -894,7 +898,8 @@ class SeleniaViewModel(
                             title = cleanTitle,
                             category = cleanCategory,
                             reminderHour = safeHour,
-                            reminderMinute = safeMinute
+                            reminderMinute = safeMinute,
+                            allowMissedToday = true
                         )
                     } else {
                         SeleniaAlertManager.cancelNoteReminder(appContext, noteId)
@@ -998,9 +1003,15 @@ class SeleniaViewModel(
                     }
                 }
                 .onFailure {
-                    _uiState.update {
-                        it.copy(backupStatusMessage = "Archivo JSON inválido o incompatible.")
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    val message = when (it) {
+                        is com.example.data.BackupPreferencesRestoreException ->
+                            "Se guardaron los datos disponibles, pero no todas las preferencias. Vuelve a importar el respaldo."
+                        is java.io.IOException -> "No se pudo completar la restauración. Inténtalo nuevamente."
+                        is IllegalArgumentException, is org.json.JSONException -> "Archivo JSON inválido o incompatible."
+                        else -> "No se pudo completar la restauración."
                     }
+                    _uiState.update { state -> state.copy(backupStatusMessage = message) }
                 }
         }
     }
