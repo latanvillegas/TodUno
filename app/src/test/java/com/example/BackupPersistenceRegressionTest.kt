@@ -147,6 +147,36 @@ class BackupPersistenceRegressionTest {
     }
 
     @Test
+    fun resetGeneralPreferencesPreservesCityAndTimerState() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            repo.setAppearanceMode(com.example.domain.AppearanceMode.LIGHT)
+            repo.setAnimationsEnabled(false)
+            repo.setHapticsEnabled(false)
+            repo.setNorthernHemisphere(false)
+            repo.set24HourFormat(false)
+            repo.setRadiansMode(true)
+            repo.setLunarAlertsEnabled(true)
+            repo.setSelectedWorldCityIds(listOf("America/Lima"))
+            repo.saveTimerSnapshot(600, false, 123000L, 0L)
+            repo.resetGeneralPreferences()
+            val current = repo.getPersistedSettingsSnapshot()
+            val defaults = com.example.data.SeleniaPersistedSettings()
+            assertEquals(defaults.appearanceMode, current.appearanceMode)
+            assertEquals(defaults.animationsEnabled, current.animationsEnabled)
+            assertEquals(defaults.hapticsEnabled, current.hapticsEnabled)
+            assertEquals(defaults.isNorthernHemisphere, current.isNorthernHemisphere)
+            assertEquals(defaults.is24HourFormat, current.is24HourFormat)
+            assertEquals(defaults.isRadiansMode, current.isRadiansMode)
+            assertEquals(defaults.lunarAlertsEnabled, current.lunarAlertsEnabled)
+            assertEquals(listOf("America/Lima"), current.selectedWorldCityIds)
+            assertEquals(600, current.timerTotalSeconds)
+            assertEquals(123000L, current.timerRemainingPausedMs)
+        } finally { db.close() }
+    }
+
+    @Test
     fun malformedAppearancePreferencesAreRejectedBeforeAnyWrite() {
         for ((key, value) in listOf(
             "appearanceMode" to "INVALID",

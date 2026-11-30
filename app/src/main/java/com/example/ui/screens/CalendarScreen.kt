@@ -489,9 +489,10 @@ fun CalendarScreen(
             }
 
             // 3. Personal Notes & Agenda for Selected Day (Create, Edit, Custom HH:mm Reminder & Search All)
+            if (referenceTab == 3) fullWidthItem("focused_date_summary") { ReferenceSelectedDate(uiState, onJumpToToday) }
             if (referenceTab == 0 || referenceTab == 3) sidePanelItem("notes_card") {
               Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ReferenceSelectedDate(uiState, onJumpToToday)
+                if (referenceTab == 0) ReferenceSelectedDate(uiState, onJumpToToday)
                 CosmicReferenceCard(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface

@@ -151,4 +151,8 @@
     <string name="reference_cycle_label">del ciclo lunar</string>
     <string name="reference_no_events">Sin fenómenos próximos en el intervalo calculado.</string>
     <string name="reference_quick_settings">Ajustes rápidos</string>
+    <string name="reference_reset_title">Restablecer preferencias</string>
+    <string name="reference_reset_confirmation">Se restablecerán apariencia, animaciones, vibración de controles, hemisferio, formato horario, ángulos y alertas lunares. No se eliminarán notas, historial, ciudades ni temporizadores.</string>
+    <string name="reference_reset_success">Preferencias restablecidas.</string>
+    <string name="reference_reset_error">No se pudo completar el restablecimiento. Comprueba las preferencias actuales.</string>
 </resources>

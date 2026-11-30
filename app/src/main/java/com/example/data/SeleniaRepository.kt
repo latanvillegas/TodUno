@@ -250,6 +250,23 @@ class SeleniaRepository(
         dao.clearCalculationHistory()
     }
 
+    /** Reset only the visible general preferences in one DataStore transaction.
+     * Cities, dial, timer/stopwatch snapshots, Room notes and history remain untouched.
+     */
+    suspend fun resetGeneralPreferences() {
+        val defaults = SeleniaPersistedSettings()
+        preferencesStore.edit { prefs ->
+            prefs[Keys.APPEARANCE_MODE] = defaults.appearanceMode.name
+            prefs[Keys.ANIMATIONS_ENABLED] = defaults.animationsEnabled
+            prefs[Keys.HAPTICS_ENABLED] = defaults.hapticsEnabled
+            prefs[Keys.IS_NORTHERN_HEMISPHERE] = defaults.isNorthernHemisphere
+            prefs[Keys.IS_24_HOUR_FORMAT] = defaults.is24HourFormat
+            prefs[Keys.IS_RADIANS_MODE] = defaults.isRadiansMode
+            prefs[Keys.LUNAR_ALERTS_ENABLED] = defaults.lunarAlertsEnabled
+        }
+        syncWidgetHemispherePref(appContext, defaults.isNorthernHemisphere)
+    }
+
     suspend fun setAppearanceMode(mode: AppearanceMode) {
         preferencesStore.edit { it[Keys.APPEARANCE_MODE] = mode.name }
     }

@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
@@ -63,6 +67,11 @@ internal fun TodUnoSettingsDialog(
     modifier: Modifier = Modifier
 ) {
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showReset by rememberSaveable { mutableStateOf(false) }
+    var resetInProgress by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var resetMessage by rememberSaveable { mutableStateOf(false) }
+    var resetFailed by rememberSaveable { mutableStateOf(false) }
+    val resetScope = rememberCoroutineScope()
     var permissionDenied by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -71,6 +80,40 @@ internal fun TodUnoSettingsDialog(
     }
     val body: @Composable () -> Unit = {
         BackHandler(enabled = inline && showAbout) { showAbout = false }
+        if (showReset) {
+            AlertDialog(
+                onDismissRequest = { if (!resetInProgress) showReset = false },
+                title = { Text(stringResource(R.string.reference_reset_title)) },
+                text = { Text(stringResource(R.string.reference_reset_confirmation)) },
+                confirmButton = {
+                    TextButton(enabled = !resetInProgress, onClick = {
+                        resetInProgress = true
+                        resetScope.launch {
+                            try {
+                                viewModel.resetGeneralPreferences()
+                                permissionDenied = false
+                                resetFailed = false
+                                resetMessage = true
+                                showReset = false
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                resetFailed = true
+                                resetMessage = false
+                                showReset = false
+                            } finally {
+                                resetInProgress = false
+                            }
+                        }
+                    }, modifier = Modifier.testTag("confirm_reset_preferences")) {
+                        Text(stringResource(R.string.reference_reset_title))
+                    }
+                },
+                dismissButton = { TextButton(enabled = !resetInProgress, onClick = { showReset = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                } }
+            )
+        }
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                 Row(
@@ -174,6 +217,14 @@ internal fun TodUnoSettingsDialog(
                                 if (!wide) TextButton(onClick = { showAbout = true }, modifier = Modifier.testTag("open_about")) {
                                     Text(stringResource(R.string.about_title))
                                 }
+                                OutlinedButton(onClick = { showReset = true }, enabled = !resetInProgress,
+                                    modifier = Modifier.fillMaxWidth().testTag("reset_preferences")) {
+                                    Text(stringResource(R.string.reference_reset_title), color = MaterialTheme.colorScheme.error)
+                                }
+                                if (resetMessage) Text(stringResource(R.string.reference_reset_success),
+                                    color = MaterialTheme.colorScheme.secondary)
+                                if (resetFailed) Text(stringResource(R.string.reference_reset_error),
+                                    color = MaterialTheme.colorScheme.error)
                             }
                           }
                         }
