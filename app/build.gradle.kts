@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.selenialunar.kxmpzq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 20001
-    versionName = "0.0.1"
+    versionCode = 20002
+    versionName = "0.0.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

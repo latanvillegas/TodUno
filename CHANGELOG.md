@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## Unreleased (reserved for 0.0.2)
 
 ### Added
 - Shared Settings and About with installed version metadata.

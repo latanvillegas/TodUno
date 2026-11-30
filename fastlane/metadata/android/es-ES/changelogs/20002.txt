@@ -1,0 +1,1 @@
+Ajustes compartidos e información de versión. Mejoras en restauración de respaldos, alarmas, cálculos científicos, accesibilidad y rendimiento.
