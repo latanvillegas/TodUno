@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TodUno-only preflight/plan/dispatch adapter for the immutable 6.1.1 skill archive."""
+"""TodUno-only preflight/plan/dispatch adapter for the immutable 6.1.2 skill archive."""
 import argparse
 import hashlib
 import os
@@ -11,34 +11,25 @@ import zipfile
 from toduno_release_gate import private_path, validate_reservation
 
 REPO = "latanvillegas/TodUno"
-ARCHIVE_SHA256 = "41542447c3abb66492ed2af4ad6a0c1a667187eddea6ea7fccf83e6823805976"
-OLD_JAR = "81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f"
-OLD_DIST = "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78"
-NEW_JAR = "b3a875ddc1f044746e1b1a55f645584505f4a10438c1afea9f15e92a7c42ec13"
-NEW_DIST = "b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06"
-MEMBERS = ("controller.py", "engine.py", "check_wrapper.py")
-
-
-def adapt_verifier(source: str) -> str:
-    for old, new, count in ((OLD_JAR, NEW_JAR, 1), (OLD_DIST, NEW_DIST, 1), ("8.13", "9.3.1", 4)):
-        if source.count(old) != count:
-            raise ValueError("Unexpected upstream verifier; no compatibility adaptation applied")
-        source = source.replace(old, new)
-    return source
+ARCHIVE_SHA256 = "5a618451998e1235ece42e5e4dceab8dfd6701b7c8db752a07f8277142a5afd4"
+MEMBERS = ("controller.py", "engine.py")
 
 
 def prepare(archive: Path, destination: Path) -> None:
     data = archive.read_bytes()
     if hashlib.sha256(data).hexdigest() != ARCHIVE_SHA256:
-        raise ValueError("Skill archive differs from the frozen 6.1.1 archive")
+        raise ValueError("Skill archive differs from the frozen 6.1.2 archive")
     import io
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         for name in MEMBERS:
             member = "android-principal-engineer/scripts/" + name
             raw = z.read(member)
-            if name == "check_wrapper.py":
-                raw = adapt_verifier(raw.decode("utf-8")).encode("utf-8")
             (destination / name).write_bytes(raw)
+    # Project-owned verifier for the already-reviewed Gradle 9.3.1 wrapper.
+    # Upstream skill files are extracted unchanged; the starter-only verifier
+    # is not used or edited. The original controller still performs preflight.
+    verifier = Path(__file__).resolve().with_name("toduno_check_wrapper.py")
+    (destination / "check_wrapper.py").write_bytes(verifier.read_bytes())
 
 
 def main() -> int:

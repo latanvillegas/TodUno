@@ -16,7 +16,8 @@
     <strong>Android 7.0+</strong> &nbsp;·&nbsp;
     <strong>Sin cuenta obligatoria</strong> &nbsp;·&nbsp;
     <strong>Estable: 0.0.1</strong> &nbsp;·&nbsp;
-    <strong>Candidata: 0.0.2</strong>
+    <strong>Última candidata verificada: 0.0.2</strong> &nbsp;·&nbsp;
+    <strong>En desarrollo: 0.0.3</strong>
   </p>
 
   <p>
@@ -44,6 +45,12 @@
 | Foundation | 0.0.2 · 20002 | [APK firmado y verificado en CI](https://github.com/latanvillegas/TodUno/actions/runs/46367685081); aún no publicado |
 
 Foundation 0.0.2 integra mejoras de estabilidad, precisión numérica, accesibilidad y gestión de datos. La compilación Release, las pruebas automatizadas, lint y la validación de firma e integridad finalizaron correctamente el 30 de noviembre de 2026. La publicación y las pruebas de actualización en dispositivos físicos son etapas independientes.
+
+## Cosmic Premium 0.0.3 — en desarrollo
+
+La próxima versión conserva la secuencia 0.0.x y la identidad de TodUno. Incluye diseños adaptables, temas claro, oscuro y automático, la paleta original de la calculadora, Ajustes agrupados, preferencias de animación y respuesta háptica, textura lunar ilustrativa y widget adaptable. El código candidato es 20003, sujeto a confirmar que no existen reservas o distribuciones externas con un código superior a 20002.
+
+No hay APK 0.0.3 verificado ni publicación nueva. Las capturas conceptuales no son evidencia de la interfaz instalada. Consulta [alcance y pruebas pendientes](docs/COSMIC_PREMIUM.md) y [preparación de la versión](docs/RELEASE_0_0_3_PREPARATION.md).
 
 ## Cuatro herramientas. Una experiencia renovada.
 

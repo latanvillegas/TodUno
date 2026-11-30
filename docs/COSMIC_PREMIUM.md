@@ -12,7 +12,7 @@ Baseline: 31371b8c8810165b56a5428746aad28beb088723. The reference images are con
 
 ## Deferred
 
-New tools, georeferenced lunar textures, additional widget types and offline third-party notices need independent implementation and validation; see subsequent appearance and widget implementation below. No claims of measured speed or battery gains. No fake controls. 0.1.0 / 20003 is a proposed next release identity, not activated; version high-water review and updated v6.1.2 controller integration are required before dispatch. Skill archive SHA-256: 5a618451998e1235ece42e5e4dceab8dfd6701b7c8db752a07f8277142a5afd4. The previous signed 0.0.2 candidate remains unchanged.
+New tools, georeferenced lunar textures, additional widget types and offline third-party notices need independent implementation and validation; see subsequent appearance and widget implementation below. No claims of measured speed or battery gains. No fake controls. The owner explicitly selected 0.0.3 instead of 0.1.0, preserving the early-development 0.0.x series. The source candidate uses 20003; final reservation is blocked until the external high-water mark is confirmed. The original v6.1.2 skill archive remains byte-for-byte unchanged; a project-owned wrapper verifier supports the existing toolchain. Skill archive SHA-256: 5a618451998e1235ece42e5e4dceab8dfd6701b7c8db752a07f8277142a5afd4. The previous signed 0.0.2 candidate remains unchanged.
 
 ## Second review
 

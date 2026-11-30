@@ -1,4 +1,5 @@
 """Validate the external reservation record before authorizing a TodUno dispatch."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -27,20 +28,22 @@ def validate_reservation(root: Path, commit: str, record: Path) -> None:
     source = (root / "app/build.gradle.kts").read_text(encoding="utf-8")
     codes = re.findall(r'^\s*versionCode\s*=\s*([1-9][0-9]*)\s*$', source, re.MULTILINE)
     names = re.findall(r'^\s*versionName\s*=\s*"([^"\r\n]+)"\s*$', source, re.MULTILINE)
-    if len(codes) != 1 or names != ["0.0.2"]:
-        raise ValueError("Expected one effective 0.0.2 release identity")
+    if len(codes) != 1 or names != ["0.0.3"]:
+        raise ValueError("Expected one effective 0.0.3 release identity")
     code = int(codes[0])
-    if not 20001 < code <= 2100000000:
-        raise ValueError("Release code must exceed the published baseline")
+    if code != 20003:
+        raise ValueError("Expected reserved candidate code 20003")
     with private_path(record, root, existing=True).open(encoding="utf-8") as handle:
         evidence = json.load(handle)
     if not isinstance(evidence, dict):
         raise ValueError("Invalid reservation record")
     maximum = evidence.get("previous_max")
-    if (evidence.get("commit") != commit or evidence.get("versionName") != "0.0.2"
+    if (evidence.get("commit") != commit or evidence.get("versionName") != "0.0.3"
             or type(evidence.get("versionCode")) is not int or evidence["versionCode"] != code
-            or type(maximum) is not int or not 20001 <= maximum < code
+            or type(maximum) is not int or maximum != 20002
             or evidence.get("all_channels_reviewed") is not True
             or not isinstance(evidence.get("evidence_sha256"), str)
-            or not re.fullmatch(r"[0-9a-f]{64}", evidence["evidence_sha256"])):
+            or not re.fullmatch(r"[0-9a-f]{64}", evidence["evidence_sha256"])
+            or evidence["evidence_sha256"] != hashlib.sha256(
+                (root / "docs/RELEASE_0_0_3_PREPARATION.md").read_bytes()).hexdigest()):
         raise ValueError("Reservation record does not match the reviewed release and historical maximum")

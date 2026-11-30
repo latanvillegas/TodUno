@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -19,12 +20,16 @@ class ReleaseGateTest(unittest.TestCase):
         self.state.mkdir(mode=0o700)
         self.record = self.state / 'reservation.json'
         self.sha = 'a' * 40
-        self.value = dict(commit=self.sha, versionName='0.0.2', versionCode=20002,
-                          previous_max=20001, all_channels_reviewed=True, evidence_sha256='b'*64)
+        (self.root / 'docs').mkdir()
+        self.evidence = self.root / 'docs/RELEASE_0_0_3_PREPARATION.md'
+        self.evidence.write_text('Synthetic reviewed release record')
+        self.value = dict(commit=self.sha, versionName='0.0.3', versionCode=20003,
+                          previous_max=20002, all_channels_reviewed=True,
+                          evidence_sha256=hashlib.sha256(self.evidence.read_bytes()).hexdigest())
         self.write_source()
         self.write_record()
 
-    def write_source(self, name='0.0.2', code=20002):
+    def write_source(self, name='0.0.3', code=20003):
         (self.root / 'app/build.gradle.kts').write_text(f'versionName = "{name}"\nversionCode = {code}\n')
 
     def write_record(self):
@@ -36,7 +41,7 @@ class ReleaseGateTest(unittest.TestCase):
         self.assertEqual(private_path(self.state/'ledger.db', self.root, existing=False), self.state/'ledger.db')
 
     def test_old_identity(self):
-        self.write_source('0.0.1', 20001)
+        self.write_source('0.0.2', 20002)
         with self.assertRaises(ValueError):
             validate_reservation(self.root, self.sha, self.record)
 
@@ -47,8 +52,18 @@ class ReleaseGateTest(unittest.TestCase):
             validate_reservation(self.root, self.sha, self.record)
 
     def test_conflict(self):
-        self.value['previous_max'] = 20002
+        self.value['previous_max'] = 20003
         self.write_record()
+        with self.assertRaises(ValueError):
+            validate_reservation(self.root, self.sha, self.record)
+
+    def test_modified_evidence(self):
+        self.evidence.write_text('Changed')
+        with self.assertRaises(ValueError):
+            validate_reservation(self.root, self.sha, self.record)
+
+    def test_wrong_code(self):
+        self.write_source('0.0.3', 20004)
         with self.assertRaises(ValueError):
             validate_reservation(self.root, self.sha, self.record)
 
