@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.example.ui.components.PremiumDashboard
 import com.example.ui.components.PremiumSectionHeader
 import com.example.ui.components.fullWidthItem
@@ -250,19 +252,23 @@ private fun ScientificCalculatorContent(
                             .testTag("calc_expression_display")
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "= ${uiState.liveResultPreview}",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .fillMaxWidth()
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Button) { copyResultToClipboard() }
-                            .testTag("calc_result_display")
-                    )
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        Text(
+                            text = "= ${uiState.liveResultPreview}",
+                            style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.clickable(role = Role.Button) { copyResultToClipboard() }
+                                .testTag("calc_result_display")
+                        )
+                    }
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.AdaptiveHeroPair
 import com.example.ui.components.PremiumDashboard
 import com.example.ui.components.PremiumSectionHeader
 import com.example.ui.components.fullWidthItem
@@ -265,92 +266,95 @@ fun MoonObservatoryScreen(
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        // Large 3D Realistic Moon Canvas (Selenite Pearl, or Umbral Copper on Lunar Eclipse)
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(228.dp)
-                                .testTag("hero_moon_canvas")
-                        ) {
-                            RealisticMoonCanvas(
-                                phaseFraction = info.phaseFraction,
-                                isNorthernHemisphere = uiState.isNorthernHemisphere,
-                                showAmbientGlow = true,
-                                litColor = moonLitColor,
-                                litHighlightColor = moonHighlightColor,
-                                shadowColor = moonShadowColor,
-                                coronaSecondaryColor = moonCoronaColor
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.testTag("moon_phase_name_text")
-                        ) {
-                            MoonPhaseBadgeIcon(
-                                phaseType = info.phaseType,
-                                size = 30.dp,
-                                litColor = moonLitColor,
-                                southernHemisphere = !uiState.isNorthernHemisphere
-                            )
-                            Text(
-                                text = info.phaseType.spanishName,
-                                style = MaterialTheme.typography.displaySmall,
-                                color = moonLitColor,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-
-                        Text(
-                            text = uiState.selectedDate.formatSpanishLong().replaceFirstChar { it.uppercase() },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
+                        AdaptiveHeroPair(
+                            first = {
+                                // Large 3D Realistic Moon Canvas (Selenite Pearl, or Umbral Copper on Lunar Eclipse)
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(228.dp)
+                                        .testTag("hero_moon_canvas")
+                                ) {
+                                    RealisticMoonCanvas(
+                                        phaseFraction = info.phaseFraction,
+                                        isNorthernHemisphere = uiState.isNorthernHemisphere,
+                                        showAmbientGlow = true,
+                                        litColor = moonLitColor,
+                                        litHighlightColor = moonHighlightColor,
+                                        shadowColor = moonShadowColor,
+                                        coronaSecondaryColor = moonCoronaColor
+                                    )
+                                }
+                            },
+                            second = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.testTag("moon_phase_name_text")
+                                ) {
+                                    MoonPhaseBadgeIcon(
+                                        phaseType = info.phaseType,
+                                        size = 30.dp,
+                                        litColor = moonLitColor,
+                                        southernHemisphere = !uiState.isNorthernHemisphere
+                                    )
+                                    Text(
+                                        text = info.phaseType.spanishName,
+                                        style = MaterialTheme.typography.displaySmall,
+                                        color = moonLitColor,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+        
+                                Text(
+                                    text = uiState.selectedDate.formatSpanishLong().replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+        
+                                // Real astronomical phenomenon badges (only shown when physically occurring on this date)
+                                if (info.lunarEclipseKind != LunarEclipseKind.NONE) {
+                                    val eclipseBadgeText = when (info.lunarEclipseKind) {
+                                        LunarEclipseKind.TOTAL -> "● ECLIPSE TOTAL DE LUNA (UMBRA TERRESTRE)"
+                                        LunarEclipseKind.PARTIAL -> "◐ ECLIPSE PARCIAL DE LUNA"
+                                        LunarEclipseKind.PENUMBRAL -> "◌ ECLIPSE LUNAR PENUMBRAL"
+                                        LunarEclipseKind.NONE -> ""
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    AstronomicalPhenomenonBadge(
+                                        text = eclipseBadgeText,
+                                        accentColor = Color(0xFFFF7043),
+                                        modifier = Modifier.testTag("active_lunar_eclipse_badge")
+                                    )
+                                }
+        
+                                if (info.solarEclipseKind != SolarEclipseKind.NONE) {
+                                    val solarBadgeText = when (info.solarEclipseKind) {
+                                        SolarEclipseKind.TOTAL -> "☀ ECLIPSE SOLAR TOTAL"
+                                        SolarEclipseKind.ANNULAR -> "◎ ECLIPSE SOLAR ANULAR"
+                                        SolarEclipseKind.HYBRID -> "◎ ECLIPSE SOLAR HÍBRIDO"
+                                        SolarEclipseKind.PARTIAL -> "◐ ECLIPSE SOLAR PARCIAL"
+                                        SolarEclipseKind.NONE -> ""
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    AstronomicalPhenomenonBadge(
+                                        text = solarBadgeText,
+                                        accentColor = Color(0xFF4DD0E1),
+                                        modifier = Modifier.testTag("active_solar_eclipse_badge")
+                                    )
+                                }
+        
+                                if (info.isSupermoon) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    AstronomicalPhenomenonBadge(
+                                        text = "★ SUPERLUNA DE PERIGEO (${info.distanceKm} km)",
+                                        accentColor = Color(0xFFFFD54F),
+                                        modifier = Modifier.testTag("active_supermoon_badge")
+                                    )
+                                }
+                            }
                         )
-
-                        // Real astronomical phenomenon badges (only shown when physically occurring on this date)
-                        if (info.lunarEclipseKind != LunarEclipseKind.NONE) {
-                            val eclipseBadgeText = when (info.lunarEclipseKind) {
-                                LunarEclipseKind.TOTAL -> "● ECLIPSE TOTAL DE LUNA (UMBRA TERRESTRE)"
-                                LunarEclipseKind.PARTIAL -> "◐ ECLIPSE PARCIAL DE LUNA"
-                                LunarEclipseKind.PENUMBRAL -> "◌ ECLIPSE LUNAR PENUMBRAL"
-                                LunarEclipseKind.NONE -> ""
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            AstronomicalPhenomenonBadge(
-                                text = eclipseBadgeText,
-                                accentColor = Color(0xFFFF7043),
-                                modifier = Modifier.testTag("active_lunar_eclipse_badge")
-                            )
-                        }
-
-                        if (info.solarEclipseKind != SolarEclipseKind.NONE) {
-                            val solarBadgeText = when (info.solarEclipseKind) {
-                                SolarEclipseKind.TOTAL -> "☀ ECLIPSE SOLAR TOTAL"
-                                SolarEclipseKind.ANNULAR -> "◎ ECLIPSE SOLAR ANULAR"
-                                SolarEclipseKind.HYBRID -> "◎ ECLIPSE SOLAR HÍBRIDO"
-                                SolarEclipseKind.PARTIAL -> "◐ ECLIPSE SOLAR PARCIAL"
-                                SolarEclipseKind.NONE -> ""
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            AstronomicalPhenomenonBadge(
-                                text = solarBadgeText,
-                                accentColor = Color(0xFF4DD0E1),
-                                modifier = Modifier.testTag("active_solar_eclipse_badge")
-                            )
-                        }
-
-                        if (info.isSupermoon) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            AstronomicalPhenomenonBadge(
-                                text = "★ SUPERLUNA DE PERIGEO (${info.distanceKm} km)",
-                                accentColor = Color(0xFFFFD54F),
-                                modifier = Modifier.testTag("active_supermoon_badge")
-                            )
-                        }
 
                         Spacer(modifier = Modifier.height(14.dp))
 
@@ -363,10 +367,10 @@ fun MoonObservatoryScreen(
                             dayDeltaFromToday > 0 -> "+$dayDeltaFromToday d"
                             else -> "$dayDeltaFromToday d"
                         }
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             AssistChip(
                                 onClick = { onStepDay(-7) },
@@ -452,9 +456,10 @@ fun MoonObservatoryScreen(
                                 .clip(RoundedCornerShape(4.dp))
                         )
 
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             MoonPhaseType.entries.forEach { phase ->
                                 val isActive = phase == info.phaseType

@@ -1155,7 +1155,7 @@ private fun OneHertzAstronomicalReadout(
 
     Text(
         text = formattedDigitalTime,
-        style = MaterialTheme.typography.displayMedium,
+        style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
         color = dialPreset.bezelGoldColor,
         modifier = Modifier.testTag("digital_clock_display")
     )

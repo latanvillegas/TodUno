@@ -1,5 +1,15 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -55,19 +65,47 @@ internal fun LazyGridScope.fullWidthItem(key: String, content: @Composable () ->
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 }
 
+/** Static orbital accents are decorative, not astronomical position data. */
 @Composable
 internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.large
+    Box(modifier.fillMaxWidth().clip(shape)
+        .background(Brush.horizontalGradient(listOf(colors.surface, colors.background)))
+        .border(1.dp, colors.outlineVariant, shape)) {
+        Canvas(Modifier.matchParentSize()) {
+            val center = Offset(size.width * .91f, size.height * .18f)
+            val radius = size.height * .72f
+            drawCircle(colors.secondary.copy(alpha = .09f), radius, center)
+            drawCircle(colors.secondary.copy(alpha = .20f), radius, center, style = Stroke(1.dp.toPx()))
+            drawCircle(colors.primary.copy(alpha = .18f), radius * .73f, center, style = Stroke(1.dp.toPx()))
+            drawCircle(colors.primary.copy(alpha = .72f), 2.dp.toPx(), Offset(center.x - radius, center.y))
+            drawCircle(colors.secondary.copy(alpha = .58f), 1.5.dp.toPx(), Offset(size.width * .76f, size.height * .26f))
+        }
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                color = colors.onSurface)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+internal fun AdaptiveHeroPair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 680.dp && LocalDensity.current.fontScale <= 1.15f) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(.42f), horizontalAlignment = Alignment.CenterHorizontally) { first() }
+                Column(Modifier.weight(.58f), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) { second() }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                first()
+                second()
+            }
+        }
     }
 }
