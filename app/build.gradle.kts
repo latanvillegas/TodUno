@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import org.gradle.api.tasks.Sync
 
 plugins {
   alias(libs.plugins.android.application)
@@ -6,6 +7,23 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
+}
+
+/*
+ * Robolectric normally downloads its Android SDK directly during test execution.
+ * Resolve the exact API 36 preinstrumented JAR through Gradle's existing Maven
+ * Central repositories/cache instead. This isolated configuration never enters
+ * the APK or any Android runtime classpath.
+ */
+val releaseRobolectricSdk by configurations.creating {
+  isCanBeResolved = true
+  isCanBeConsumed = false
+  isTransitive = false
+}
+val releaseRobolectricSdkDirectory = layout.buildDirectory.dir("robolectric-sdk/release")
+val prepareReleaseRobolectricSdk by tasks.registering(Sync::class) {
+  from(releaseRobolectricSdk)
+  into(releaseRobolectricSdkDirectory)
 }
 
 android {
@@ -77,8 +95,15 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       all {
+        if (it.name == "testReleaseUnitTest") {
+          it.dependsOn(prepareReleaseRobolectricSdk)
+          it.inputs.dir(releaseRobolectricSdkDirectory)
+          it.systemProperty("robolectric.dependency.dir", releaseRobolectricSdkDirectory.get().asFile.absolutePath)
+          it.systemProperty("robolectric.offline", "true")
+          it.systemProperty("robolectric.usePreinstrumentedJars", "true")
+        }
         it.testLogging {
-          events("failed", "skipped")
+          events("passed", "failed", "skipped")
           exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
           showCauses = true
           showStackTraces = true
@@ -105,6 +130,8 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+  // Must match Robolectric 4.16.1 and every @Config(sdk = [36]) host test.
+  add(releaseRobolectricSdk.name, "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7")
   implementation(platform(libs.androidx.compose.bom))
   // implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
