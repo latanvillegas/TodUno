@@ -1,5 +1,16 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import com.example.ui.theme.LocalAppAnimations
+import com.example.ui.theme.LocalAppHaptics
+import com.example.ui.components.PremiumDashboard
+import com.example.ui.components.PremiumSectionHeader
+import com.example.ui.components.fullWidthItem
 import android.Manifest
 import android.os.Build
 import android.widget.Toast
@@ -133,6 +144,7 @@ fun CalendarScreen(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val hapticsEnabled = LocalAppHaptics.current
     val ioScope = rememberCoroutineScope()
 
     var showMonthYearPicker by rememberSaveable { mutableStateOf(false) }
@@ -271,16 +283,13 @@ fun CalendarScreen(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .widthIn(max = 720.dp)
-                .fillMaxSize()
-                .testTag("calendar_screen_list"),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        PremiumDashboard(tag = "calendar_screen_list") {
+            fullWidthItem("calendar_heading") {
+                PremiumSectionHeader(stringResource(R.string.premium_calendar_title), stringResource(R.string.premium_calendar_subtitle))
+            }
             // 1. Month Header Bar + "Hoy" button
             item(key = "month_header_grid") {
+              Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
@@ -288,15 +297,15 @@ fun CalendarScreen(
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pointerInput(uiState.displayYear, uiState.displayMonth) {
+                        .pointerInput(uiState.displayYear, uiState.displayMonth, hapticsEnabled) {
                             detectHorizontalDragGestures(
                                 onDragStart = { dragAccumulatedX = 0f },
                                 onDragEnd = {
                                     if (dragAccumulatedX > 90f) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onChangeMonth(-1)
                                     } else if (dragAccumulatedX < -90f) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onChangeMonth(1)
                                     }
                                     dragAccumulatedX = 0f
@@ -319,10 +328,10 @@ fun CalendarScreen(
                             )
                             .padding(horizontal = 12.dp, vertical = 12.dp)
                     ) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(
@@ -430,16 +439,14 @@ fun CalendarScreen(
                         }
                     }
                 }
-            }
 
-            // 1.5 Phase Legend Strip with Colored Mini-Moons
-            item(key = "phase_legend") {
-                Row(
+                // Phase legend remains attached to the calendar in both layouts.
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     CalendarPhaseLegendBadge(
                         phaseType = MoonPhaseType.NEW_MOON,
@@ -466,36 +473,7 @@ fun CalendarScreen(
                         isNorthernHemisphere = uiState.isNorthernHemisphere
                     )
                 }
-            }
-
-            // 2. Month Major Lunar Milestones Strip
-            if (uiState.monthMilestones.isNotEmpty()) {
-                item(key = "month_milestones") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = stringResource(R.string.month_lunar_milestones),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.testTag("month_milestones_row")
-                        ) {
-                            items(
-                                items = uiState.monthMilestones,
-                                key = { it.date.toPackedKey() }
-                            ) { milestone ->
-                                MilestoneChipCard(
-                                    milestone = milestone,
-                                    isSelected = milestone.date == uiState.selectedDate,
-                                    moonLitColor = milestone.phaseType.recommendedCalendarLitColor(),
-                                    isNorthernHemisphere = uiState.isNorthernHemisphere,
-                                    onClick = { onSelectDate(milestone.date) }
-                                )
-                            }
-                        }
-                    }
-                }
+              }
             }
 
             // 3. Personal Notes & Agenda for Selected Day (Create, Edit, Custom HH:mm Reminder & Search All)
@@ -513,12 +491,11 @@ fun CalendarScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column {
                                 Text(
                                     text = "Notas y Eventos del Día",
                                     style = MaterialTheme.typography.titleMedium,
@@ -530,9 +507,9 @@ fun CalendarScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Row(
+                            FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 AssistChip(
                                     onClick = { showAllNotesDialog = true },
@@ -574,7 +551,11 @@ fun CalendarScreen(
                             }
                         }
 
-                        AnimatedVisibility(visible = showAddNoteForm) {
+                        AnimatedVisibility(
+                            visible = showAddNoteForm,
+                            enter = if (LocalAppAnimations.current) fadeIn() + expandVertically() else EnterTransition.None,
+                            exit = if (LocalAppAnimations.current) fadeOut() + shrinkVertically() else ExitTransition.None
+                        ) {
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier
@@ -747,8 +728,38 @@ fun CalendarScreen(
                 }
             }
 
+            // 2. Month Major Lunar Milestones Strip
+            if (uiState.monthMilestones.isNotEmpty()) {
+                fullWidthItem("month_milestones") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.month_lunar_milestones),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.testTag("month_milestones_row")
+                        ) {
+                            items(
+                                items = uiState.monthMilestones,
+                                key = { it.date.toPackedKey() }
+                            ) { milestone ->
+                                MilestoneChipCard(
+                                    milestone = milestone,
+                                    isSelected = milestone.date == uiState.selectedDate,
+                                    moonLitColor = milestone.phaseType.recommendedCalendarLitColor(),
+                                    isNorthernHemisphere = uiState.isNorthernHemisphere,
+                                    onClick = { onSelectDate(milestone.date) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // 4. Zero-Permission Local JSON Backup & Restore (Storage Access Framework)
-            item(key = "local_backup_card") {
+            fullWidthItem("local_backup_card") {
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface

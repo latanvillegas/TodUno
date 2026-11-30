@@ -13,6 +13,14 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36])
 class WidgetBitmapCacheRegressionTest {
     @Test
+    fun compactWidgetRespectsReportedDimensions() {
+        assertTrue(SeleniaMoonWidgetProvider.isCompactWidget(250, 120))
+        assertTrue(SeleniaMoonWidgetProvider.isCompactWidget(320, 84))
+        assertFalse(SeleniaMoonWidgetProvider.isCompactWidget(320, 120))
+        assertFalse(SeleniaMoonWidgetProvider.isCompactWidget(0, 0))
+    }
+
+    @Test
     fun bitmapReuseRespectsAllVisualInputsAndDoesNotRecycleEvictedBitmaps() {
         val first = SeleniaMoonWidgetProvider.getWidgetBitmap(0.25, true, false)
         assertSame(first, SeleniaMoonWidgetProvider.getWidgetBitmap(0.25, true, false))

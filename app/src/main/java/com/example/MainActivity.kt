@@ -1,5 +1,13 @@
 package com.example
 
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import com.example.ui.theme.LocalAppAnimations
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextOverflow
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -86,9 +94,14 @@ class MainActivity : ComponentActivity() {
                 factory = SeleniaViewModel.provideFactory(repository, appCtx)
             )
 
-            ApplicationTheme {
-                SeleniaApp(viewModel = viewModel)
+            val appearance by viewModel.uiState.collectAsStateWithLifecycle()
+            val darkBars = appearance.appearanceMode.isDark(isSystemInDarkTheme())
+            LaunchedEffect(darkBars) {
+                val style = if (darkBars) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.BLACK)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
+            SeleniaApp(viewModel = viewModel)
         }
     }
 }
@@ -163,6 +176,14 @@ fun SeleniaApp(
     }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    ApplicationTheme(uiState.appearanceMode, uiState.animationsEnabled, uiState.hapticsEnabled) {
+        SeleniaNavigation(uiState, viewModel)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewModel) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
     if (showSettings) {
         TodUnoSettingsDialog(uiState, viewModel, onDismiss = { showSettings = false })
@@ -189,8 +210,14 @@ fun SeleniaApp(
             ) {
                 NavigationRail(
                     containerColor = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxHeight(),
-                    header = { SettingsEntry { showSettings = true } }
+                    modifier = Modifier.width(96.dp).fillMaxHeight(),
+                    header = {
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary)
+                            SettingsEntry { showSettings = true }
+                        }
+                    }
                 ) {
                     NAV_ITEMS.forEach { item ->
                         val selected = uiState.currentDestination == item.destination
@@ -204,7 +231,10 @@ fun SeleniaApp(
                                     size = if (selected) 30.dp else 26.dp
                                 )
                             },
-                            label = { Text(stringResource(item.labelRes)) },
+                            label = {
+                                Text(stringResource(item.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelSmall)
+                            },
                             modifier = Modifier.testTag(item.testTag)
                         )
                     }
@@ -284,6 +314,7 @@ private fun SeleniaMainContent(
 ) {
     Crossfade(
         targetState = uiState.currentDestination,
+        animationSpec = if (LocalAppAnimations.current) tween(220) else snap(),
         label = "SeleniaDestinationCrossfade",
         modifier = modifier.fillMaxSize()
     ) { destination ->

@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.domain.AppearanceMode
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.runtime.Immutable
@@ -113,7 +114,10 @@ data class SeleniaUiState(
     val expression: String = "",
     val liveResultPreview: String = "0",
     val lastAnswer: String = "0",
-    val calculationHistory: List<CalculationRecord> = emptyList()
+    val calculationHistory: List<CalculationRecord> = emptyList(),
+    val appearanceMode: AppearanceMode = AppearanceMode.DARK,
+    val animationsEnabled: Boolean = true,
+    val hapticsEnabled: Boolean = true
 ) {
     fun computeStopwatchElapsedMs(nowMonoMs: Long = currentMonotonicMs()): Long {
         return if (stopwatchRunning) {
@@ -177,6 +181,9 @@ class SeleniaViewModel(
                         }
 
                         var next = current.copy(
+                            appearanceMode = settings.appearanceMode,
+                            animationsEnabled = settings.animationsEnabled,
+                            hapticsEnabled = settings.hapticsEnabled,
                             isNorthernHemisphere = settings.isNorthernHemisphere,
                             is24HourFormat = settings.is24HourFormat,
                             isRadiansMode = settings.isRadiansMode,
@@ -771,6 +778,25 @@ class SeleniaViewModel(
                 monthMilestones = newMilestones
             )
         }
+    }
+
+    // With a repository, the persisted settings flow publishes the new value.
+    fun setAppearanceMode(mode: AppearanceMode) {
+        val repo = repository
+        if (repo == null) _uiState.update { it.copy(appearanceMode = mode) }
+        else viewModelScope.launch { repo.setAppearanceMode(mode) }
+    }
+
+    fun setAnimationsEnabled(enabled: Boolean) {
+        val repo = repository
+        if (repo == null) _uiState.update { it.copy(animationsEnabled = enabled) }
+        else viewModelScope.launch { repo.setAnimationsEnabled(enabled) }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        val repo = repository
+        if (repo == null) _uiState.update { it.copy(hapticsEnabled = enabled) }
+        else viewModelScope.launch { repo.setHapticsEnabled(enabled) }
     }
 
     fun toggleHemisphere() {

@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.components.PremiumDashboard
+import com.example.ui.components.PremiumSectionHeader
+import com.example.ui.components.fullWidthItem
 import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -353,11 +357,12 @@ fun ClockScreen(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 720.dp)
+                .widthIn(max = 1320.dp)
                 .fillMaxSize()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            PremiumSectionHeader(stringResource(R.string.premium_clock_title), stringResource(R.string.premium_clock_subtitle))
             // Sub-tab selector: Reloj y Husos | Cronómetro | Temporizador
             // Zero ticker reads here -> sub-tab bar never recomposes on clock/stopwatch/timer ticks!
             Row(
@@ -589,13 +594,7 @@ private fun AstronomicalAndWorldClockContent(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("world_clock_list"),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(bottom = 20.dp)
-    ) {
+    PremiumDashboard(tag = "world_clock_list", horizontalPadding = 0.dp, spacing = 14.dp) {
         // 1. Hero Moonphase Astronomical Watch Card with 3D Dial Presets
         item(key = "hero_watch_card") {
             Card(
@@ -718,7 +717,7 @@ private fun AstronomicalAndWorldClockContent(
                             Text(
                                 text = moonPhaseName,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = selectedDialPreset.bezelGoldColor
+                                color = if (LocalAppDarkTheme.current) selectedDialPreset.bezelGoldColor else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -966,7 +965,7 @@ private fun WorldCityClockRow(
                 text = snapshot.formattedTime,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = accentColor
+                color = if (LocalAppDarkTheme.current) accentColor else MaterialTheme.colorScheme.primary
             )
 
             IconButton(
@@ -1157,8 +1156,8 @@ private fun OneHertzAstronomicalReadout(
 
     Text(
         text = formattedDigitalTime,
-        style = MaterialTheme.typography.displayMedium,
-        color = dialPreset.bezelGoldColor,
+        style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
+        color = if (LocalAppDarkTheme.current) dialPreset.bezelGoldColor else MaterialTheme.colorScheme.primary,
         modifier = Modifier.testTag("digital_clock_display")
     )
 
@@ -1192,7 +1191,7 @@ private fun OneHertzAstronomicalReadout(
                     text = utcFormatted,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = dialPreset.innerRingColor
+                    color = if (LocalAppDarkTheme.current) dialPreset.innerRingColor else MaterialTheme.colorScheme.secondary
                 )
             }
         }
@@ -1215,7 +1214,7 @@ private fun OneHertzAstronomicalReadout(
                     text = gmstString,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = dialPreset.bezelGoldColor
+                    color = if (LocalAppDarkTheme.current) dialPreset.bezelGoldColor else MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -1476,13 +1475,8 @@ private fun StopwatchContent(
 ) {
     val hasProgress = isRunning || accumulatedMs > 0L
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("stopwatch_content_list"),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(bottom = 20.dp)
-    ) {
+    PremiumDashboard(tag = "stopwatch_content_list", horizontalPadding = 0.dp, spacing = 14.dp,
+        allowTwoPane = laps.isNotEmpty()) {
         item(key = "stopwatch_main_card") {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -1689,13 +1683,8 @@ private fun TimerContent(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("timer_content_list"),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(bottom = 20.dp)
-    ) {
+    PremiumDashboard(tag = "timer_content_list", horizontalPadding = 0.dp, spacing = 14.dp,
+        allowTwoPane = false) {
         item(key = "timer_main_card") {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

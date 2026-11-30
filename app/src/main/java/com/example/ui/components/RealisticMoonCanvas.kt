@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import kotlin.random.Random
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -31,6 +32,23 @@ private val UNIT_HALF_CHORD = FloatArray(TERMINATOR_STEPS + 1) { i ->
     sqrt((1f - t * t).coerceAtLeast(0f))
 }
 private val COORDINATE_RING_STROKE = Stroke(width = 1.3f)
+
+// Deterministic illustrative regolith, not a georeferenced lunar surface map.
+// Generate once; draw only on the large observatory sphere, clipped to the illuminated limb.
+private data class RegolithMark(val x: Float, val y: Float, val radius: Float, val opacity: Float)
+private val REGOLITH_MARKS = run {
+    val random = Random(6192)
+    List(320) {
+        val angle = random.nextDouble() * 2.0 * PI
+        val distance = sqrt(random.nextDouble()) * 0.91
+        RegolithMark(
+            x = (cos(angle) * distance).toFloat(),
+            y = (sin(angle) * distance).toFloat(),
+            radius = (0.005 + random.nextDouble() * 0.021).toFloat(),
+            opacity = (0.035 + random.nextDouble() * 0.12).toFloat()
+        )
+    }
+}
 
 // Precomputed 12-tick astrolabe ring angles (every 30 degrees)
 private val ASTROLABE_COS = FloatArray(12) { i -> cos(i * PI / 6.0).toFloat() }
@@ -213,6 +231,17 @@ fun RealisticMoonCanvas(
                             isIlluminatedSide = true,
                             litHighlightColor = litHighlightColor
                         )
+                        if (isLargeObservatoryMoon && showAmbientGlow) {
+                            val orientation = if (isNorthernHemisphere) 1f else -1f
+                            for (mark in REGOLITH_MARKS) {
+                                val point = Offset(center.x + mark.x * radius * orientation,
+                                    center.y + mark.y * radius * orientation)
+                                val markRadius = mark.radius * radius
+                                drawCircle(Color(0xFF38332E).copy(alpha = mark.opacity), markRadius, point)
+                                drawCircle(litHighlightColor.copy(alpha = mark.opacity * .85f),
+                                    markRadius * .68f, Offset(point.x + markRadius * .28f, point.y + markRadius * .30f))
+                            }
+                        }
                     }
 
                     // 4. Outer 3D rim light

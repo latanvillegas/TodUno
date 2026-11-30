@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.LocalAppHaptics
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.example.ui.components.PremiumDashboard
+import com.example.ui.components.PremiumSectionHeader
+import com.example.ui.components.fullWidthItem
+import com.example.ui.theme.CalculatorTheme
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -132,16 +139,10 @@ fun CalculatorScreen(
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter
-    ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 720.dp)
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+    CalculatorTheme {
+        Box(
+            modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.TopCenter
         ) {
             ScientificCalculatorContent(
                 uiState = uiState,
@@ -175,6 +176,7 @@ private fun ScientificCalculatorContent(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val hapticsEnabled = LocalAppHaptics.current
     var copiedFeedback by remember { mutableStateOf(false) }
 
     LaunchedEffect(copiedFeedback) {
@@ -189,19 +191,18 @@ private fun ScientificCalculatorContent(
         if (valueToCopy.isBlank() || valueToCopy == "Error") return
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("TodUno Resultado", valueToCopy))
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         copiedFeedback = true
     }
 
     val isInv = uiState.isInverseTrigMode
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(bottom = 16.dp)
-    ) {
+    PremiumDashboard(tag = "calculator_dashboard", spacing = 12.dp) {
+        fullWidthItem("calculator_heading") {
+            PremiumSectionHeader(stringResource(R.string.premium_calculator_title), stringResource(R.string.premium_calculator_subtitle))
+        }
         // 1. Expression & Result Display Screen (tap result to copy)
-        item(key = "calc_display") {
+        fullWidthItem("calc_display") {
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface
@@ -246,32 +247,36 @@ private fun ScientificCalculatorContent(
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.End,
-                        maxLines = 2,
+                        maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("calc_expression_display")
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "= ${uiState.liveResultPreview}",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .fillMaxWidth()
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Button) { copyResultToClipboard() }
-                            .testTag("calc_result_display")
-                    )
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        Text(
+                            text = "= ${uiState.liveResultPreview}",
+                            style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.clickable(role = Role.Button) { copyResultToClipboard() }
+                                .testTag("calc_result_display")
+                        )
+                    }
                 }
             }
         }
 
         // 2. DEG/RAD, INV, Ans & Copy Quick Action Strip
-        item(key = "calc_quick_strip") {
+        fullWidthItem("calc_quick_strip") {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -280,7 +285,7 @@ private fun ScientificCalculatorContent(
                 FilterChip(
                     selected = uiState.isRadiansMode,
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onToggleRadiansMode()
                     },
                     label = {
@@ -294,7 +299,7 @@ private fun ScientificCalculatorContent(
                 FilterChip(
                     selected = isInv,
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onToggleInverseTrigMode()
                     },
                     label = {
@@ -307,7 +312,7 @@ private fun ScientificCalculatorContent(
                 )
                 AssistChip(
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onInsertLastAnswer()
                     },
                     label = { Text("Ans") },
@@ -342,7 +347,7 @@ private fun ScientificCalculatorContent(
 
         // 3. Scientific & Standard Keypad (3D Tactile Keycaps, INV-aware)
         item(key = "calc_keypad") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.testTag("calc_keypad_panel"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -410,7 +415,7 @@ private fun ScientificCalculatorContent(
                     }
                     Surface(
                         onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onBackspace()
                         },
                         shape = KEY_SHAPE,
@@ -495,7 +500,7 @@ private fun ScientificCalculatorContent(
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = MaterialTheme.shapes.large,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().testTag("calc_history_panel")
             ) {
                 Column(
                     modifier = Modifier
@@ -606,12 +611,13 @@ private fun CalcKeyButton(
     }
 
     val haptic = LocalHapticFeedback.current
+    val hapticsEnabled = LocalAppHaptics.current
     val height = if (isScientific) 48.dp else 54.dp
     val spokenLabel = calculatorSpokenLabel(label)
 
     Surface(
         onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
         },
         shape = KEY_SHAPE,

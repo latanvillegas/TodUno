@@ -1,5 +1,15 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.RadioButton
+import com.example.domain.AppearanceMode
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,48 +60,129 @@ internal fun TodUnoSettingsDialog(
         permissionDenied = !granted
         if (granted) viewModel.setLunarAlertsEnabled(true)
     }
-    if (showAbout) {
-        TodUnoAboutDialog(onDismiss = { showAbout = false })
-        return
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_title)) },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()).testTag("settings_content"),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                SettingsToggle(stringResource(R.string.settings_hemisphere), state.isNorthernHemisphere,
-                    "settings_northern_hemisphere") { if (it != state.isNorthernHemisphere) viewModel.toggleHemisphere() }
-                SettingsToggle(stringResource(R.string.settings_24h), state.is24HourFormat,
-                    "settings_format_24h") { if (it != state.is24HourFormat) viewModel.toggle24HourFormat() }
-                SettingsToggle(stringResource(R.string.settings_radians), state.isRadiansMode,
-                    "settings_radians") { if (it != state.isRadiansMode) viewModel.toggleRadiansMode() }
-                SettingsToggle(stringResource(R.string.settings_lunar_alerts), state.lunarAlertsEnabled,
-                    "settings_lunar_alerts") { enabled ->
-                    permissionDenied = false
-                    if (enabled && Build.VERSION.SDK_INT >= 33 &&
-                        !SeleniaAlertManager.hasNotificationPermission(context)) {
-                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        viewModel.setLunarAlertsEnabled(enabled)
+    Dialog(
+        onDismissRequest = { if (showAbout) showAbout = false else onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(if (showAbout) R.string.about_title else R.string.settings_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { if (showAbout) showAbout = false else onDismiss() }) {
+                        Text(stringResource(R.string.dialog_done_button))
                     }
                 }
-                if (permissionDenied) {
-                    Text(stringResource(R.string.settings_notification_denied),
-                        color = MaterialTheme.colorScheme.error)
-                }
-                TextButton(onClick = { showAbout = true }, modifier = Modifier.testTag("open_about")) {
-                    Text(stringResource(R.string.about_title))
+                if (showAbout) {
+                    PremiumDashboard(tag = "about_dashboard", allowTwoPane = false) {
+                        fullWidthItem("about_content") { TodUnoAboutContent() }
+                    }
+                } else {
+                    PremiumDashboard(tag = "settings_content", horizontalPadding = 4.dp) {
+                        fullWidthItem("settings_heading") {
+                            PremiumSectionHeader(stringResource(R.string.premium_settings_title), stringResource(R.string.premium_settings_subtitle))
+                        }
+                        item(key = "settings_appearance") {
+                            SettingsSection(stringResource(R.string.premium_appearance)) {
+                                Column(Modifier.selectableGroup()) {
+                                    AppearanceMode.entries.forEach { mode ->
+                                        val selected = mode == state.appearanceMode
+                                        val label = stringResource(when (mode) {
+                                            AppearanceMode.DARK -> R.string.premium_theme_dark
+                                            AppearanceMode.LIGHT -> R.string.premium_theme_light
+                                            AppearanceMode.SYSTEM -> R.string.premium_theme_system
+                                        })
+                                        Row(
+                                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                                .selectable(selected = selected, role = Role.RadioButton,
+                                                    onClick = { viewModel.setAppearanceMode(mode) })
+                                                .padding(vertical = 6.dp)
+                                                .testTag("appearance_" + mode.name.lowercase(java.util.Locale.ROOT)),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            RadioButton(selected = selected, onClick = null)
+                                            Text(label, style = MaterialTheme.typography.bodyLarge)
+                                        }
+                                    }
+                                }
+                                Text(stringResource(R.string.premium_calculator_theme_note),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        item(key = "settings_feedback") {
+                            SettingsSection(stringResource(R.string.premium_feedback)) {
+                                SettingsToggle(stringResource(R.string.premium_animations), state.animationsEnabled,
+                                    "settings_animations", viewModel::setAnimationsEnabled)
+                                SettingsToggle(stringResource(R.string.premium_haptics), state.hapticsEnabled,
+                                    "settings_haptics", viewModel::setHapticsEnabled)
+                                Text(stringResource(R.string.premium_feedback_note), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        item(key = "settings_astronomy") {
+                            SettingsSection(stringResource(R.string.premium_settings_astronomy)) {
+                                SettingsToggle(stringResource(R.string.settings_hemisphere), state.isNorthernHemisphere,
+                                    "settings_northern_hemisphere") { if (it != state.isNorthernHemisphere) viewModel.toggleHemisphere() }
+                                SettingsToggle(stringResource(R.string.settings_lunar_alerts), state.lunarAlertsEnabled,
+                                    "settings_lunar_alerts") { enabled ->
+                                    permissionDenied = false
+                                    if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                                        !SeleniaAlertManager.hasNotificationPermission(context)) {
+                                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        viewModel.setLunarAlertsEnabled(enabled)
+                                    }
+                                }
+                                if (permissionDenied) {
+                                    Text(stringResource(R.string.settings_notification_denied),
+                                        color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                        item(key = "settings_formats") {
+                            SettingsSection(stringResource(R.string.premium_settings_formats)) {
+                                SettingsToggle(stringResource(R.string.settings_24h), state.is24HourFormat,
+                                    "settings_format_24h") { if (it != state.is24HourFormat) viewModel.toggle24HourFormat() }
+                                SettingsToggle(stringResource(R.string.settings_radians), state.isRadiansMode,
+                                    "settings_radians") { if (it != state.isRadiansMode) viewModel.toggleRadiansMode() }
+                            }
+                        }
+                        fullWidthItem("settings_about") {
+                            SettingsSection(stringResource(R.string.premium_settings_information)) {
+                                Text(stringResource(R.string.premium_settings_local_data), style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick = { showAbout = true }, modifier = Modifier.testTag("open_about")) {
+                                    Text(stringResource(R.string.about_title))
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_done_button)) }
         }
-    )
+    }
+}
+
+@Composable
+private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.secondary)
+            content()
+        }
+    }
 }
 
 @Composable
@@ -109,38 +200,30 @@ private fun SettingsToggle(label: String, checked: Boolean, tag: String, onCheck
 }
 
 @Composable
-private fun TodUnoAboutDialog(onDismiss: () -> Unit) {
+private fun TodUnoAboutContent() {
     val uriHandler = LocalUriHandler.current
     var linkFailed by rememberSaveable { mutableStateOf(false) }
     fun openLink(url: String) {
         linkFailed = runCatching { uriHandler.openUri(url) }.isFailure
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.about_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-                    modifier = Modifier.testTag("about_version"))
-                Text(stringResource(R.string.subtitle_observatory))
-                Text(stringResource(R.string.about_repository_label))
-                TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno") }) {
-                    Text(stringResource(R.string.about_source))
-                }
-                TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno/issues") }) {
-                    Text(stringResource(R.string.about_support))
-                }
-                TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno/blob/main/docs/PRIVACY_POLICY.md") }) {
-                    Text(stringResource(R.string.about_privacy))
-                }
-                if (linkFailed) Text(stringResource(R.string.about_link_error),
-                    color = MaterialTheme.colorScheme.error)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_done_button)) }
+    SettingsSection(stringResource(R.string.about_title)) {
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall)
+        Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+            color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("about_version"))
+        Text(stringResource(R.string.subtitle_observatory))
+        Text(stringResource(R.string.about_repository_label))
+        TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno") }) {
+            Text(stringResource(R.string.about_source))
         }
-    )
+        TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno/blob/main/CHANGELOG.md") }) {
+            Text(stringResource(R.string.premium_changelog))
+        }
+        TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno/issues") }) {
+            Text(stringResource(R.string.about_support))
+        }
+        TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno/blob/main/docs/PRIVACY_POLICY.md") }) {
+            Text(stringResource(R.string.about_privacy))
+        }
+        if (linkFailed) Text(stringResource(R.string.about_link_error), color = MaterialTheme.colorScheme.error)
+    }
 }

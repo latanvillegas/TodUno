@@ -121,6 +121,45 @@ class BackupPersistenceRegressionTest {
     }
 
     @Test
+    fun appearancePreferencesRoundTripAndLegacyBackupDoesNotResetThem() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            val mode = com.example.domain.AppearanceMode.LIGHT
+            repo.setAppearanceMode(mode)
+            repo.setAnimationsEnabled(false)
+            repo.setHapticsEnabled(false)
+            val exported = repo.exportBackupJson()
+            repo.setAppearanceMode(com.example.domain.AppearanceMode.SYSTEM)
+            repo.setAnimationsEnabled(true)
+            repo.setHapticsEnabled(true)
+            repo.importBackupJson(exported)
+            val restored = repo.getPersistedSettingsSnapshot()
+            assertEquals(mode, restored.appearanceMode)
+            assertEquals(false, restored.animationsEnabled)
+            assertEquals(false, restored.hapticsEnabled)
+            repo.importBackupJson(backup())
+            val afterLegacy = repo.getPersistedSettingsSnapshot()
+            assertEquals(mode, afterLegacy.appearanceMode)
+            assertEquals(false, afterLegacy.animationsEnabled)
+            assertEquals(false, afterLegacy.hapticsEnabled)
+        } finally { db.close() }
+    }
+
+    @Test
+    fun malformedAppearancePreferencesAreRejectedBeforeAnyWrite() {
+        for ((key, value) in listOf(
+            "appearanceMode" to "INVALID",
+            "animationsEnabled" to "false",
+            "hapticsEnabled" to 1
+        )) {
+            val root = JSONObject(backup())
+            root.getJSONObject("settings").put(key, value)
+            assertTrue(runCatching { BackupImportValidator.validate(root.toString()) }.isFailure)
+        }
+    }
+
+    @Test
     fun oversizedPaddedTitleIsRejectedBeforePersistence() {
         val json = backup(note(" ".repeat(240) + "x", "Personal"))
         assertTrue(runCatching { BackupImportValidator.validate(json) }.isFailure)
