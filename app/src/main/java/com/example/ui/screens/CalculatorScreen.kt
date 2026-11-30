@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.LocalAppHaptics
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import com.example.ui.components.PremiumDashboard
@@ -175,6 +176,7 @@ private fun ScientificCalculatorContent(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val hapticsEnabled = LocalAppHaptics.current
     var copiedFeedback by remember { mutableStateOf(false) }
 
     LaunchedEffect(copiedFeedback) {
@@ -189,7 +191,7 @@ private fun ScientificCalculatorContent(
         if (valueToCopy.isBlank() || valueToCopy == "Error") return
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("TodUno Resultado", valueToCopy))
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         copiedFeedback = true
     }
 
@@ -283,7 +285,7 @@ private fun ScientificCalculatorContent(
                 FilterChip(
                     selected = uiState.isRadiansMode,
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onToggleRadiansMode()
                     },
                     label = {
@@ -297,7 +299,7 @@ private fun ScientificCalculatorContent(
                 FilterChip(
                     selected = isInv,
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onToggleInverseTrigMode()
                     },
                     label = {
@@ -310,7 +312,7 @@ private fun ScientificCalculatorContent(
                 )
                 AssistChip(
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onInsertLastAnswer()
                     },
                     label = { Text("Ans") },
@@ -413,7 +415,7 @@ private fun ScientificCalculatorContent(
                     }
                     Surface(
                         onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onBackspace()
                         },
                         shape = KEY_SHAPE,
@@ -609,12 +611,13 @@ private fun CalcKeyButton(
     }
 
     val haptic = LocalHapticFeedback.current
+    val hapticsEnabled = LocalAppHaptics.current
     val height = if (isScientific) 48.dp else 54.dp
     val spokenLabel = calculatorSpokenLabel(label)
 
     Surface(
         onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
         },
         shape = KEY_SHAPE,

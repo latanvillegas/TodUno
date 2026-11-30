@@ -1,5 +1,7 @@
 package com.example.widget
 
+import android.os.Bundle
+import android.view.View
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -50,7 +52,22 @@ class SeleniaMoonWidgetProvider : AppWidgetProvider() {
         updateWidgetsBatch(appCtx, appWidgetManager, appWidgetIds, isNorthern)
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        val appCtx = context.applicationContext
+        updateWidgetsBatch(appCtx, appWidgetManager, intArrayOf(appWidgetId),
+            SeleniaRepository.readWidgetNorthernHemisphere(appCtx))
+    }
+
     companion object {
+        internal fun isCompactWidget(widthDp: Int, heightDp: Int): Boolean =
+            (widthDp in 1..279) || (heightDp in 1..99)
+
         private const val WIDGET_BITMAP_SIZE_PX = 160
         private const val OPEN_APP_REQUEST_CODE = 0
         private data class WidgetBitmapKey(
@@ -148,13 +165,22 @@ class SeleniaMoonWidgetProvider : AppWidgetProvider() {
                 isUmbralLunarEclipse = isUmbralLunarEclipse
             )
 
-            // All instances show the same content and open the same activity.
-            // Update the IDs in one call instead of rebuilding and parcelling
-            // identical RemoteViews once per widget.
+            // Keep at most two RemoteViews batches and reuse the same bitmap.
+            // Compact widgets omit the secondary ephemeris line to preserve readability.
+            val groupedIds = appWidgetIds.groupBy { id ->
+                val options = appWidgetManager.getAppWidgetOptions(id)
+                isCompactWidget(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT))
+            }
+            for ((compact, ids) in groupedIds) {
             val views = RemoteViews(context.packageName, R.layout.widget_selenia_moon)
-            views.setTextViewText(R.id.widget_date_text, dateHeader)
+            views.setViewVisibility(R.id.widget_rise_set_text, if (compact) View.GONE else View.VISIBLE)
+            views.setTextViewText(R.id.widget_date_text,
+                if (compact) today.formatSpanishShort() + " • " + hemisphereTag else dateHeader)
             views.setTextViewText(R.id.widget_phase_name, phaseHeadline)
-            views.setTextViewText(R.id.widget_illumination_text, illuminationLine)
+            views.setTextViewText(R.id.widget_illumination_text, if (compact)
+                "%.0f%% luz • %.1f d".format(Locale.US, info.illuminationPercent, info.lunarAgeDays)
+                else illuminationLine)
             views.setTextViewText(R.id.widget_rise_set_text, ephemerisLine)
             views.setImageViewBitmap(R.id.widget_moon_bitmap, moonBitmap)
             val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -165,7 +191,8 @@ class SeleniaMoonWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_root_container, pendingIntent)
-            appWidgetManager.updateAppWidget(appWidgetIds, views)
+            appWidgetManager.updateAppWidget(ids.toIntArray(), views)
+            }
         }
 
         internal fun renderMoonBitmap(

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalAppHaptics
 import com.example.ui.components.AdaptiveHeroPair
 import com.example.ui.components.PremiumDashboard
 import com.example.ui.components.PremiumSectionHeader
@@ -107,6 +109,7 @@ fun MoonObservatoryScreen(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val hapticsEnabled = LocalAppHaptics.current
     var dragAccumulatedX by remember { mutableFloatStateOf(0f) }
 
     val lunarAlertsPermissionLauncher = rememberLauncherForActivityResult(
@@ -164,10 +167,10 @@ fun MoonObservatoryScreen(
                                 onDragStart = { dragAccumulatedX = 0f },
                                 onDragEnd = {
                                     if (dragAccumulatedX > 75f) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onStepDay(-1)
                                     } else if (dragAccumulatedX < -75f) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onStepDay(1)
                                     }
                                     dragAccumulatedX = 0f
@@ -301,7 +304,7 @@ fun MoonObservatoryScreen(
                                     Text(
                                         text = info.phaseType.spanishName,
                                         style = MaterialTheme.typography.displaySmall,
-                                        color = moonLitColor,
+                                        color = if (LocalAppDarkTheme.current) moonLitColor else MaterialTheme.colorScheme.onSurface,
                                         textAlign = TextAlign.Center
                                     )
                                 }

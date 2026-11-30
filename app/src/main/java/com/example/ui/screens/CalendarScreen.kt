@@ -1,5 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import com.example.ui.theme.LocalAppAnimations
+import com.example.ui.theme.LocalAppHaptics
 import com.example.ui.components.PremiumDashboard
 import com.example.ui.components.PremiumSectionHeader
 import com.example.ui.components.fullWidthItem
@@ -136,6 +144,7 @@ fun CalendarScreen(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val hapticsEnabled = LocalAppHaptics.current
     val ioScope = rememberCoroutineScope()
 
     var showMonthYearPicker by rememberSaveable { mutableStateOf(false) }
@@ -293,10 +302,10 @@ fun CalendarScreen(
                                 onDragStart = { dragAccumulatedX = 0f },
                                 onDragEnd = {
                                     if (dragAccumulatedX > 90f) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onChangeMonth(-1)
                                     } else if (dragAccumulatedX < -90f) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onChangeMonth(1)
                                     }
                                     dragAccumulatedX = 0f
@@ -542,7 +551,11 @@ fun CalendarScreen(
                             }
                         }
 
-                        AnimatedVisibility(visible = showAddNoteForm) {
+                        AnimatedVisibility(
+                            visible = showAddNoteForm,
+                            enter = if (LocalAppAnimations.current) fadeIn() + expandVertically() else EnterTransition.None,
+                            exit = if (LocalAppAnimations.current) fadeOut() + shrinkVertically() else ExitTransition.None
+                        ) {
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier

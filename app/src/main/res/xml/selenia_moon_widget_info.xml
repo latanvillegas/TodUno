@@ -4,6 +4,8 @@
     android:initialLayout="@layout/widget_selenia_moon"
     android:minHeight="84dp"
     android:minWidth="250dp"
+    android:minResizeWidth="200dp"
+    android:minResizeHeight="84dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="2"
     android:targetCellWidth="4"

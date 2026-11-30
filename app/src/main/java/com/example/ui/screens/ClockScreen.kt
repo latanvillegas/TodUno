@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.components.PremiumDashboard
 import com.example.ui.components.PremiumSectionHeader
 import com.example.ui.components.fullWidthItem
@@ -716,7 +717,7 @@ private fun AstronomicalAndWorldClockContent(
                             Text(
                                 text = moonPhaseName,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = selectedDialPreset.bezelGoldColor
+                                color = if (LocalAppDarkTheme.current) selectedDialPreset.bezelGoldColor else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -1156,7 +1157,7 @@ private fun OneHertzAstronomicalReadout(
     Text(
         text = formattedDigitalTime,
         style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
-        color = dialPreset.bezelGoldColor,
+        color = if (LocalAppDarkTheme.current) dialPreset.bezelGoldColor else MaterialTheme.colorScheme.primary,
         modifier = Modifier.testTag("digital_clock_display")
     )
 
@@ -1190,7 +1191,7 @@ private fun OneHertzAstronomicalReadout(
                     text = utcFormatted,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = dialPreset.innerRingColor
+                    color = if (LocalAppDarkTheme.current) dialPreset.innerRingColor else MaterialTheme.colorScheme.secondary
                 )
             }
         }
@@ -1213,7 +1214,7 @@ private fun OneHertzAstronomicalReadout(
                     text = gmstString,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = dialPreset.bezelGoldColor
+                    color = if (LocalAppDarkTheme.current) dialPreset.bezelGoldColor else MaterialTheme.colorScheme.primary
                 )
             }
         }

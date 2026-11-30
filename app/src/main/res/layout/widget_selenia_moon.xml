@@ -27,7 +27,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="TodUno • Hoy"
+            android:text="@string/app_name"
             android:textColor="#64D2FF"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -38,7 +38,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Luna Llena"
+            android:text=""
             android:textColor="#FFF5C451"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -49,7 +49,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="100% luz • Día 14.8"
+            android:text=""
             android:textColor="#E2E8F0"
             android:textSize="12sp" />
 
@@ -59,7 +59,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Salida 18:10 • Puesta 06:05"
+            android:text=""
             android:textColor="#94A3B8"
             android:textSize="11sp" />
     </LinearLayout>
