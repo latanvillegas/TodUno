@@ -15,11 +15,12 @@
   <p>
     <strong>Android 7.0+</strong> &nbsp;·&nbsp;
     <strong>Sin cuenta obligatoria</strong> &nbsp;·&nbsp;
-    <strong>Versión 0.0.1</strong>
+    <strong>Estable: 0.0.1</strong> &nbsp;·&nbsp;
+    <strong>Candidata: 0.0.2</strong>
   </p>
 
   <p>
-    <a href="https://github.com/latanvillegas/TodUno/releases/download/v0.0.1/TodUno-release.apk"><strong>⬇ Descargar APK</strong></a>
+    <a href="https://github.com/latanvillegas/TodUno/releases/download/v0.0.1/TodUno-release.apk"><strong>⬇ Descargar APK estable</strong></a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="https://github.com/latanvillegas/TodUno/releases/tag/v0.0.1">Ver lanzamiento</a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
@@ -34,6 +35,15 @@
 </div>
 
 ---
+
+## Estado del proyecto
+
+| Canal | Versión | Estado |
+| --- | --- | --- |
+| Estable pública | 0.0.1 · 20001 | [GitHub Releases](https://github.com/latanvillegas/TodUno/releases/tag/v0.0.1) |
+| Foundation | 0.0.2 · 20002 | [APK firmado y verificado en CI](https://github.com/latanvillegas/TodUno/actions/runs/46367685081); aún no publicado |
+
+Foundation 0.0.2 integra mejoras de estabilidad, precisión numérica, accesibilidad y gestión de datos. La compilación Release, las pruebas automatizadas, lint y la validación de firma e integridad finalizaron correctamente el 30 de noviembre de 2026. La publicación y las pruebas de actualización en dispositivos físicos son etapas independientes.
 
 ## Cuatro herramientas. Una experiencia renovada.
 
@@ -64,7 +74,22 @@
   </tr>
 </table>
 
-## Descubre las mejoras
+## Novedades de Foundation 0.0.2
+
+| Área | Mejora |
+| --- | --- |
+| Ajustes y Acerca de | Acceso común a preferencias desde navegación inferior o lateral; versión instalada y enlaces de soporte y privacidad. |
+| Calendario y accesibilidad | Fechas con información semántica de fase lunar, selección y notas; adaptación a pantallas amplias y etiquetas de controles. |
+| Observatorio y calculadora | Correcciones de precedencia de funciones, valores pequeños, estimación histórica de Delta T e información de eclipses globales. |
+| Recordatorios y temporizador | Identidades independientes de alarmas, cancelación de horarios anteriores, reconciliación de notas futuras y límites del temporizador. |
+| Datos y respaldo | Deduplicación transaccional de notas e historial al restaurar JSON, validación de datos y avisos cuando una restauración de preferencias es parcial. |
+| Rendimiento | Cachés astronómicas acotadas, reutilización de mapas de bits del widget y actualizaciones del reloj más localizadas. |
+
+Se conserva el identificador de aplicación, la firma original, el esquema Room v4 y el formato de respaldo JSON v1. Esto mantiene las condiciones de compatibilidad de la actualización; no sustituye una prueba real de instalación sobre 0.0.1.
+
+**Límites conocidos:** las predicciones astronómicas son estimaciones y no determinan la visibilidad local de eclipses. Android puede diferir alarmas durante Doze. No se afirman mejoras porcentuales de rendimiento o batería sin mediciones físicas. Consulta el [registro de cambios](CHANGELOG.md) y los documentos de [ciencia](docs/STABILITY_SCIENCE.md), [alarmas](docs/STABILITY_ALARMS.md) y [rendimiento](docs/STABILITY_PERFORMANCE.md).
+
+## Descubre las herramientas
 
 <table>
   <tr>
@@ -88,13 +113,13 @@
 > [!IMPORTANT]
 > Se retiraron de esta portada las capturas de una interfaz anterior. La galería se actualizará únicamente con imágenes reales verificadas contra el APK oficial. Las ilustraciones de módulos anteriores no representan necesariamente la experiencia actual.
 
-La descripción de las cuatro pantallas se ha contrastado con el código Android de la aplicación. No se presentan maquetas ni capturas antiguas como imágenes actuales.
+La descripción de las cuatro pantallas se ha contrastado con el código Android de la aplicación. No se presentan maquetas ni capturas antiguas como imágenes actuales. Pendiente: capturar los cuatro módulos, Ajustes y Acerca de desde el APK 0.0.2 instalado, sin datos personales.
 
 ---
 
 ## Descarga e instalación
 
-La versión pública disponible es **TodUno 0.0.1**, para **Android 7.0 o posterior**.
+La versión pública disponible sigue siendo **TodUno 0.0.1**, para **Android 7.0 o posterior**. Foundation 0.0.2 es una candidata firmada; su artefacto de CI tiene acceso y caducidad propios y no equivale a una publicación oficial.
 
 1. Descarga el archivo **[TodUno-release.apk](https://github.com/latanvillegas/TodUno/releases/download/v0.0.1/TodUno-release.apk)** desde GitHub Releases.
 2. Abre el APK en tu dispositivo y sigue las instrucciones del instalador de Android.
@@ -105,13 +130,28 @@ La versión pública disponible es **TodUno 0.0.1**, para **Android 7.0 o poster
 
 ### Integridad de la descarga
 
-Cada publicación oficial incluye `SHA256SUMS`. Con el APK, el AAB y ese archivo en la **misma carpeta**, comprueba la integridad mediante:
+La publicación oficial 0.0.1 incluye `SHA256SUMS`. Con el APK, el AAB y ese archivo en la **misma carpeta**, comprueba la integridad mediante:
 
 ```bash
 sha256sum -c SHA256SUMS
 ```
 
 Los archivos comprobados deben indicar `OK`. El hash permite detectar cambios o corrupción de archivos, pero **no sustituye** la comprobación de que la descarga procede del origen oficial.
+
+### Evidencia de la candidata 0.0.2
+
+| Identidad verificada por CI | Valor |
+| --- | --- |
+| APK | `app-release.apk` |
+| Application ID | `com.aistudio.selenialunar.kxmpzq` |
+| Versión / código | `0.0.2 / 20002` |
+| Android mínimo / objetivo | API 24 / API 36 |
+| Tamaño del APK | 1.639.349 bytes |
+| SHA-256 del APK | `954a41b64c6a210234d5c4bc299860eaea934c12b4a63bbd42a4d63e55ccb93a` |
+| SHA-256 del certificado de firma | `8388ac50c1cfba89cff8d0df9c08f196e612d91f4836ef425ce5b14138778afe` |
+| Commit compilado | [`685d7df`](https://github.com/latanvillegas/TodUno/commit/685d7df680fad89c890c6c6f28d558783e4aa3f1) |
+
+Evidencia: [ejecución #46367685081](https://github.com/latanvillegas/TodUno/actions/runs/46367685081). Los hashes corresponden exclusivamente a ese APK firmado; no deben aplicarse al APK estable 0.0.1 ni a futuras compilaciones.
 
 ### Tus datos, bajo tu control
 
@@ -144,11 +184,22 @@ Consulta la [política de privacidad](docs/PRIVACY_POLICY.md) para conocer los p
 
 Para informar sobre un problema de seguridad, utiliza el procedimiento de [divulgación responsable](SECURITY.md). No adjuntes datos personales, archivos de respaldo ni credenciales en incidencias públicas.
 
+## Arquitectura y calidad técnica
+
+- Android nativo con Kotlin, Jetpack Compose y Material 3; Room y DataStore para persistencia local.
+- Gradle 9.3.1, Android Gradle Plugin 9.1.1, JDK 21 en CI, compile SDK 36.1 y build tools 36.0.0.
+- Release con R8 y reducción de recursos; compilación manual de un commit revisado, pruebas, lint y revisión de dependencias antes de la firma aislada.
+- Verificación de identidad del APK, integridad ZIP/ELF, certificado original y alineación ZIP de 16 KB. El workflow no publica automáticamente.
+
+La validación automatizada no garantiza la compatibilidad en todos los equipos. Antes de distribuir 0.0.2, quedan por comprobar instalación y actualización con datos de prueba, alarmas reales, TalkBack, rendimiento físico, capturas y metadatos de tienda. Véase el [proceso de calidad y publicación](docs/RELEASE_CHECKLIST.md).
+
 ## Enlaces
 
 | Recurso | Acceso |
 | --- | --- |
 | **Versión estable** | [Último lanzamiento](https://github.com/latanvillegas/TodUno/releases/latest) |
+| **Candidata Foundation** | [Ejecución CI verificada](https://github.com/latanvillegas/TodUno/actions/runs/46367685081) |
+| **Registro de cambios** | [CHANGELOG](CHANGELOG.md) |
 | **Reportar un problema funcional** | [GitHub Issues](https://github.com/latanvillegas/TodUno/issues) |
 | **Privacidad** | [Política de privacidad](docs/PRIVACY_POLICY.md) |
 | **Seguridad** | [Política de divulgación responsable](SECURITY.md) |

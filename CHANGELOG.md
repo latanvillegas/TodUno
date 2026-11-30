@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (reserved for 0.0.2)
+## 0.0.2 Foundation — signed candidate (2026-11-30, not published)
 
 ### Added
 - Shared Settings and About with installed version metadata.
@@ -16,4 +16,4 @@
 - Bounded astronomy caches, batched widgets and localized clock updates.
 - Manual Release-only build and protected isolated signing pipeline.
 
-No release claim: Android tests, lint, signing and device upgrade are pending.
+CI evidence: [run 46367685081](https://github.com/latanvillegas/TodUno/actions/runs/46367685081), built commit `685d7df680fad89c890c6c6f28d558783e4aa3f1`. Android unit tests, lint, Release assembly, isolated signing and APK verification passed. Physical-device installation/upgrade, data retention checks, store materials and public release remain pending. The public v0.0.1 release is unchanged.
