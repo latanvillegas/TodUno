@@ -136,4 +136,13 @@
     <string name="premium_settings_information">Información y privacidad</string>
     <string name="premium_settings_local_data">Las notas, el historial y las preferencias se guardan en el dispositivo. Puedes exportar o restaurar un respaldo JSON desde Calendario.</string>
     <string name="premium_changelog">Novedades y registro de cambios</string>
+    <string name="premium_appearance">Apariencia</string>
+    <string name="premium_theme_dark">Oscuro</string>
+    <string name="premium_theme_light">Claro</string>
+    <string name="premium_theme_system">Automático (sistema)</string>
+    <string name="premium_calculator_theme_note">La calculadora conserva sus colores originales en todos los temas.</string>
+    <string name="premium_feedback">Movimiento y respuesta táctil</string>
+    <string name="premium_animations">Animaciones de navegación y formularios</string>
+    <string name="premium_haptics">Respuesta háptica de los controles</string>
+    <string name="premium_feedback_note">Estas opciones no cambian la vibración de alarmas ni la configuración de accesibilidad del sistema.</string>
 </resources>

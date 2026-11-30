@@ -1,5 +1,6 @@
 package com.example.data
 
+import com.example.domain.AppearanceMode
 import com.example.domain.LunarAstronomer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -54,10 +55,17 @@ internal object BackupImportValidator {
         val settings = root.optJSONObject("settings")
             ?: throw IllegalArgumentException("Faltan las preferencias del respaldo")
         for (name in arrayOf(
-            "isNorthernHemisphere", "is24HourFormat", "isRadiansMode", "lunarAlertsEnabled"
+            "isNorthernHemisphere", "is24HourFormat", "isRadiansMode", "lunarAlertsEnabled",
+            "animationsEnabled", "hapticsEnabled"
         )) {
             if (settings.has(name)) {
                 require(settings.opt(name) is Boolean) { "Preferencia booleana inválida: $name" }
+            }
+        }
+        if (settings.has("appearanceMode")) {
+            val value = settings.opt("appearanceMode")
+            require(value is String && AppearanceMode.entries.any { it.name == value }) {
+                "Tema de apariencia inválido"
             }
         }
         if (settings.has("timerTotalSeconds")) {

@@ -1,5 +1,10 @@
 package com.example
 
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import com.example.ui.theme.LocalAppAnimations
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,9 +94,14 @@ class MainActivity : ComponentActivity() {
                 factory = SeleniaViewModel.provideFactory(repository, appCtx)
             )
 
-            ApplicationTheme {
-                SeleniaApp(viewModel = viewModel)
+            val appearance by viewModel.uiState.collectAsStateWithLifecycle()
+            val darkBars = appearance.appearanceMode.isDark(isSystemInDarkTheme())
+            LaunchedEffect(darkBars) {
+                val style = if (darkBars) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.BLACK)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
+            SeleniaApp(viewModel = viewModel)
         }
     }
 }
@@ -166,6 +176,14 @@ fun SeleniaApp(
     }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    ApplicationTheme(uiState.appearanceMode, uiState.animationsEnabled, uiState.hapticsEnabled) {
+        SeleniaNavigation(uiState, viewModel)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewModel) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
     if (showSettings) {
         TodUnoSettingsDialog(uiState, viewModel, onDismiss = { showSettings = false })
@@ -296,6 +314,7 @@ private fun SeleniaMainContent(
 ) {
     Crossfade(
         targetState = uiState.currentDestination,
+        animationSpec = if (LocalAppAnimations.current) tween(220) else snap(),
         label = "SeleniaDestinationCrossfade",
         modifier = modifier.fillMaxSize()
     ) { destination ->

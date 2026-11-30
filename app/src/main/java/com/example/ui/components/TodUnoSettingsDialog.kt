@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.RadioButton
+import com.example.domain.AppearanceMode
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -84,6 +88,44 @@ internal fun TodUnoSettingsDialog(
                     PremiumDashboard(tag = "settings_content", horizontalPadding = 4.dp) {
                         fullWidthItem("settings_heading") {
                             PremiumSectionHeader(stringResource(R.string.premium_settings_title), stringResource(R.string.premium_settings_subtitle))
+                        }
+                        item(key = "settings_appearance") {
+                            SettingsSection(stringResource(R.string.premium_appearance)) {
+                                Column(Modifier.selectableGroup()) {
+                                    AppearanceMode.entries.forEach { mode ->
+                                        val selected = mode == state.appearanceMode
+                                        val label = stringResource(when (mode) {
+                                            AppearanceMode.DARK -> R.string.premium_theme_dark
+                                            AppearanceMode.LIGHT -> R.string.premium_theme_light
+                                            AppearanceMode.SYSTEM -> R.string.premium_theme_system
+                                        })
+                                        Row(
+                                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                                .selectable(selected = selected, role = Role.RadioButton,
+                                                    onClick = { viewModel.setAppearanceMode(mode) })
+                                                .padding(vertical = 6.dp)
+                                                .testTag("appearance_" + mode.name.lowercase(java.util.Locale.ROOT)),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            RadioButton(selected = selected, onClick = null)
+                                            Text(label, style = MaterialTheme.typography.bodyLarge)
+                                        }
+                                    }
+                                }
+                                Text(stringResource(R.string.premium_calculator_theme_note),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        item(key = "settings_feedback") {
+                            SettingsSection(stringResource(R.string.premium_feedback)) {
+                                SettingsToggle(stringResource(R.string.premium_animations), state.animationsEnabled,
+                                    "settings_animations", viewModel::setAnimationsEnabled)
+                                SettingsToggle(stringResource(R.string.premium_haptics), state.hapticsEnabled,
+                                    "settings_haptics", viewModel::setHapticsEnabled)
+                                Text(stringResource(R.string.premium_feedback_note), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                         item(key = "settings_astronomy") {
                             SettingsSection(stringResource(R.string.premium_settings_astronomy)) {

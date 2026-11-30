@@ -1,5 +1,6 @@
 package com.example.data
 
+import com.example.domain.AppearanceMode
 import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
@@ -57,7 +58,10 @@ data class SeleniaPersistedSettings(
     val timerTotalSeconds: Int = 300,
     val timerRunning: Boolean = false,
     val timerRemainingPausedMs: Long = 300_000L,
-    val timerEndWallEpochMs: Long = 0L
+    val timerEndWallEpochMs: Long = 0L,
+    val appearanceMode: AppearanceMode = AppearanceMode.DARK,
+    val animationsEnabled: Boolean = true,
+    val hapticsEnabled: Boolean = true
 ) {
     companion object {
         val DEFAULT_WORLD_CITY_IDS: List<String> = emptyList()
@@ -73,6 +77,9 @@ class SeleniaRepository(
     private val appContext: Context = context.applicationContext
 
     private object Keys {
+        val APPEARANCE_MODE = stringPreferencesKey("appearance_mode_v1")
+        val ANIMATIONS_ENABLED = booleanPreferencesKey("animations_enabled_v1")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled_v1")
         val IS_NORTHERN_HEMISPHERE = booleanPreferencesKey("is_northern_hemisphere")
         val IS_24_HOUR_FORMAT = booleanPreferencesKey("is_24_hour_format")
         val IS_RADIANS_MODE = booleanPreferencesKey("is_radians_mode")
@@ -157,7 +164,10 @@ class SeleniaRepository(
                 timerTotalSeconds = totalTimerSec,
                 timerRunning = prefs[Keys.TIMER_RUNNING] ?: false,
                 timerRemainingPausedMs = prefs[Keys.TIMER_REMAINING_PAUSED_MS] ?: (totalTimerSec * 1000L),
-                timerEndWallEpochMs = prefs[Keys.TIMER_END_WALL_MS] ?: 0L
+                timerEndWallEpochMs = prefs[Keys.TIMER_END_WALL_MS] ?: 0L,
+                appearanceMode = AppearanceMode.fromStored(prefs[Keys.APPEARANCE_MODE]),
+                animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: true,
+                hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true
             )
         }
         .distinctUntilChanged()
@@ -240,6 +250,18 @@ class SeleniaRepository(
         dao.clearCalculationHistory()
     }
 
+    suspend fun setAppearanceMode(mode: AppearanceMode) {
+        preferencesStore.edit { it[Keys.APPEARANCE_MODE] = mode.name }
+    }
+
+    suspend fun setAnimationsEnabled(enabled: Boolean) {
+        preferencesStore.edit { it[Keys.ANIMATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setHapticsEnabled(enabled: Boolean) {
+        preferencesStore.edit { it[Keys.HAPTICS_ENABLED] = enabled }
+    }
+
     suspend fun setNorthernHemisphere(isNorthern: Boolean) {
         syncWidgetHemispherePref(appContext, isNorthern)
         preferencesStore.edit { it[Keys.IS_NORTHERN_HEMISPHERE] = isNorthern }
@@ -308,6 +330,9 @@ class SeleniaRepository(
         val history = dao.getAllHistorySnapshot()
 
         val settingsObj = JSONObject().apply {
+            put("appearanceMode", settings.appearanceMode.name)
+            put("animationsEnabled", settings.animationsEnabled)
+            put("hapticsEnabled", settings.hapticsEnabled)
             put("isNorthernHemisphere", settings.isNorthernHemisphere)
             put("is24HourFormat", settings.is24HourFormat)
             put("isRadiansMode", settings.isRadiansMode)
@@ -446,6 +471,9 @@ class SeleniaRepository(
                     "Demasiadas ciudades tras combinar los datos"
                 }
                 committedCitiesCount = cities.size
+                if (settingsObj.has("appearanceMode")) prefs[Keys.APPEARANCE_MODE] = settingsObj.getString("appearanceMode")
+                if (settingsObj.has("animationsEnabled")) prefs[Keys.ANIMATIONS_ENABLED] = settingsObj.getBoolean("animationsEnabled")
+                if (settingsObj.has("hapticsEnabled")) prefs[Keys.HAPTICS_ENABLED] = settingsObj.getBoolean("hapticsEnabled")
                 if (settingsObj.has("isNorthernHemisphere")) prefs[Keys.IS_NORTHERN_HEMISPHERE] = isNorthern
                 if (settingsObj.has("is24HourFormat")) prefs[Keys.IS_24_HOUR_FORMAT] = is24h
                 if (settingsObj.has("isRadiansMode")) prefs[Keys.IS_RADIANS_MODE] = isRad
