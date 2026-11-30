@@ -21,7 +21,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -32,6 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,6 +59,7 @@ import com.example.ui.AppDestination
 import com.example.ui.SeleniaUiState
 import com.example.ui.SeleniaViewModel
 import com.example.ui.components.SeleniaModule3DIcon
+import com.example.ui.components.TodUnoSettingsDialog
 import com.example.ui.screens.CalculatorScreen
 import com.example.ui.screens.CalendarScreen
 import com.example.ui.screens.ClockScreen
@@ -112,6 +122,7 @@ private val NAV_ITEMS = listOf(
     )
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SeleniaApp(
     viewModel: SeleniaViewModel = viewModel()
@@ -152,6 +163,10 @@ fun SeleniaApp(
     }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    if (showSettings) {
+        TodUnoSettingsDialog(uiState, viewModel, onDismiss = { showSettings = false })
+    }
 
     if (uiState.currentDestination != AppDestination.CALENDAR) {
         BackHandler {
@@ -174,7 +189,8 @@ fun SeleniaApp(
             ) {
                 NavigationRail(
                     containerColor = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxHeight()
+                    modifier = Modifier.fillMaxHeight(),
+                    header = { SettingsEntry { showSettings = true } }
                 ) {
                     NAV_ITEMS.forEach { item ->
                         val selected = uiState.currentDestination == item.destination
@@ -206,6 +222,12 @@ fun SeleniaApp(
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 contentWindowInsets = WindowInsets.safeDrawing,
+                topBar = {
+                    TopAppBar(
+                        title = { Text(stringResource(R.string.app_name)) },
+                        actions = { SettingsEntry { showSettings = true } }
+                    )
+                },
                 bottomBar = {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
@@ -244,6 +266,13 @@ fun SeleniaApp(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsEntry(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.testTag("open_settings")) {
+        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings_title))
     }
 }
 
