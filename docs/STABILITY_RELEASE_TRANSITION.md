@@ -6,7 +6,7 @@ release publication or credential modification has been performed.
 
 Baseline: main at 6f1a2716c2074111934aad0ab462bc8701952b71. Published v0.0.1 remains unchanged.
 Application ID, signing alias, versionCode, versionName, database and user behavior
-are unchanged. The original 0.0.2 PATCH proposal is superseded by the integrated candidate's proposed 0.1.0 MINOR version: shared Settings and About add backwards-compatible functionality. Allocation remains pending review of all issued/reserved codes.
+are unchanged. Shared Settings and About add backwards-compatible functionality (the reason for the earlier 0.1.0 MINOR recommendation). The owner has explicitly selected 0.0.2 for the next pre-1.0 release. The proposed versionCode is 20002; allocation remains pending review of all issued/reserved codes. See RELEASE_0_0_2_PREPARATION.md.
 
 The proposed workflow is manual, exact-commit, Release-only, and separates the
 unsigned build from signing. Only the encrypted CMS transfer crosses runners.
