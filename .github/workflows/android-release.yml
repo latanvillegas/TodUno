@@ -74,7 +74,7 @@ jobs:
           set -euo pipefail
           cp .env.example .env
           chmod +x ./gradlew
-          ./gradlew --no-daemon --no-configuration-cache --build-cache --init-script .github/release-tools/release-only.init.gradle --init-script .github/release-tools/release-inventory.init.gradle :app:releaseDependencyInventory :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+          ./gradlew --no-daemon --no-configuration-cache --build-cache --continue --init-script .github/release-tools/release-only.init.gradle --init-script .github/release-tools/release-inventory.init.gradle :app:releaseDependencyInventory :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
       - name: Encrypt unsigned release intermediate
         id: transfer
         run: |
