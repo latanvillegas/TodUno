@@ -27,3 +27,9 @@ The effective Gradle identity and project-specific reservation gate still refer 
 ## Current blockers
 
 No authenticated gh CLI, working GitHub DNS/checkout, private reservation ledger, owner-attested external high-water mark or authorized physical devices in the current execution environment. The connected GitHub interface supports repository inspection and commits but exposes no fresh workflow dispatch operation. No release identity activation, merge, dispatch, tag or publication was performed. The existing signed candidate remains untouched.
+
+## Follow-up evidence — 2026-11-30
+
+The complete visible 19-branch head set from the preceding remote listing was checked against each head's app/build.gradle.kts (including the subsequent PR head 6489bcb7d58306e7b06f1ffc06e0b4bcd6cfec68). All returned a single identity from 0.0.1 / 20001 through 0.0.3 / 20003. The maximum observed on those heads and the three recent run SHAs is 20003. This is not proof of the maximum across external channels or every historical ref. No private ledger was available. The frozen ZIP was independently hashed again and its 146 Python-only tests passed; no Android tests were run locally.
+
+Prior 0.0.3 evidence from the successful signing job 141928773317: reported APK SHA-256 ae92a6a87d9a20e6b219fac55d4e50fe90f166775f9c29f3c85ccc5aa24bcd6b; APK size 1684405 bytes; reported signer certificate SHA-256 8388ac50c1cfba89cff8d0df9c08f196e612d91f4836ef425ce5b14138778afe. These are CI log observations, not an independent download or local APK verification and do not apply to 0.0.4. The proposed identity remains inactive and the workflow remains undispatched.
