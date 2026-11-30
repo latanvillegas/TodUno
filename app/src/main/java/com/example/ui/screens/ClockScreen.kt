@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.components.CosmicReferenceCard
+import com.example.ui.components.ReferenceSolarCard
 import com.example.ui.components.mainPanelItem
 import com.example.ui.components.sidePanelItem
 import com.example.ui.components.AdaptiveHeroPair
@@ -741,6 +742,10 @@ private fun AstronomicalAndWorldClockContent(
                     )
                 }
             }
+        }
+
+        mainPanelItem("reference_solar_card") {
+            ReferenceSolarCard(minuteEpochProvider, localZoneId, is24Hour)
         }
 
         // 2. User-Customizable World Clock Card (starts empty until the user adds cities)
