@@ -1759,6 +1759,7 @@ private fun TimerContent(
 
     PremiumDashboard(tag = "timer_content_list", horizontalPadding = 0.dp, spacing = 14.dp,
         allowTwoPane = false) {
+        item(key = "parallel_timer_panel") { com.example.ui.components.ParallelTimersPanel() }
         item(key = "timer_main_card") {
             CosmicReferenceCard(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
