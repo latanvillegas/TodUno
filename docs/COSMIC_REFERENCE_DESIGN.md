@@ -71,3 +71,7 @@ Recurring notification availability now checks app permission, global notificati
 ## Release preparation checkpoint
 
 See [0.0.4 pre-activation review](RELEASE_0_0_4_PREPARATION.md). This records prior CI evidence and explicitly distinguishes a proposed release from a reserved or compiled release. No activation or dispatch.
+
+## Calendar Enterprise 3D — eight-phase identification
+
+Calendar-only colors (new slate, waxing cyan, first-quarter blue, waxing gibbous violet, full gold, waning gibbous lilac, last-quarter coral, waning crescent mint), eight distinct short codes and complete legend. Daily disks retain computed fraction and hemisphere; canonical fractions are used only in phase reference icons. Compact 3D relief adds three scaled crater rims rather than full observatory regolith; selected and major-phase cells use larger disks, eclipse/supermoon markers reflect computed events, and screen readers receive phase, illumination and event names. The colors are illustrative, not physical lunar colors. Existing calculator palette, astronomy calculations, backup and release identity unchanged. Added palette regression test; no Android execution, screenshot or build. Very narrow screens and large text still require device accessibility review.

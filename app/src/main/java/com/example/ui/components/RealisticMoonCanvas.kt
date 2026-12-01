@@ -24,7 +24,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-// Precomputed unit-circle chord lookup table: eliminates 122 sqrt() calls per Moon draw pass.
+// Precomputed unit-circle chord lookup table for the terminator path.
 private const val TERMINATOR_STEPS = 44
 private val UNIT_T = FloatArray(TERMINATOR_STEPS + 1) { i ->
     -1f + (2f * i / TERMINATOR_STEPS.toFloat())
@@ -107,7 +107,7 @@ fun MoonPhaseType.recommendedCalendarLitColor(): Color = when (this) {
 /**
  * Renders a realistic 3D astronomical Moon disk using [drawWithCache] so all native Skia [Brush]
  * shaders, [Stroke] instances, and terminator [Path] geometry are cached across scroll and frame redraws
- * with zero per-frame heap allocations.
+ * to reduce work during redraws.
  */
 @Composable
 fun RealisticMoonCanvas(
@@ -118,7 +118,8 @@ fun RealisticMoonCanvas(
     litColor: Color = Color(0xFFF3E6C8),
     litHighlightColor: Color = Color(0xFFFFFFFF),
     shadowColor: Color = Color(0xFF0F1932),
-    coronaSecondaryColor: Color = Color(0xFF80DEEA)
+    coronaSecondaryColor: Color = Color(0xFF80DEEA),
+    compactRelief: Boolean = false
 ) {
     val cachedLitPath = remember { Path() }
     val lighterShadowColor = remember(shadowColor) { shadowColor.lighter(0.16f) }
@@ -285,6 +286,15 @@ fun RealisticMoonCanvas(
                                 litHighlightColor = litHighlightColor
                             )
                         }
+                        if (compactRelief) {
+                            // Three scaled crater rims retain visible depth without dense regolith work.
+                            draw3DCrater(Offset(center.x - radius * .21f * orientation, center.y + radius * .39f * orientation),
+                                radius * .15f, litHighlightColor, .34f)
+                            draw3DCrater(Offset(center.x + radius * .35f * orientation, center.y - radius * .22f * orientation),
+                                radius * .12f, litHighlightColor, .32f)
+                            draw3DCrater(Offset(center.x - radius * .39f * orientation, center.y - radius * .30f * orientation),
+                                radius * .10f, litHighlightColor, .30f)
+                        }
                         if (isLargeObservatoryMoon && showAmbientGlow) {
                             for (mark in REGOLITH_MARKS) {
                                 val point = Offset(center.x + mark.x * radius * orientation,
@@ -318,6 +328,23 @@ fun RealisticMoonCanvas(
                     )
                 }
             }
+    )
+}
+
+/** Calendar-only tinted sphere with a compact relief budget and no size-reducing corona. */
+@Composable
+internal fun CalendarMoon3D(phaseType: MoonPhaseType, phaseFraction: Double,
+    isNorthernHemisphere: Boolean, modifier: Modifier = Modifier) {
+    val tint = phaseType.enterpriseCalendarColor()
+    RealisticMoonCanvas(
+        phaseFraction = phaseFraction,
+        modifier = modifier,
+        isNorthernHemisphere = isNorthernHemisphere,
+        showAmbientGlow = false,
+        litColor = tint,
+        litHighlightColor = tint.lighter(.40f),
+        coronaSecondaryColor = tint,
+        compactRelief = true
     )
 }
 

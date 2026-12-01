@@ -115,10 +115,13 @@ import com.example.notifications.SeleniaAlertManager
 import com.example.ui.CalendarNote
 import com.example.ui.SeleniaUiState
 import com.example.ui.components.MonthYearPickerDialog
-import com.example.ui.components.MoonPhaseBadgeIcon
-import com.example.ui.components.RealisticMoonCanvas
 import com.example.ui.components.SeleniaVectorIcons
-import com.example.ui.components.recommendedCalendarLitColor
+import com.example.ui.components.enterpriseCalendarColor
+import com.example.ui.components.calendarCode
+import com.example.ui.components.calendarLegendFraction
+import com.example.ui.components.CalendarMoon3D
+import com.example.domain.LunarEclipseKind
+import com.example.domain.SolarEclipseKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -453,38 +456,24 @@ fun CalendarScreen(
                     }
                 }
 
-                // Phase legend remains attached to the calendar in both layouts.
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    CalendarPhaseLegendBadge(
-                        phaseType = MoonPhaseType.NEW_MOON,
-                        color = MoonPhaseType.NEW_MOON.recommendedCalendarLitColor(),
-                        label = "Nueva",
-                        isNorthernHemisphere = uiState.isNorthernHemisphere
-                    )
-                    CalendarPhaseLegendBadge(
-                        phaseType = MoonPhaseType.FIRST_QUARTER,
-                        color = MoonPhaseType.FIRST_QUARTER.recommendedCalendarLitColor(),
-                        label = "Creciente",
-                        isNorthernHemisphere = uiState.isNorthernHemisphere
-                    )
-                    CalendarPhaseLegendBadge(
-                        phaseType = MoonPhaseType.FULL_MOON,
-                        color = MoonPhaseType.FULL_MOON.recommendedCalendarLitColor(),
-                        label = "Llena",
-                        isNorthernHemisphere = uiState.isNorthernHemisphere
-                    )
-                    CalendarPhaseLegendBadge(
-                        phaseType = MoonPhaseType.LAST_QUARTER,
-                        color = MoonPhaseType.LAST_QUARTER.recommendedCalendarLitColor(),
-                        label = "Menguante",
-                        isNorthernHemisphere = uiState.isNorthernHemisphere
-                    )
+                // Eight-phase legend uses the same geometry and colors as the day cells.
+                CosmicReferenceCard(Modifier.fillMaxWidth().testTag("calendar_phase_legend")) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Fases lunares", style = MaterialTheme.typography.titleSmall)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MoonPhaseType.entries.forEach { phase ->
+                                CalendarPhaseLegendBadge(phaseType = phase,
+                                    isNorthernHemisphere = uiState.isNorthernHemisphere)
+                            }
+                        }
+                        Text("E: eclipse · S: superluna · punto: nota",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Colores ilustrativos; no representan el color físico de la Luna.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 ReferenceCalendarCycle(uiState)
               }
@@ -766,7 +755,6 @@ fun CalendarScreen(
                                 MilestoneChipCard(
                                     milestone = milestone,
                                     isSelected = milestone.date == uiState.selectedDate,
-                                    moonLitColor = milestone.phaseType.recommendedCalendarLitColor(),
                                     isNorthernHemisphere = uiState.isNorthernHemisphere,
                                     onClick = { onSelectDate(milestone.date) }
                                 )
@@ -904,9 +892,8 @@ private fun ReferenceCalendarCycle(state: SeleniaUiState) {
                 color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.secondaryContainer)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 MoonPhaseType.entries.forEach { phase ->
-                    MoonPhaseBadgeIcon(phaseType = phase, size = 22.dp,
-                        litColor = phase.recommendedCalendarLitColor(),
-                        southernHemisphere = !state.isNorthernHemisphere)
+                    CalendarMoon3D(phase, phase.calendarLegendFraction(), state.isNorthernHemisphere,
+                        modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -923,9 +910,8 @@ private fun ReferenceCalendarPhases(state: SeleniaUiState, onSelect: (SimpleDate
                     modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onSelect(phase.date) }) {
                     Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        MoonPhaseBadgeIcon(phaseType = phase.phaseType, size = 28.dp,
-                            litColor = phase.phaseType.recommendedCalendarLitColor(),
-                            southernHemisphere = !state.isNorthernHemisphere)
+                        CalendarMoon3D(phase.phaseType, phase.phaseType.calendarLegendFraction(),
+                            state.isNorthernHemisphere, modifier = Modifier.size(32.dp))
                         Column(Modifier.weight(1f)) {
                             Text(phase.phaseType.spanishName, style = MaterialTheme.typography.titleSmall)
                             Text(phase.date.formatSpanishLong(), style = MaterialTheme.typography.bodySmall)
@@ -973,8 +959,7 @@ private fun ReferenceSelectedDate(uiState: SeleniaUiState, onToday: () -> Unit) 
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(72.dp)) {
-                    RealisticMoonCanvas(phaseFraction = info.phaseFraction,
-                        isNorthernHemisphere = uiState.isNorthernHemisphere, showAmbientGlow = false)
+                    CalendarMoon3D(info.phaseType, info.phaseFraction, uiState.isNorthernHemisphere)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(info.phaseType.spanishName, style = MaterialTheme.typography.titleMedium)
@@ -1248,22 +1233,17 @@ private fun AllNotesSearchDialog(
 @Composable
 private fun CalendarPhaseLegendBadge(
     phaseType: MoonPhaseType,
-    color: Color,
-    label: String,
     isNorthernHemisphere: Boolean
 ) {
     Row(
+        modifier = Modifier.testTag("calendar_legend_" + phaseType.name),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        MoonPhaseBadgeIcon(
-            phaseType = phaseType,
-            size = 16.dp,
-            litColor = color,
-            southernHemisphere = !isNorthernHemisphere
-        )
+        CalendarMoon3D(phaseType, phaseType.calendarLegendFraction(), isNorthernHemisphere,
+            modifier = Modifier.size(24.dp))
         Text(
-            text = label,
+            text = phaseType.calendarCode() + " · " + phaseType.shortLabel,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1280,21 +1260,27 @@ private fun CalendarDayCellItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val effectiveCellMoonColor = cell.lunarInfo.phaseType.recommendedCalendarLitColor()
+    val info = cell.lunarInfo
+    val effectiveCellMoonColor = info.phaseType.enterpriseCalendarColor()
+    val hasEclipse = info.lunarEclipseKind != LunarEclipseKind.NONE ||
+        info.solarEclipseKind != SolarEclipseKind.NONE
+    val hasSupermoon = info.isSupermoon
+    val selection = isSelected || cell.isToday
 
     val borderColor = when {
         isSelected -> MaterialTheme.colorScheme.primary
         cell.isToday -> MaterialTheme.colorScheme.secondary
-        cell.lunarInfo.isExactMajorPhaseDay && cell.isCurrentMonth ->
-            effectiveCellMoonColor.copy(alpha = 0.65f)
+        (info.isExactMajorPhaseDay || hasEclipse || hasSupermoon) && cell.isCurrentMonth ->
+            effectiveCellMoonColor.copy(alpha = 0.85f)
+        cell.isCurrentMonth -> effectiveCellMoonColor.copy(alpha = 0.24f)
         else -> Color.Transparent
     }
 
     val containerColor = when {
         isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
         cell.isToday -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
-        cell.lunarInfo.isExactMajorPhaseDay && cell.isCurrentMonth ->
-            effectiveCellMoonColor.copy(alpha = 0.12f)
+        (info.isExactMajorPhaseDay || hasEclipse || hasSupermoon) && cell.isCurrentMonth ->
+            effectiveCellMoonColor.copy(alpha = 0.14f)
         cell.isCurrentMonth -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
         else -> MaterialTheme.colorScheme.background.copy(alpha = 0.25f)
     }
@@ -1302,7 +1288,11 @@ private fun CalendarDayCellItem(
     val textAlpha = if (cell.isCurrentMonth) 1f else 0.85f
     val dayDescription = buildList {
         add(cell.date.formatSpanishLong())
-        add(cell.lunarInfo.phaseType.spanishName)
+        add(info.phaseType.spanishName)
+        add("%.1f%% de iluminación".format(Locale.US, info.illuminationPercent))
+        if (hasSupermoon) add("Superluna")
+        if (info.lunarEclipseKind != LunarEclipseKind.NONE) add("Eclipse lunar")
+        if (info.solarEclipseKind != SolarEclipseKind.NONE) add("Eclipse solar")
         if (cell.isToday) add(stringResource(R.string.calendar_a11y_today))
         if (hasNotes) add(stringResource(R.string.calendar_a11y_has_notes))
         if (!cell.isCurrentMonth) add(stringResource(R.string.calendar_a11y_other_month))
@@ -1312,9 +1302,13 @@ private fun CalendarDayCellItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .heightIn(min = 64.dp)
+            .heightIn(min = 82.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(containerColor)
+            .background(Brush.verticalGradient(listOf(
+                effectiveCellMoonColor.copy(alpha = if (selection) .12f else .05f),
+                Color.Transparent
+            )))
             .border(
                 width = if (isSelected || cell.isToday) 1.8.dp else 1.dp,
                 color = borderColor,
@@ -1330,43 +1324,26 @@ private fun CalendarDayCellItem(
             modifier = Modifier.clearAndSetSemantics {},
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (isSelected || cell.isToday || cell.lunarInfo.isExactMajorPhaseDay) FontWeight.Bold else FontWeight.Medium,
-            color = (if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            color = (if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
                 .copy(alpha = textAlpha)
         )
 
         Spacer(modifier = Modifier.height(2.dp))
 
-        Box(modifier = Modifier.size(if (cell.lunarInfo.isExactMajorPhaseDay) 23.dp else 20.dp)) {
-            RealisticMoonCanvas(
-                phaseFraction = cell.lunarInfo.phaseFraction,
-                isNorthernHemisphere = isNorthernHemisphere,
-                showAmbientGlow = cell.lunarInfo.isExactMajorPhaseDay && cell.isCurrentMonth,
-                litColor = effectiveCellMoonColor
-            )
+        Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(if (info.isExactMajorPhaseDay || isSelected) 34.dp else 29.dp)) {
+                CalendarMoon3D(info.phaseType, info.phaseFraction, isNorthernHemisphere)
+            }
         }
-
-        Spacer(modifier = Modifier.height(2.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (cell.lunarInfo.isExactMajorPhaseDay) {
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(effectiveCellMoonColor)
-                )
-            }
-            if (hasNotes) {
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.secondary)
-                )
-            }
+        Text(info.phaseType.calendarCode(), style = MaterialTheme.typography.labelSmall,
+            maxLines = 1, overflow = TextOverflow.Clip,
+            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.clearAndSetSemantics {})
+        Row(Modifier.heightIn(min = 12.dp).clearAndSetSemantics {},
+            horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (hasEclipse) Text("E", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            if (hasSupermoon) Text("S", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            if (hasNotes) Box(Modifier.size(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary))
         }
     }
 }
@@ -1375,7 +1352,6 @@ private fun CalendarDayCellItem(
 private fun MilestoneChipCard(
     milestone: MajorPhaseMilestone,
     isSelected: Boolean,
-    moonLitColor: Color,
     isNorthernHemisphere: Boolean,
     onClick: () -> Unit
 ) {
@@ -1398,12 +1374,8 @@ private fun MilestoneChipCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            MoonPhaseBadgeIcon(
-                phaseType = milestone.phaseType,
-                size = 28.dp,
-                litColor = moonLitColor,
-                southernHemisphere = !isNorthernHemisphere
-            )
+            CalendarMoon3D(milestone.phaseType, milestone.phaseType.calendarLegendFraction(),
+                isNorthernHemisphere, modifier = Modifier.size(32.dp))
             Column {
                 Text(
                     text = milestone.phaseType.spanishName,
