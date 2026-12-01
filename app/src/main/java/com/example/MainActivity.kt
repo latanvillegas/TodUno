@@ -2,6 +2,8 @@ package com.example
 
 import androidx.compose.ui.unit.Dp
 import com.example.ui.components.TodUnoQuickSettings
+import com.example.ui.components.enterpriseRgbBorder
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -372,11 +374,13 @@ private fun ReferenceNavigationRail(
             NAV_ITEMS.forEach { item ->
                 val selected = !settingsOpen && destination == item.destination
                 val shape = RoundedCornerShape(16.dp)
+                val frame = if (selected && item.destination != AppDestination.CALCULATOR)
+                    enterpriseRgbBorder(true) else BorderStroke(1.dp, if (selected) colors.primary else Color.Transparent)
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
                         .background(Brush.verticalGradient(if (selected) listOf(colors.primaryContainer, colors.surfaceVariant)
                             else listOf(Color.Transparent, Color.Transparent)))
-                        .border(1.dp, if (selected) colors.primary else Color.Transparent, shape)
+                        .border(frame, shape)
                         .selectable(selected, role = Role.Tab, onClick = { onNavigate(item.destination) })
                         .padding(horizontal = 8.dp, vertical = 6.dp).testTag(item.testTag),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),

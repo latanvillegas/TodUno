@@ -176,7 +176,7 @@ internal fun TodUnoSettingsDialog(
                                         }
                                     }
                                 }
-                                Text("Sistema: colores del fondo de pantalla en Android 12 o superior. Claro y oscuro conservan la identidad Enterprise.",
+                                Text("Sistema: colores del fondo de pantalla en Android 12 o superior. Oscuro: Midnight Sapphire con iluminación RGB 3D. Claro: paleta Enterprise.",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(stringResource(R.string.premium_calculator_theme_note),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

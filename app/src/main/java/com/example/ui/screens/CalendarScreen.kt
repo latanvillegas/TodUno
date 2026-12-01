@@ -307,6 +307,7 @@ fun CalendarScreen(
             if (referenceTab == 0) mainPanelItem("month_header_grid") {
               Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CosmicReferenceCard(
+                    rgbHighlight = true,
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
@@ -950,7 +951,7 @@ private fun ReferenceCalendarEvents(state: SeleniaUiState, onSelect: (SimpleDate
 @Composable
 private fun ReferenceSelectedDate(uiState: SeleniaUiState, onToday: () -> Unit) {
     val info = uiState.selectedDayLunarInfo
-    CosmicReferenceCard(Modifier.fillMaxWidth().testTag("calendar_selected_date_summary")) {
+    CosmicReferenceCard(Modifier.fillMaxWidth().testTag("calendar_selected_date_summary"), rgbHighlight = true) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.reference_selected_date), style = MaterialTheme.typography.titleMedium,

@@ -7,6 +7,7 @@ import com.example.ui.components.ReferenceAstronomyTools
 import com.example.ui.components.ReferenceObserverPosition
 import com.example.ui.components.ReferenceCycleGauge
 import com.example.ui.components.CosmicReferenceCard
+import com.example.ui.components.enterpriseRgbHalo
 import com.example.ui.components.mainPanelItem
 import com.example.ui.components.sidePanelItem
 import com.example.ui.theme.LocalAppDarkTheme
@@ -170,6 +171,7 @@ fun MoonObservatoryScreen(
             // 1. Hero Realistic Selenite Lunar Sphere & Interactive Date Stepper
             if (referenceTab == 0) mainPanelItem("hero_moon") {
                 CosmicReferenceCard(
+                    rgbHighlight = true,
                     shape = MaterialTheme.shapes.extraLarge,
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
@@ -290,6 +292,7 @@ fun MoonObservatoryScreen(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
                                         .size(236.dp)
+                                        .enterpriseRgbHalo()
                                         .testTag("hero_moon_canvas")
                                 ) {
                                     RealisticMoonCanvas(

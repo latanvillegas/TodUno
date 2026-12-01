@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.components.CosmicReferenceCard
+import com.example.ui.components.enterpriseRgbHalo
 import com.example.ui.components.ReferenceSolarCard
 import com.example.ui.components.ReferenceRecurringAlarms
 import com.example.ui.components.mainPanelItem
@@ -607,6 +608,7 @@ private fun AstronomicalAndWorldClockContent(
             val currentDate = currentDateState.value
             val todayMoon = remember(currentDate) { LunarAstronomer.getLunarInfo(currentDate) }
             CosmicReferenceCard(
+                rgbHighlight = true,
                 shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 modifier = Modifier.fillMaxWidth()
@@ -699,6 +701,7 @@ private fun AstronomicalAndWorldClockContent(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .size(236.dp)
+                                    .enterpriseRgbHalo()
                                     .testTag("analog_astronomical_clock")
                             ) {
                                 AstronomicalAnalogClockCanvas(

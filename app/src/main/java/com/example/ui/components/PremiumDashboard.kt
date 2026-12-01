@@ -12,7 +12,6 @@ import com.example.ui.SeleniaUiState
 import java.util.Locale
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Card
@@ -123,10 +122,12 @@ internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Mod
     val dark = LocalAppDarkTheme.current
     val shape = MaterialTheme.shapes.large
     val calculator = LocalCalculatorTheme.current
+    val frame = enterpriseRgbBorder(!calculator)
+    val accent = enterpriseRgbAccent()
     BoxWithConstraints(
         modifier.fillMaxWidth().heightIn(min = if (calculator) 124.dp else 132.dp)
             .shadow(if (calculator) 0.dp else 3.dp, shape).clip(shape)
-            .background(colors.surface).border(1.dp, colors.outlineVariant, shape)
+            .background(colors.surface).border(frame, shape)
     ) {
         val wide = maxWidth >= 600.dp && LocalDensity.current.fontScale <= 1.15f
         Image(
@@ -148,7 +149,7 @@ internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Mod
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (!calculator) Box(Modifier.size(34.dp, 4.dp).clip(MaterialTheme.shapes.small)
-                .background(Brush.horizontalGradient(listOf(colors.primary, colors.secondary))))
+                .background(accent))
             Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
                 color = colors.onSurface, modifier = Modifier.semantics { heading() })
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -161,6 +162,7 @@ internal fun CosmicReferenceCard(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.large,
     colors: CardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    rgbHighlight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -168,7 +170,7 @@ internal fun CosmicReferenceCard(
     val dark = LocalAppDarkTheme.current
     Card(modifier = modifier, shape = shape, colors = colors,
         elevation = CardDefaults.cardElevation(defaultElevation = if (calculator) 0.dp else 2.dp),
-        border = BorderStroke(1.dp, scheme.outlineVariant)) {
+        border = enterpriseRgbBorder(rgbHighlight)) {
         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(
             if (calculator) listOf(scheme.surfaceVariant.copy(alpha = .35f), Color.Transparent)
             else listOf(scheme.surfaceVariant.copy(alpha = if (dark) .72f else .38f),

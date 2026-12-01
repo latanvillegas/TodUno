@@ -96,6 +96,7 @@ internal val CosmicLightColorScheme = lightColorScheme(
 
 internal val LocalAppDarkTheme = staticCompositionLocalOf { true }
 internal val LocalCalculatorTheme = staticCompositionLocalOf { false }
+internal val LocalEnterpriseRgb = staticCompositionLocalOf { false }
 internal val LocalAppAnimations = staticCompositionLocalOf { true }
 internal val LocalAppHaptics = staticCompositionLocalOf { true }
 
@@ -134,6 +135,7 @@ fun ApplicationTheme(
     }
     CompositionLocalProvider(
         LocalAppDarkTheme provides dark,
+        LocalEnterpriseRgb provides (dark && (mode != AppearanceMode.SYSTEM || Build.VERSION.SDK_INT < Build.VERSION_CODES.S)),
         LocalAppAnimations provides animationsEnabled,
         LocalAppHaptics provides hapticsEnabled
     ) {
@@ -149,7 +151,8 @@ fun ApplicationTheme(
 /** Do not alter the calculator key colors or its original Material color roles. */
 @Composable
 fun CalculatorTheme(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalAppDarkTheme provides true, LocalCalculatorTheme provides true) {
+    CompositionLocalProvider(LocalAppDarkTheme provides true, LocalCalculatorTheme provides true,
+        LocalEnterpriseRgb provides false) {
         MaterialTheme(
             colorScheme = CalculatorDarkColorScheme,
             typography = Typography,
