@@ -313,7 +313,7 @@ private fun TodUnoAboutContent() {
         TextButton(onClick = { openLink("https://github.com/Kotlin/kotlinx.coroutines") }) {
             Text(stringResource(R.string.about_credits_coroutines))
         }
-        Text("Textura lunar: NASA Scientific Visualization Studio, Ernie Wright; equipos LRO/LROC y LOLA. Derivado distribuido por physics-lab. Sin patrocinio de NASA.",
+        Text("Textura y relieve lunar visual: NASA Scientific Visualization Studio, Ernie Wright; equipos LRO/LROC y LOLA. Recursos distribuidos por physics-lab. Sin patrocinio de NASA.",
             style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = { openLink("https://svs.gsfc.nasa.gov/4720/") }) { Text("NASA CGI Moon Kit") }
         TextButton(onClick = { openLink("https://github.com/MaxwellLee/physics-lab/blob/71807f8e5f3f8cfd29630ea46e4cf00d15693bc5/assets/textures/SOURCES.md") }) { Text("Procedencia de la textura derivada") }

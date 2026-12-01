@@ -357,7 +357,10 @@ fun MoonObservatoryScreen(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         Text(when {
-                            lunarTexture.image != null -> "Textura derivada NASA SVS / LRO-LROC · proyección e iluminación simuladas a las 12:00 UTC."
+                            lunarTexture.image != null && lunarTexture.reliefApplied ->
+                                "Textura LROC y relieve visual LOLA derivados de NASA SVS · simulación a las 12:00 UTC."
+                            lunarTexture.image != null ->
+                                "Textura LROC derivada de NASA SVS, sin mapa de relieve · simulación a las 12:00 UTC."
                             !lunarTexture.finished -> "Preparando textura lunar · fase a las 12:00 UTC."
                             else -> "Textura no disponible · relieve ilustrativo y fase a las 12:00 UTC."
                         } + " No es una imagen en directo ni reproduce la sombra de un eclipse.",
