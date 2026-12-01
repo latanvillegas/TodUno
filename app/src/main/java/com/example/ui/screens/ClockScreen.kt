@@ -21,6 +21,7 @@ import android.os.PowerManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
@@ -620,7 +621,6 @@ private fun AstronomicalAndWorldClockContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
                         .padding(10.dp)
                 ) {
                     Row(
@@ -988,6 +988,7 @@ private fun WorldCityClockRow(
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("world_city_row_${city.timeZoneId}")
@@ -1553,6 +1554,7 @@ private fun StopwatchContent(
         allowTwoPane = laps.isNotEmpty()) {
         item(key = "stopwatch_main_card") {
             CosmicReferenceCard(
+                rgbHighlight = true,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = MaterialTheme.shapes.extraLarge,
                 modifier = Modifier.fillMaxWidth()
@@ -1761,6 +1763,7 @@ private fun TimerContent(
         allowTwoPane = false) {
         item(key = "timer_main_card") {
             CosmicReferenceCard(
+                rgbHighlight = true,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = MaterialTheme.shapes.extraLarge,
                 modifier = Modifier.fillMaxWidth()

@@ -90,6 +90,20 @@ internal val CosmicLightColorScheme = lightColorScheme(
     onErrorContainer = Color(0xFF410002)
 )
 
+// Instrument-only surfaces: leave both legacy schemes untouched for the calculator.
+internal val InstrumentDarkColorScheme = CosmicDarkColorScheme.copy(
+    surface = Color(0xFF151C27),
+    surfaceVariant = Color(0xFF233044),
+    outlineVariant = Color(0xFF40536C)
+)
+
+internal val InstrumentLightColorScheme = CosmicLightColorScheme.copy(
+    background = Color(0xFFF1F5FA),
+    surfaceVariant = Color(0xFFE4ECF6),
+    outlineVariant = Color(0xFF9CACBF)
+)
+
+internal val LocalInstrumentDepth = staticCompositionLocalOf { false }
 internal val LocalAppDarkTheme = staticCompositionLocalOf { true }
 internal val LocalCalculatorTheme = staticCompositionLocalOf { false }
 internal val LocalEnterpriseRgb = staticCompositionLocalOf { false }
@@ -141,12 +155,32 @@ fun ApplicationTheme(
     }
 }
 
+private val InstrumentShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp)
+)
+
+/** Keep the same composition boundary across destination changes. */
+@Composable
+internal fun InstrumentTheme(enabled: Boolean = true, content: @Composable () -> Unit) {
+    val active = enabled && !LocalCalculatorTheme.current
+    val scheme = if (!active) MaterialTheme.colorScheme
+        else if (LocalAppDarkTheme.current) InstrumentDarkColorScheme else InstrumentLightColorScheme
+    val shapes = if (active) InstrumentShapes else MaterialTheme.shapes
+    CompositionLocalProvider(LocalInstrumentDepth provides active) {
+        MaterialTheme(colorScheme = scheme, shapes = shapes, content = content)
+    }
+}
+
 /** Calculator key brushes are independent of the application brightness. */
 @Composable
 fun CalculatorTheme(content: @Composable () -> Unit) {
     val dark = LocalAppDarkTheme.current
     CompositionLocalProvider(LocalCalculatorTheme provides true,
-        LocalEnterpriseRgb provides false) {
+        LocalInstrumentDepth provides false, LocalEnterpriseRgb provides false) {
         MaterialTheme(
             colorScheme = if (dark) CalculatorDarkColorScheme else CosmicLightColorScheme,
             typography = Typography,

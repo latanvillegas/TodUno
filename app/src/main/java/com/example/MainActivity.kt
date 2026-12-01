@@ -101,6 +101,8 @@ import com.example.ui.screens.CalendarScreen
 import com.example.ui.screens.ClockScreen
 import com.example.ui.screens.MoonObservatoryScreen
 import com.example.ui.theme.ApplicationTheme
+import com.example.ui.theme.InstrumentTheme
+import com.example.ui.theme.LocalInstrumentDepth
 import com.example.widget.SeleniaMoonWidgetProvider
 
 class MainActivity : ComponentActivity() {
@@ -216,7 +218,9 @@ fun SeleniaApp(
     ApplicationTheme(uiState.appearanceMode, uiState.animationsEnabled, uiState.hapticsEnabled) {
         val observer = com.example.ui.components.rememberObserverCoordinates()
         androidx.compose.runtime.CompositionLocalProvider(com.example.ui.components.LocalObserverCoordinates provides observer) {
-            SeleniaNavigation(uiState, viewModel)
+            InstrumentTheme(enabled = uiState.currentDestination != AppDestination.CALCULATOR) {
+                SeleniaNavigation(uiState, viewModel)
+            }
         }
     }
 }
@@ -239,7 +243,9 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
         val railWidth = if (maxWidth >= 940.dp) 136.dp else 120.dp
         val standardRailWidth = if (LocalDensity.current.fontScale <= 1.15f) 80.dp else 96.dp
         if (showSettings && !illustratedRail) {
-            TodUnoSettingsDialog(uiState, viewModel, onDismiss = { showSettings = false })
+            InstrumentTheme {
+                TodUnoSettingsDialog(uiState, viewModel, onDismiss = { showSettings = false })
+            }
         }
 
         if (isWideScreen) {
@@ -257,7 +263,8 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                     }
                 } else {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (LocalInstrumentDepth.current)
+                            MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
                         modifier = Modifier.width(standardRailWidth).fillMaxHeight(),
                         header = {
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
@@ -314,7 +321,8 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                 },
                 bottomBar = {
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (LocalInstrumentDepth.current)
+                            MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp
                     ) {
                         NAV_ITEMS.forEach { item ->
