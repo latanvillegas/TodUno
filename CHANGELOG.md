@@ -1,19 +1,22 @@
 # Changelog
 
-## Unreleased — Cosmic Premium 0.0.4 (proposed)
+## Unreleased — Midnight Sapphire AMOLED RGB 3D 0.0.4 / 20004
 
 ### Added
 - Owner-reference calendar, observatory, clock, settings and calculator layouts with adaptive compact/tablet panels.
 - Offline astronomical converter, approximate observer lunar position and solar rise/set calculation.
 - Recurring weekly clock reminders, persistent definitions, validated optional JSON backup fields and recovery after system time changes.
-- Improved procedural lunar relief, functional About credits and documentation links.
+- AMOLED black background, sapphire surfaces, optical RGB 3D accents and Material You dynamic System mode; original calculator palette isolated.
+- Eight distinct lunar-phase colors and an accessible horizontally scrollable month grid on narrow screens.
+- LROC-derived lunar albedo and LOLA-derived visual terrain shading in the observatory and clock subdial, offline with procedural fallback and explicit source credits.
+- Functional About credits, documentation links and release-variant texture regression cases.
 
 ### Fixed
 - Current civil-date lunar dial independent of calendar selection.
 - Notification availability feedback, narrow alarm forms, solar calculation outside the UI thread and focused panel spans.
 - Preserve original calculator colors, package, signer, Room schema and JSON v1 compatibility.
 
-Status: source changes on draft PR #36, not compiled or published. Proposed 0.0.4 / 20004 is not allocated; see [release preparation](docs/RELEASE_0_0_4_PREPARATION.md). Physical-device comparisons, Android tests, lint, complete third-party notices and signed APK verification remain pending.
+Status: candidate identity 0.0.4 / 20004 prepared in draft PR #36 after owner attestation of historical maximum 20003. Not privately reserved, compiled, signed or published; see [release preparation](docs/RELEASE_0_0_4_PREPARATION.md). Physical-device comparisons, Android tests, lint, complete third-party notices and signed APK verification remain pending.
 
 ## 0.0.3 Cosmic Premium — CI candidate (2026-11-30, not published)
 

@@ -17,7 +17,7 @@
     <strong>Sin cuenta obligatoria</strong> &nbsp;·&nbsp;
     <strong>Estable: 0.0.1</strong> &nbsp;·&nbsp;
     <strong>Última candidata verificada: 0.0.3</strong> &nbsp;·&nbsp;
-    <strong>En desarrollo: 0.0.4 (propuesta)</strong>
+    <strong>En preparación: 0.0.4 · 20004</strong>
   </p>
 
   <p>
@@ -44,15 +44,15 @@
 | Estable pública | 0.0.1 · 20001 | [GitHub Releases](https://github.com/latanvillegas/TodUno/releases/tag/v0.0.1) |
 | Foundation | 0.0.2 · 20002 | [APK firmado y verificado en CI](https://github.com/latanvillegas/TodUno/actions/runs/46367685081); aún no publicado |
 | Candidata Cosmic Premium | 0.0.3 · 20003 | [Ejecución CI completada correctamente](https://github.com/latanvillegas/TodUno/actions/runs/46441283939); aún no publicada |
-| Cosmic Premium, siguiente iteración | 0.0.4 (propuesta) | [PR #36](https://github.com/latanvillegas/TodUno/pull/36); borrador sin identidad de lanzamiento activada |
+| Midnight Sapphire AMOLED RGB 3D | 0.0.4 · 20004 | [PR #36](https://github.com/latanvillegas/TodUno/pull/36); identidad preparada en código, reserva privada y CI pendientes |
 
 Foundation 0.0.2 integra mejoras de estabilidad, precisión numérica, accesibilidad y gestión de datos. La compilación Release, las pruebas automatizadas, lint y la validación de firma e integridad finalizaron correctamente el 30 de noviembre de 2026. La publicación y las pruebas de actualización en dispositivos físicos son etapas independientes.
 
 ## Cosmic Premium — siguiente iteración
 
-La candidata 0.0.3 mantiene la secuencia 0.0.x y la identidad de TodUno, con diseños adaptables, temas claro, oscuro y automático, la paleta original de la calculadora, Ajustes agrupados, preferencias de animación y respuesta háptica, textura lunar ilustrativa y widget adaptable. La ejecución de CI del commit `8e72492d6832285a83ca524012222e3bbdb20489` concluyó correctamente el 30 de noviembre de 2026. La siguiente iteración propone 0.0.4, sin activar aún una identidad de lanzamiento.
+La candidata 0.0.3 mantiene la secuencia 0.0.x y la identidad de TodUno, con diseños adaptables, temas claro, oscuro y automático, la paleta original de la calculadora, Ajustes agrupados, preferencias de animación y respuesta háptica, textura lunar ilustrativa y widget adaptable. La ejecución de CI del commit `8e72492d6832285a83ca524012222e3bbdb20489` concluyó correctamente el 30 de noviembre de 2026. La siguiente candidata 0.0.4 / 20004 incorpora Midnight Sapphire AMOLED RGB 3D, calendario con fases diferenciadas, observatorio y reloj con textura lunar derivada de LROC y relieve visual LOLA. La identidad está preparada en el código del PR; aún no existe un APK de esta versión ni una reserva privada confirmada.
 
-No hay publicación nueva. Las capturas conceptuales no son evidencia de la interfaz instalada. Consulta [contrato visual y pruebas pendientes](docs/COSMIC_REFERENCE_DESIGN.md), [alcance anterior](docs/COSMIC_PREMIUM.md) y [preparación de 0.0.3](docs/RELEASE_0_0_3_PREPARATION.md).
+No hay publicación nueva. Las capturas conceptuales no son evidencia de la interfaz instalada. Consulta [contrato visual y pruebas pendientes](docs/COSMIC_REFERENCE_DESIGN.md), [alcance anterior](docs/COSMIC_PREMIUM.md) y [preparación de 0.0.4](docs/RELEASE_0_0_4_PREPARATION.md).
 
 ## Cuatro herramientas. Una experiencia renovada.
 

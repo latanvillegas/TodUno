@@ -21,15 +21,15 @@ class ReleaseGateTest(unittest.TestCase):
         self.record = self.state / 'reservation.json'
         self.sha = 'a' * 40
         (self.root / 'docs').mkdir()
-        self.evidence = self.root / 'docs/RELEASE_0_0_3_PREPARATION.md'
+        self.evidence = self.root / 'docs/RELEASE_0_0_4_PREPARATION.md'
         self.evidence.write_text('Synthetic reviewed release record')
-        self.value = dict(commit=self.sha, versionName='0.0.3', versionCode=20003,
-                          previous_max=20002, all_channels_reviewed=True,
+        self.value = dict(commit=self.sha, versionName='0.0.4', versionCode=20004,
+                          previous_max=20003, all_channels_reviewed=True,
                           evidence_sha256=hashlib.sha256(self.evidence.read_bytes()).hexdigest())
         self.write_source()
         self.write_record()
 
-    def write_source(self, name='0.0.3', code=20003):
+    def write_source(self, name='0.0.4', code=20004):
         (self.root / 'app/build.gradle.kts').write_text(f'versionName = "{name}"\nversionCode = {code}\n')
 
     def write_record(self):
@@ -41,7 +41,7 @@ class ReleaseGateTest(unittest.TestCase):
         self.assertEqual(private_path(self.state/'ledger.db', self.root, existing=False), self.state/'ledger.db')
 
     def test_old_identity(self):
-        self.write_source('0.0.2', 20002)
+        self.write_source('0.0.3', 20003)
         with self.assertRaises(ValueError):
             validate_reservation(self.root, self.sha, self.record)
 
@@ -52,7 +52,7 @@ class ReleaseGateTest(unittest.TestCase):
             validate_reservation(self.root, self.sha, self.record)
 
     def test_conflict(self):
-        self.value['previous_max'] = 20003
+        self.value['previous_max'] = 20004
         self.write_record()
         with self.assertRaises(ValueError):
             validate_reservation(self.root, self.sha, self.record)
@@ -63,7 +63,19 @@ class ReleaseGateTest(unittest.TestCase):
             validate_reservation(self.root, self.sha, self.record)
 
     def test_wrong_code(self):
-        self.write_source('0.0.3', 20004)
+        self.write_source('0.0.4', 20005)
+        with self.assertRaises(ValueError):
+            validate_reservation(self.root, self.sha, self.record)
+
+    def test_previous_reservation_cannot_be_reused(self):
+        self.value.update(versionName='0.0.3', versionCode=20003, previous_max=20002)
+        self.write_record()
+        with self.assertRaises(ValueError):
+            validate_reservation(self.root, self.sha, self.record)
+
+    def test_duplicate_identity(self):
+        with (self.root / 'app/build.gradle.kts').open('a') as source:
+            source.write('versionCode = 20004\n')
         with self.assertRaises(ValueError):
             validate_reservation(self.root, self.sha, self.record)
 
