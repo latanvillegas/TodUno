@@ -28,8 +28,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -104,6 +107,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import com.example.R
 import com.example.data.BackupImportValidator
 import com.example.domain.CalendarDayCell
@@ -120,6 +124,7 @@ import com.example.ui.components.enterpriseCalendarColor
 import com.example.ui.components.calendarCode
 import com.example.ui.components.calendarLegendFraction
 import com.example.ui.components.CalendarMoon3D
+import com.example.ui.components.calendarGridMinWidth
 import com.example.domain.LunarEclipseKind
 import com.example.domain.SolarEclipseKind
 import kotlinx.coroutines.Dispatchers
@@ -314,23 +319,6 @@ fun CalendarScreen(
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pointerInput(uiState.displayYear, uiState.displayMonth, hapticsEnabled) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { dragAccumulatedX = 0f },
-                                onDragEnd = {
-                                    if (dragAccumulatedX > 90f) {
-                                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onChangeMonth(-1)
-                                    } else if (dragAccumulatedX < -90f) {
-                                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onChangeMonth(1)
-                                    }
-                                    dragAccumulatedX = 0f
-                                }
-                            ) { _, dragAmount ->
-                                dragAccumulatedX += dragAmount
-                            }
-                        }
                 ) {
                     Column(
                         modifier = Modifier
@@ -350,7 +338,28 @@ fun CalendarScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                        .pointerInput(uiState.displayYear, uiState.displayMonth, hapticsEnabled) {
+                                            detectHorizontalDragGestures(
+                                                onDragStart = { dragAccumulatedX = 0f },
+                                                onDragCancel = { dragAccumulatedX = 0f },
+                                                onDragEnd = {
+                                                    if (dragAccumulatedX > 90f) {
+                                                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        onChangeMonth(-1)
+                                                    } else if (dragAccumulatedX < -90f) {
+                                                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        onChangeMonth(1)
+                                                    }
+                                                    dragAccumulatedX = 0f
+                                                }
+                                            ) { _, dragAmount ->
+                                                dragAccumulatedX += dragAmount
+                                            }
+                                        },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 IconButton(
                                     onClick = { onChangeMonth(-1) },
                                     modifier = Modifier.testTag("calendar_prev_month_button")
@@ -364,6 +373,7 @@ fun CalendarScreen(
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
+                                        .weight(1f)
                                         .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(10.dp))
                                         .clickable(role = Role.Button) { showMonthYearPicker = true }
@@ -372,12 +382,14 @@ fun CalendarScreen(
                                 ) {
                                     Text(
                                         text = "$monthTitle ▾",
+                                        textAlign = TextAlign.Center,
                                         style = MaterialTheme.typography.headlineMedium,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.testTag("calendar_month_title")
                                     )
                                     Text(
-                                        text = "Toca para ir a Mes/Año • Desliza ← →",
+                                        text = "Toca para ir a Mes/Año",
+                                        textAlign = TextAlign.Center,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -415,41 +427,47 @@ fun CalendarScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        // Weekday headers (Lun..Dom)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            LunarAstronomer.SPANISH_WEEKDAYS_SHORT.forEach { dayLabel ->
-                                Text(
-                                    text = dayLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // 6-week (42 cells) Calendar Grid with miniature realistic moons
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            weeks.forEach { weekCells ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        // Keep all day targets at least 48 dp wide. Weekday headers
+                        // share the scroll position and spacing of their day cells.
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val minimumWidth = calendarGridMinWidth(LocalDensity.current.fontScale).dp
+                            val needsScroll = maxWidth < minimumWidth
+                            val gridWidth = maxOf(maxWidth, minimumWidth)
+                            val scrollState = rememberScrollState()
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (needsScroll) {
+                                    Text("Desliza el calendario para ver todos los días.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Column(
+                                    Modifier
+                                        .then(if (needsScroll) Modifier.fillMaxWidth().horizontalScroll(scrollState) else Modifier)
+                                        .width(gridWidth)
+                                        .testTag("calendar_month_grid"),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    weekCells.forEach { cell ->
-                                        val hasNotes = cell.date.storageKey in datesWithNotes
-                                        CalendarDayCellItem(
-                                            cell = cell,
-                                            isSelected = cell.date == uiState.selectedDate,
-                                            isNorthernHemisphere = uiState.isNorthernHemisphere,
-                                            hasNotes = hasNotes,
-                                            onClick = { onSelectDate(cell.date) },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        LunarAstronomer.SPANISH_WEEKDAYS_SHORT.forEach { dayLabel ->
+                                            Text(dayLabel, style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.secondary,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                    weeks.forEach { weekCells ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            weekCells.forEach { cell ->
+                                                CalendarDayCellItem(
+                                                    cell = cell,
+                                                    isSelected = cell.date == uiState.selectedDate,
+                                                    isNorthernHemisphere = uiState.isNorthernHemisphere,
+                                                    hasNotes = cell.date.storageKey in datesWithNotes,
+                                                    onClick = { onSelectDate(cell.date) },
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

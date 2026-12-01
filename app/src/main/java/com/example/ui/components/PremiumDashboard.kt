@@ -60,6 +60,10 @@ import androidx.compose.ui.unit.dp
 internal fun dashboardColumnCount(widthDp: Float, fontScale: Float, allowTwoPane: Boolean = true): Int =
     if (allowTwoPane && widthDp >= 900f && fontScale <= 1.15f) 2 else 1
 
+/** Seven 48 dp touch targets plus six 4 dp gaps; scale for larger phase labels. */
+internal fun calendarGridMinWidth(fontScale: Float): Float =
+    7f * maxOf(48f, 32f * fontScale) + 6f * 4f
+
 /** A 3:2 panel split fits portrait tablets without shrinking calendar cells. */
 internal fun referencePanelCount(widthDp: Float, fontScale: Float): Int =
     if (widthDp >= 680f && fontScale <= 1.15f) 5 else 1

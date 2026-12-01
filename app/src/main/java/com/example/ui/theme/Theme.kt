@@ -97,6 +97,9 @@ internal val CosmicLightColorScheme = lightColorScheme(
 internal val LocalAppDarkTheme = staticCompositionLocalOf { true }
 internal val LocalCalculatorTheme = staticCompositionLocalOf { false }
 internal val LocalEnterpriseRgb = staticCompositionLocalOf { false }
+
+internal fun enterpriseRgbEnabled(mode: AppearanceMode, dark: Boolean, sdk: Int): Boolean =
+    dark && (mode != AppearanceMode.SYSTEM || sdk < 31)
 internal val LocalAppAnimations = staticCompositionLocalOf { true }
 internal val LocalAppHaptics = staticCompositionLocalOf { true }
 
@@ -135,7 +138,7 @@ fun ApplicationTheme(
     }
     CompositionLocalProvider(
         LocalAppDarkTheme provides dark,
-        LocalEnterpriseRgb provides (dark && (mode != AppearanceMode.SYSTEM || Build.VERSION.SDK_INT < Build.VERSION_CODES.S)),
+        LocalEnterpriseRgb provides enterpriseRgbEnabled(mode, dark, Build.VERSION.SDK_INT),
         LocalAppAnimations provides animationsEnabled,
         LocalAppHaptics provides hapticsEnabled
     ) {
