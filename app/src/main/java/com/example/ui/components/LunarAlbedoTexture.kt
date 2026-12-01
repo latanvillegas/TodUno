@@ -52,7 +52,14 @@ private object LunarAlbedoCache {
     @Volatile private var cached: LunarMaps? = null
 
     fun load(context: Context): LunarMaps? = cached ?: synchronized(this) {
-        cached ?: BitmapFactory.decodeResource(
+        cached ?: loadAlbedo(context)?.let { albedo ->
+            LunarMaps(albedo, loadElevation(context)).also { cached = it }
+        }
+    }
+
+    // Release the full-size decode bitmap before loading the elevation preview.
+    private fun loadAlbedo(context: Context): LunarAlbedo? =
+        BitmapFactory.decodeResource(
             context.resources, R.drawable.lunar_lroc_albedo,
             BitmapFactory.Options().apply {
                 inScaled = false
@@ -64,14 +71,12 @@ private object LunarAlbedoCache {
                 else {
                     val pixels = IntArray(bitmap.width * bitmap.height)
                     bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-                    val albedo = LunarAlbedo(pixels, bitmap.width, bitmap.height)
-                    LunarMaps(albedo, loadElevation(context)).also { cached = it }
+                    LunarAlbedo(pixels, bitmap.width, bitmap.height)
                 }
             } finally {
                 bitmap.recycle()
             }
         }
-    }
 
     private fun loadElevation(context: Context): LunarElevation? = try {
         BitmapFactory.decodeResource(context.resources, R.drawable.lunar_lola_elevation,
@@ -125,6 +130,77 @@ internal fun lunarReliefIncidence(mu: Double, eastSun: Double, northSun: Double,
         sqrt(1.0 + east * east + north * north)).coerceIn(0.0, 1.0)
 }
 
+/** The production renderer is also exercised by release-variant resource tests. */
+internal suspend fun renderLunarTexture(
+    context: Context,
+    phaseFraction: Double,
+    illuminationPercent: Double,
+    northern: Boolean,
+    compact: Boolean = false
+): LunarTextureState {
+    return try {
+        withContext(Dispatchers.Default) {
+            val maps = LunarAlbedoCache.load(context)
+                ?: return@withContext LunarTextureState(finished = true)
+            val map = maps.albedo
+            val elevation = maps.elevation
+            val size = if (compact) 128 else 512
+            val result = IntArray(size * size)
+            val direction = if (northern) 1.0 else -1.0
+            val sunZ = 2.0 * lunarIlluminatedFraction(phaseFraction, illuminationPercent) - 1.0
+            val sunX = lunarLimbSign(phaseFraction, northern) *
+                sqrt((1.0 - sunZ * sunZ).coerceAtLeast(0.0))
+            for (row in 0 until size) {
+                ensureActive()
+                val y = 1.0 - (row + .5) * 2.0 / size
+                for (col in 0 until size) {
+                    val x = (col + .5) * 2.0 / size - 1.0
+                    val r2 = x * x + y * y
+                    if (r2 >= 1.0) continue
+                    val z = sqrt(1.0 - r2)
+                    // The global map is centered at lunar longitude zero.
+                    val mapX = x * direction
+                    val mapY = y * direction
+                    val u = .5 + atan2(mapX, z) / (2.0 * PI)
+                    val v = .5 - asin(mapY.coerceIn(-1.0, 1.0)) / PI
+                    val sx = (u * map.width - .5).roundToInt().coerceIn(0, map.width - 1)
+                    val sy = (v * map.height - .5).roundToInt().coerceIn(0, map.height - 1)
+                    val rgb = map.pixels[sy * map.width + sx]
+                    val mu = x * sunX + z * sunZ
+                    val cosLatitude = sqrt((1.0 - mapY * mapY).coerceAtLeast(0.0))
+                    val incidence = if (elevation != null && mu > 0.0 && cosLatitude > .04) {
+                        val du = 1.0 / elevation.width
+                        val dv = 1.0 / elevation.height
+                        val eastDifference = elevation.sample(u + du, v) - elevation.sample(u - du, v)
+                        val northDifference = elevation.sample(u, v - dv) - elevation.sample(u, v + dv)
+                        // Project sunlight onto geographic east/north tangents.
+                        val mapSunX = sunX * direction
+                        val eastSun = (z * mapSunX - mapX * sunZ) / cosLatitude
+                        val northSun = -mapY * (mapX * mapSunX + z * sunZ) / cosLatitude
+                        lunarReliefIncidence(mu, eastSun, northSun, eastDifference,
+                            northDifference, (cosLatitude / .25).coerceIn(0.0, 1.0))
+                    } else mu
+                    val brightness = lunarTextureBrightness(incidence, z)
+                    val alpha = ((1.0 - sqrt(r2)) * size * .5).coerceIn(0.0, 1.0)
+                    fun channel(shift: Int): Int =
+                        (((rgb ushr shift) and 255) * brightness).roundToInt().coerceIn(0, 255)
+                    result[row * size + col] = ((alpha * 255).roundToInt() shl 24) or
+                        (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+                }
+            }
+            LunarTextureState(
+                image = Bitmap.createBitmap(result, size, size, Bitmap.Config.ARGB_8888).asImageBitmap(),
+                finished = true,
+                reliefApplied = elevation != null
+            )
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        LunarTextureState(finished = true)
+    }
+}
+
 /** CPU-only projection, performed once per selected phase, never during drawing. */
 @Composable
 internal fun rememberLunarTexture(
@@ -136,68 +212,7 @@ internal fun rememberLunarTexture(
     val context = LocalContext.current.applicationContext
     return key(context, phaseFraction, illuminationPercent, northern, compact) {
         produceState(initialValue = LunarTextureState()) {
-            val projected = try {
-                withContext(Dispatchers.Default) {
-                    val maps = LunarAlbedoCache.load(context)
-                        ?: return@withContext LunarTextureState(finished = true)
-                    val map = maps.albedo
-                    val elevation = maps.elevation
-                    val size = if (compact) 128 else 512
-                    val result = IntArray(size * size)
-                    val direction = if (northern) 1.0 else -1.0
-                    val sunZ = 2.0 * lunarIlluminatedFraction(phaseFraction, illuminationPercent) - 1.0
-                    val sunX = lunarLimbSign(phaseFraction, northern) *
-                        sqrt((1.0 - sunZ * sunZ).coerceAtLeast(0.0))
-                    for (row in 0 until size) {
-                        ensureActive()
-                        val y = 1.0 - (row + .5) * 2.0 / size
-                        for (col in 0 until size) {
-                            val x = (col + .5) * 2.0 / size - 1.0
-                            val r2 = x * x + y * y
-                            if (r2 >= 1.0) continue
-                            val z = sqrt(1.0 - r2)
-                            // The global map is centered at lunar longitude zero.
-                            val mapX = x * direction
-                            val mapY = y * direction
-                            val u = .5 + atan2(mapX, z) / (2.0 * PI)
-                            val v = .5 - asin(mapY.coerceIn(-1.0, 1.0)) / PI
-                            val sx = (u * map.width - .5).roundToInt().coerceIn(0, map.width - 1)
-                            val sy = (v * map.height - .5).roundToInt().coerceIn(0, map.height - 1)
-                            val rgb = map.pixels[sy * map.width + sx]
-                            val mu = x * sunX + z * sunZ
-                            val cosLatitude = sqrt((1.0 - mapY * mapY).coerceAtLeast(0.0))
-                            val incidence = if (elevation != null && mu > 0.0 && cosLatitude > .04) {
-                                val du = 1.0 / elevation.width
-                                val dv = 1.0 / elevation.height
-                                val eastDifference = elevation.sample(u + du, v) - elevation.sample(u - du, v)
-                                val northDifference = elevation.sample(u, v - dv) - elevation.sample(u, v + dv)
-                                // Project sunlight onto geographic east/north tangents.
-                                val mapSunX = sunX * direction
-                                val eastSun = (z * mapSunX - mapX * sunZ) / cosLatitude
-                                val northSun = -mapY * (mapX * mapSunX + z * sunZ) / cosLatitude
-                                lunarReliefIncidence(mu, eastSun, northSun, eastDifference,
-                                    northDifference, (cosLatitude / .25).coerceIn(0.0, 1.0))
-                            } else mu
-                            val brightness = lunarTextureBrightness(incidence, z)
-                            val alpha = ((1.0 - sqrt(r2)) * size * .5).coerceIn(0.0, 1.0)
-                            fun channel(shift: Int): Int =
-                                (((rgb ushr shift) and 255) * brightness).roundToInt().coerceIn(0, 255)
-                            result[row * size + col] = ((alpha * 255).roundToInt() shl 24) or
-                                (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
-                        }
-                    }
-                    LunarTextureState(
-                        image = Bitmap.createBitmap(result, size, size, Bitmap.Config.ARGB_8888).asImageBitmap(),
-                        finished = true,
-                        reliefApplied = elevation != null
-                    )
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                LunarTextureState(finished = true)
-            }
-            value = projected
+            value = renderLunarTexture(context, phaseFraction, illuminationPercent, northern, compact)
         }
     }
 }
