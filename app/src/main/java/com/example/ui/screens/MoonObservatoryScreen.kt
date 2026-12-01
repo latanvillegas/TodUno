@@ -85,6 +85,7 @@ import com.example.notifications.SeleniaAlertManager
 import com.example.ui.SeleniaUiState
 import com.example.ui.components.MoonPhaseBadgeIcon
 import com.example.ui.components.NaturalLunarDisk
+import com.example.ui.components.rememberLunarTexture
 import com.example.ui.components.SeleniaVectorIcons
 import java.util.Locale
 import kotlin.math.abs
@@ -136,6 +137,8 @@ fun MoonObservatoryScreen(
             }
             // 1. Hero Realistic Selenite Lunar Sphere & Interactive Date Stepper
             if (referenceTab == 0) mainPanelItem("hero_moon") {
+                val lunarTexture = rememberLunarTexture(info.phaseFraction, info.illuminationPercent,
+                    uiState.isNorthernHemisphere).value
                 CosmicReferenceCard(
                     rgbHighlight = true,
                     shape = MaterialTheme.shapes.extraLarge,
@@ -264,7 +267,8 @@ fun MoonObservatoryScreen(
                                     NaturalLunarDisk(
                                         phaseFraction = info.phaseFraction,
                                         illuminationPercent = info.illuminationPercent,
-                                        isNorthernHemisphere = uiState.isNorthernHemisphere
+                                        isNorthernHemisphere = uiState.isNorthernHemisphere,
+                                        texture = lunarTexture.image
                                     )
                                 }
                             },
@@ -352,7 +356,11 @@ fun MoonObservatoryScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        Text("Simulación de fase a las 12:00 UTC · relieve ilustrativo. No es una imagen en directo ni reproduce la sombra de un eclipse.",
+                        Text(when {
+                            lunarTexture.image != null -> "Textura derivada NASA SVS / LRO-LROC · proyección e iluminación simuladas a las 12:00 UTC."
+                            !lunarTexture.finished -> "Preparando textura lunar · fase a las 12:00 UTC."
+                            else -> "Textura no disponible · relieve ilustrativo y fase a las 12:00 UTC."
+                        } + " No es una imagen en directo ni reproduce la sombra de un eclipse.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center)

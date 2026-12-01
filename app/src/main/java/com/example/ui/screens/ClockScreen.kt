@@ -107,6 +107,7 @@ import com.example.ui.ClockSubTab
 import com.example.ui.SeleniaUiState
 import com.example.ui.StopwatchLap
 import com.example.ui.components.NaturalLunarDisk
+import com.example.ui.components.rememberLunarTexture
 import com.example.ui.components.SapphireRgbStops
 import com.example.ui.theme.LocalEnterpriseRgb
 import com.example.ui.components.SeleniaIconBadge
@@ -608,6 +609,8 @@ private fun AstronomicalAndWorldClockContent(
         mainPanelItem("hero_watch_card") {
             val currentDate = currentDateState.value
             val todayMoon = remember(currentDate) { LunarAstronomer.getLunarInfo(currentDate) }
+            val lunarTexture = rememberLunarTexture(todayMoon.phaseFraction, todayMoon.illuminationPercent,
+                isNorthernHemisphere, compact = true).value
             CosmicReferenceCard(
                 rgbHighlight = true,
                 shape = MaterialTheme.shapes.extraLarge,
@@ -727,7 +730,8 @@ private fun AstronomicalAndWorldClockContent(
                                             phaseFraction = todayMoon.phaseFraction,
                                             illuminationPercent = todayMoon.illuminationPercent,
                                             isNorthernHemisphere = isNorthernHemisphere,
-                                            showInstrumentBezel = false
+                                            showInstrumentBezel = false,
+                                            texture = lunarTexture.image
                                         )
                                     }
                                     Text(

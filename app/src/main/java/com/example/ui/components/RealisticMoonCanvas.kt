@@ -11,6 +11,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -122,7 +126,8 @@ fun RealisticMoonCanvas(
     coronaSecondaryColor: Color = Color(0xFF80DEEA),
     compactRelief: Boolean = false,
     illuminationPercent: Double? = null,
-    naturalDisk: Boolean = false
+    naturalDisk: Boolean = false,
+    naturalTexture: ImageBitmap? = null
 ) {
     val opticalRingEnabled = naturalDisk && showAmbientGlow && LocalEnterpriseRgb.current
     val cachedLitPath = remember { Path() }
@@ -216,7 +221,7 @@ fun RealisticMoonCanvas(
                 val reliefContrast = .32f + .68f *
                     sqrt((1f - (2f * illuminationRatio - 1f) * (2f * illuminationRatio - 1f)).coerceAtLeast(0f))
                 // Build projection and paint data only when the draw cache is invalidated.
-                val projectedRelief = if (isLargeObservatoryMoon && showAmbientGlow) {
+                val projectedRelief = if (naturalTexture == null && isLargeObservatoryMoon && showAmbientGlow) {
                     LUNAR_RELIEF.map { mark ->
                         val point = Offset(center.x + mark.x * radius * orientation,
                             center.y + mark.y * radius * orientation)
@@ -273,6 +278,13 @@ fun RealisticMoonCanvas(
                         }
                     }
 
+                    // The map already contains the projected disk and phase shading.
+                    if (naturalTexture != null) {
+                        val diameter = (2f * radius).roundToInt().coerceAtLeast(1)
+                        drawImage(naturalTexture,
+                            dstOffset = IntOffset((center.x - radius).roundToInt(), (center.y - radius).roundToInt()),
+                            dstSize = IntSize(diameter, diameter))
+                    } else {
                     // 2. Base 3D dark lunar sphere (earthshine / night side)
                     drawCircle(
                         brush = darkSphereBrush,
@@ -339,6 +351,8 @@ fun RealisticMoonCanvas(
                         }
                     }
 
+                    }
+
                     // The optical RGB bezel is outside the body; the natural disk
                     // has only a restrained neutral limb, not an artificial colored rim.
                     if (naturalDisk) {
@@ -371,11 +385,11 @@ internal fun CalendarMoon3D(phaseType: MoonPhaseType, phaseFraction: Double,
     )
 }
 
-/** Neutral visual simulation; generated relief is illustrative, not measured terrain. */
+/** LROC-derived texture with procedural fallback; phase and lighting are simulated. */
 @Composable
 internal fun NaturalLunarDisk(phaseFraction: Double, illuminationPercent: Double,
     isNorthernHemisphere: Boolean, showInstrumentBezel: Boolean = true,
-    modifier: Modifier = Modifier) {
+    modifier: Modifier = Modifier, texture: ImageBitmap? = null) {
     RealisticMoonCanvas(
         phaseFraction = phaseFraction, modifier = modifier,
         isNorthernHemisphere = isNorthernHemisphere,
@@ -386,7 +400,8 @@ internal fun NaturalLunarDisk(phaseFraction: Double, illuminationPercent: Double
         coronaSecondaryColor = Color(0xFF9BADC6),
         compactRelief = !showInstrumentBezel,
         illuminationPercent = illuminationPercent,
-        naturalDisk = true
+        naturalDisk = true,
+        naturalTexture = texture
     )
 }
 
