@@ -370,7 +370,7 @@ fun ClockScreen(
             modifier = Modifier
                 .widthIn(max = 1320.dp)
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             PremiumSectionHeader(stringResource(R.string.premium_clock_title), stringResource(R.string.premium_clock_subtitle))
@@ -584,6 +584,7 @@ private fun AstronomicalAndWorldClockContent(
             ?: WatchDialPreset.SAPPHIRE_ASTRAL
     }
     var showManageCitiesDialog by rememberSaveable { mutableStateOf(false) }
+    var showAnalog by rememberSaveable { mutableStateOf(false) }
 
     // Strictly only cities added by the user (zero default/pre-populated cities)
     val userAddedCities = remember(selectedWorldCityIds) {
@@ -609,8 +610,6 @@ private fun AstronomicalAndWorldClockContent(
         mainPanelItem("hero_watch_card") {
             val currentDate = currentDateState.value
             val todayMoon = remember(currentDate) { LunarAstronomer.getLunarInfo(currentDate) }
-            val lunarTexture = rememberLunarTexture(todayMoon.phaseFraction, todayMoon.illuminationPercent,
-                isNorthernHemisphere, compact = true).value
             CosmicReferenceCard(
                 rgbHighlight = true,
                 shape = MaterialTheme.shapes.extraLarge,
@@ -621,16 +620,8 @@ private fun AstronomicalAndWorldClockContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.background,
-                                    MaterialTheme.colorScheme.surface,
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-                                )
-                            )
-                        )
-                        .padding(20.dp)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(10.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -638,7 +629,7 @@ private fun AstronomicalAndWorldClockContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Reloj Astronómico con Fase Lunar",
+                            text = "Hora local",
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.secondary
@@ -660,7 +651,11 @@ private fun AstronomicalAndWorldClockContent(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // 5-Mode 3D Horology Dial Preset Selector
+                    TextButton(onClick = { showAnalog = !showAnalog }, modifier = Modifier.testTag("toggle_analog_clock")) {
+                        Text(if (showAnalog) "Ocultar esfera" else "Mostrar esfera")
+                    }
+                    if (showAnalog) {
+                    // Optional analog dial and presets.
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
@@ -704,8 +699,7 @@ private fun AstronomicalAndWorldClockContent(
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(236.dp)
-                                    .enterpriseRgbHalo()
+                                    .size(160.dp)
                                     .testTag("analog_astronomical_clock")
                             ) {
                                 AstronomicalAnalogClockCanvas(
@@ -716,7 +710,7 @@ private fun AstronomicalAndWorldClockContent(
         
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.padding(top = 74.dp)
+                                    modifier = Modifier.padding(top = 42.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -731,7 +725,7 @@ private fun AstronomicalAndWorldClockContent(
                                             illuminationPercent = todayMoon.illuminationPercent,
                                             isNorthernHemisphere = isNorthernHemisphere,
                                             showInstrumentBezel = false,
-                                            texture = lunarTexture.image
+                                            texture = null
                                         )
                                     }
                                     Text(
@@ -754,6 +748,12 @@ private fun AstronomicalAndWorldClockContent(
                             )
                         }
                     )
+                    } else {
+                        OneHertzAstronomicalReadout(secondEpochProvider, is24Hour, localZoneId,
+                            timeZoneRevision, selectedDialPreset)
+                        Text(todayMoon.phaseType.spanishName, modifier = Modifier.testTag("clock_today_moon_phase"),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -1226,7 +1226,7 @@ private fun OneHertzAstronomicalReadout(
     )
 
     Text(
-        text = "Zona local: $localZoneId • Esfera: ${dialPreset.spanishTitle}",
+        text = "Zona local: $localZoneId",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )

@@ -162,6 +162,7 @@ fun CalendarScreen(
     val hapticsEnabled = LocalAppHaptics.current
     val ioScope = rememberCoroutineScope()
     var referenceTab by rememberSaveable { mutableIntStateOf(0) }
+    var showPhaseLegend by rememberSaveable { mutableStateOf(false) }
 
     var showMonthYearPicker by rememberSaveable { mutableStateOf(false) }
     var showAllNotesDialog by rememberSaveable { mutableStateOf(false) }
@@ -291,7 +292,7 @@ fun CalendarScreen(
         uiState.notesByDate.filterValues { it.isNotEmpty() }.keys
     }
     val weeks = remember(uiState.calendarCells) {
-        uiState.calendarCells.chunked(7)
+        uiState.calendarCells.chunked(7).filter { week -> week.any { it.isCurrentMonth } }
     }
     val monthTitle = "${LunarAstronomer.SPANISH_MONTHS[(uiState.displayMonth - 1).coerceIn(0, 11)]} ${uiState.displayYear}"
 
@@ -323,14 +324,7 @@ fun CalendarScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        MaterialTheme.colorScheme.surface,
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-                                    )
-                                )
-                            )
+                            .background(MaterialTheme.colorScheme.surface)
                             .padding(horizontal = 12.dp, vertical = 12.dp)
                     ) {
                         FlowRow(
@@ -476,7 +470,10 @@ fun CalendarScreen(
                 }
 
                 // Eight-phase legend uses the same geometry and colors as the day cells.
-                CosmicReferenceCard(Modifier.fillMaxWidth().testTag("calendar_phase_legend")) {
+                TextButton(onClick = { showPhaseLegend = !showPhaseLegend }) {
+                    Text(if (showPhaseLegend) "Ocultar leyenda lunar" else "Leyenda lunar")
+                }
+                if (showPhaseLegend) CosmicReferenceCard(Modifier.fillMaxWidth().testTag("calendar_phase_legend")) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Fases lunares", style = MaterialTheme.typography.titleSmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -494,7 +491,6 @@ fun CalendarScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                ReferenceCalendarCycle(uiState)
               }
             }
 
@@ -755,7 +751,7 @@ fun CalendarScreen(
             }
 
             // 2. Month Major Lunar Milestones Strip
-            if ((referenceTab == 0 || referenceTab == 2) && uiState.monthMilestones.isNotEmpty()) {
+            if (referenceTab == 2 && uiState.monthMilestones.isNotEmpty()) {
                 fullWidthItem("month_milestones") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -783,15 +779,15 @@ fun CalendarScreen(
                 }
             }
 
-            if (referenceTab in 0..2) focusableMainPanelItem("calendar_upcoming_phases", focused = referenceTab == 1) {
+            if (referenceTab in 1..2) focusableMainPanelItem("calendar_upcoming_phases", focused = referenceTab == 1) {
                 ReferenceCalendarPhases(uiState, onSelectDate)
             }
-            if (referenceTab == 0 || referenceTab == 2) sidePanelItem("calendar_celestial_events") {
+            if (referenceTab == 2) sidePanelItem("calendar_celestial_events") {
                 ReferenceCalendarEvents(uiState, onSelectDate)
             }
 
             // 4. Zero-Permission Local JSON Backup & Restore (Storage Access Framework)
-            if (referenceTab == 0 || referenceTab == 4) fullWidthItem("local_backup_card") {
+            if (referenceTab == 4) fullWidthItem("local_backup_card") {
                 CosmicReferenceCard(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
@@ -1322,7 +1318,7 @@ private fun CalendarDayCellItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .heightIn(min = 82.dp)
+            .heightIn(min = 64.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(containerColor)
             .background(Brush.verticalGradient(listOf(
@@ -1350,8 +1346,8 @@ private fun CalendarDayCellItem(
 
         Spacer(modifier = Modifier.height(2.dp))
 
-        Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(if (info.isExactMajorPhaseDay || isSelected) 34.dp else 29.dp)) {
+        Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(if (info.isExactMajorPhaseDay || isSelected) 24.dp else 20.dp)) {
                 CalendarMoon3D(info.phaseType, info.phaseFraction, isNorthernHemisphere,
                     illuminationPercent = info.illuminationPercent)
             }
@@ -1360,7 +1356,7 @@ private fun CalendarDayCellItem(
             maxLines = 1, overflow = TextOverflow.Clip,
             color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.clearAndSetSemantics {})
-        Row(Modifier.heightIn(min = 12.dp).clearAndSetSemantics {},
+        if (hasEclipse || hasSupermoon || hasNotes) Row(Modifier.heightIn(min = 12.dp).clearAndSetSemantics {},
             horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
             if (hasEclipse) Text("E", style = MaterialTheme.typography.labelSmall, maxLines = 1)
             if (hasSupermoon) Text("S", style = MaterialTheme.typography.labelSmall, maxLines = 1)

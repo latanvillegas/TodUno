@@ -119,7 +119,7 @@ data class SeleniaUiState(
     val liveResultPreview: String = "0",
     val lastAnswer: String = "0",
     val calculationHistory: List<CalculationRecord> = emptyList(),
-    val appearanceMode: AppearanceMode = AppearanceMode.DARK,
+    val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val animationsEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true
 ) {

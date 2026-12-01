@@ -134,8 +134,10 @@ private fun copyReference(context: Context, value: String) {
 /** Manual observer coordinates are not sent to a service or added to persisted preferences. */
 @Composable
 internal fun ReferenceObserverPosition(state: SeleniaUiState) {
-    var latitudeRaw by rememberSaveable { mutableStateOf("") }
-    var longitudeRaw by rememberSaveable { mutableStateOf("") }
+    val fallback = rememberObserverCoordinates()
+    val coordinates = LocalObserverCoordinates.current ?: fallback
+    var latitudeRaw by coordinates.latitude
+    var longitudeRaw by coordinates.longitude
     val latitude = ReferenceTools.parseNumber(latitudeRaw)?.takeIf { it in -90.0..90.0 }
     val longitude = ReferenceTools.parseNumber(longitudeRaw)?.takeIf { it in -180.0..180.0 }
     val info = state.selectedDayLunarInfo

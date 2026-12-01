@@ -64,7 +64,7 @@ data class SeleniaPersistedSettings(
     val timerRunning: Boolean = false,
     val timerRemainingPausedMs: Long = 300_000L,
     val timerEndWallEpochMs: Long = 0L,
-    val appearanceMode: AppearanceMode = AppearanceMode.DARK,
+    val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val animationsEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true
 ) {

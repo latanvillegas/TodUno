@@ -36,8 +36,10 @@ private data class SolarCalculation(val complete: Boolean = false, val events: S
 
 @Composable
 internal fun ReferenceSolarCard(minuteEpochProvider: () -> Long, zoneId: String, is24Hour: Boolean) {
-    var latitudeRaw by rememberSaveable { mutableStateOf("") }
-    var longitudeRaw by rememberSaveable { mutableStateOf("") }
+    val fallback = rememberObserverCoordinates()
+    val coordinates = LocalObserverCoordinates.current ?: fallback
+    var latitudeRaw by coordinates.latitude
+    var longitudeRaw by coordinates.longitude
     val latitude = ReferenceTools.parseNumber(latitudeRaw)?.takeIf { it in -90.0..90.0 }
     val longitude = ReferenceTools.parseNumber(longitudeRaw)?.takeIf { it in -180.0..180.0 }
     val zone = remember(zoneId) { TimeZone.getTimeZone(zoneId) }

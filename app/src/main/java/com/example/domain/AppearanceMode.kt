@@ -1,6 +1,6 @@
 package com.example.domain
 
-/** Stable persisted names; invalid legacy storage falls back to the original dark experience. */
+/** Stable persisted names; absent or invalid storage follows the system; explicit legacy modes remain stable. */
 enum class AppearanceMode {
     DARK, LIGHT, SYSTEM;
 
@@ -12,6 +12,6 @@ enum class AppearanceMode {
 
     companion object {
         fun fromStored(value: String?): AppearanceMode =
-            entries.firstOrNull { it.name == value } ?: DARK
+            entries.firstOrNull { it.name == value } ?: SYSTEM
     }
 }

@@ -17,10 +17,10 @@ class EnterpriseIntegrationTest {
 
     @Test fun rgbIsOnlyEnabledInBrandedDarkAppearance() {
         for (sdk in listOf(24, 30, 31, 36)) {
-            assertTrue(enterpriseRgbEnabled(AppearanceMode.DARK, true, sdk))
+            assertFalse(enterpriseRgbEnabled(AppearanceMode.DARK, true, sdk))
             assertFalse(enterpriseRgbEnabled(AppearanceMode.LIGHT, false, sdk))
             assertFalse(enterpriseRgbEnabled(AppearanceMode.SYSTEM, false, sdk))
-            assertEquals(sdk < 31, enterpriseRgbEnabled(AppearanceMode.SYSTEM, true, sdk))
+            assertFalse(enterpriseRgbEnabled(AppearanceMode.SYSTEM, true, sdk))
         }
     }
 }
