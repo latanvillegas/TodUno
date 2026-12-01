@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
@@ -24,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import com.example.R
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalCalculatorTheme
+import com.example.ui.theme.LocalInstrumentDepth
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +37,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -119,13 +123,17 @@ internal fun LazyGridScope.focusableMainPanelItem(key: String, focused: Boolean,
     item(key = key, span = { GridItemSpan(if (!focused && maxLineSpan == 5) 3 else maxLineSpan) }) { content() }
 }
 
-/** Compact section heading; no background artwork. */
+/** Instrument heading; the calculator keeps its original compact layout. */
 @Composable
 internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
+    val instrument = LocalInstrumentDepth.current && !LocalCalculatorTheme.current
     Column(modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+        verticalArrangement = Arrangement.spacedBy(if (instrument) 4.dp else 2.dp)) {
+        if (instrument) Box(Modifier.width(32.dp).height(3.dp)
+            .clip(MaterialTheme.shapes.extraSmall).background(colors.primary))
+        Text(title, style = if (instrument) MaterialTheme.typography.headlineMedium
+            else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
             color = colors.onSurface, modifier = Modifier.semantics { heading() })
         Text(subtitle, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
     }
@@ -139,9 +147,25 @@ internal fun CosmicReferenceCard(
     rgbHighlight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Card(modifier = modifier, shape = shape, colors = colors,
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
-        Column(Modifier.fillMaxWidth(), content = content)
+    val instrument = LocalInstrumentDepth.current && !LocalCalculatorTheme.current
+    val scheme = MaterialTheme.colorScheme
+    val dark = LocalAppDarkTheme.current
+    val accent = scheme.primary
+    val panelModifier = if (instrument) Modifier.fillMaxWidth().background(
+        Brush.verticalGradient(listOf(
+            lerp(colors.containerColor, accent, if (rgbHighlight) .12f else .04f),
+            colors.containerColor
+        ))
+    ) else Modifier.fillMaxWidth()
+    val edge = if (instrument) BorderStroke(1.dp, Brush.verticalGradient(listOf(
+        if (rgbHighlight) accent.copy(alpha = if (dark) .65f else .50f)
+        else scheme.outlineVariant,
+        scheme.outlineVariant.copy(alpha = .55f)
+    ))) else null
+    Card(modifier = modifier, shape = shape, colors = colors, border = edge,
+        elevation = CardDefaults.cardElevation(defaultElevation =
+            if (!instrument) 0.dp else if (rgbHighlight) 4.dp else 2.dp)) {
+        Column(panelModifier, content = content)
     }
 }
 
@@ -186,7 +210,8 @@ internal fun ReferenceTabs(labels: List<String>, selected: Int, tag: String, onS
         labels.forEachIndexed { index, label ->
             FilterChip(selected = selected == index, onClick = { onSelect(index) },
                 label = { Text(label) },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                    if (LocalInstrumentDepth.current && !LocalCalculatorTheme.current) 12.dp else 22.dp),
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = if (LocalCalculatorTheme.current)
                         MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer,

@@ -326,7 +326,6 @@ fun CalendarScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surface)
                             .padding(horizontal = 12.dp, vertical = 12.dp)
                     ) {
                         FlowRow(
@@ -1330,7 +1329,7 @@ private fun CalendarDayCellItem(
             .clip(RoundedCornerShape(12.dp))
             .background(containerColor)
             .background(Brush.verticalGradient(listOf(
-                effectiveCellMoonColor.copy(alpha = if (selection) .12f else .05f),
+                effectiveCellMoonColor.copy(alpha = if (selection) .20f else .08f),
                 Color.Transparent
             )))
             .border(

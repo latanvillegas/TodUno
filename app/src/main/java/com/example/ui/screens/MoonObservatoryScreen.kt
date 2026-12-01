@@ -167,7 +167,6 @@ fun MoonObservatoryScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surface)
                             .padding(10.dp)
                     ) {
                         FlowRow(
@@ -250,10 +249,17 @@ fun MoonObservatoryScreen(
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(88.dp)
+                                        .size(112.dp)
+                                        .background(
+                                            Brush.radialGradient(listOf(
+                                                MaterialTheme.colorScheme.primary.copy(alpha = .16f),
+                                                Color.Transparent
+                                            )),
+                                            shape = androidx.compose.foundation.shape.CircleShape
+                                        )
                                         .testTag("hero_moon_canvas")
                                 ) {
-                                    MoonPhaseBadgeIcon(phaseType = info.phaseType, size = 80.dp,
+                                    MoonPhaseBadgeIcon(phaseType = info.phaseType, size = 104.dp,
                                         litColor = moonLitColor, southernHemisphere = !uiState.isNorthernHemisphere)
                                 }
                             },

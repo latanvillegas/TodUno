@@ -18,6 +18,9 @@ import com.example.ui.theme.ApplicationTheme
 import com.example.ui.theme.CalculatorTheme
 import com.example.ui.theme.LocalEnterpriseRgb
 import com.example.ui.theme.LocalCalculatorTheme
+import com.example.ui.theme.LocalInstrumentDepth
+import com.example.ui.theme.InstrumentTheme
+import com.example.ui.theme.CosmicLightColorScheme
 import com.example.ui.theme.LunarGold
 import com.example.domain.AppearanceMode
 import androidx.compose.foundation.layout.Column
@@ -58,6 +61,32 @@ class UiAccessibilityRegressionTest {
         }
         compose.onNodeWithText("enterprise_rgb_off").assertIsDisplayed()
         compose.onNodeWithText("calculator_isolated").assertIsDisplayed()
+    }
+
+    @Test
+    fun instrumentDepthDoesNotLeakIntoCalculatorInEitherAppearance() {
+        host.setContent {
+            Column {
+                for (mode in listOf(AppearanceMode.DARK, AppearanceMode.LIGHT)) {
+                    ApplicationTheme(mode = mode) {
+                        InstrumentTheme {
+                            Text(if (LocalInstrumentDepth.current) "instrument_${mode.name}" else "instrument_missing")
+                            CalculatorTheme {
+                                val expectedPrimary = if (mode == AppearanceMode.DARK) LunarGold
+                                    else CosmicLightColorScheme.primary
+                                Text(if (!LocalInstrumentDepth.current && LocalCalculatorTheme.current &&
+                                    MaterialTheme.colorScheme.primary == expectedPrimary)
+                                    "calculator_${mode.name}" else "calculator_changed")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (mode in listOf(AppearanceMode.DARK, AppearanceMode.LIGHT)) {
+            compose.onNodeWithText("instrument_${mode.name}").assertIsDisplayed()
+            compose.onNodeWithText("calculator_${mode.name}").assertIsDisplayed()
+        }
     }
 
     @Test
