@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.example.domain.MoonPhaseType
+import com.example.ui.theme.LocalEnterpriseRgb
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -119,8 +120,11 @@ fun RealisticMoonCanvas(
     litHighlightColor: Color = Color(0xFFFFFFFF),
     shadowColor: Color = Color(0xFF0F1932),
     coronaSecondaryColor: Color = Color(0xFF80DEEA),
-    compactRelief: Boolean = false
+    compactRelief: Boolean = false,
+    illuminationPercent: Double? = null,
+    naturalDisk: Boolean = false
 ) {
+    val opticalRingEnabled = naturalDisk && showAmbientGlow && LocalEnterpriseRgb.current
     val cachedLitPath = remember { Path() }
     val lighterShadowColor = remember(shadowColor) { shadowColor.lighter(0.16f) }
     val deepLitTone = remember(litColor) { litColor.darker(0.28f) }
@@ -135,14 +139,22 @@ fun RealisticMoonCanvas(
                     return@drawWithCache onDrawBehind {}
                 }
                 val center = Offset(size.width / 2f, size.height / 2f)
-                val radius = if (showAmbientGlow) minDim * 0.37f else minDim * 0.45f
+                val radius = if (showAmbientGlow) minDim * (if (naturalDisk) .39f else .37f) else minDim * .45f
                 val isLargeObservatoryMoon = radius > 45f
 
-                val phaseAngle = phaseFraction * 2.0 * PI
-                val illuminationRatio = ((1.0 - cos(phaseAngle)) / 2.0).toFloat()
+                // Use the calculated selenocentric illuminated fraction when available.
+                val illuminationRatio = lunarIlluminatedFraction(phaseFraction, illuminationPercent).toFloat()
+                val limbSign = lunarLimbSign(phaseFraction, isNorthernHemisphere)
+                val effectiveWaxing = limbSign > 0f
+                val opticalBezel = if (opticalRingEnabled) Brush.sweepGradient(
+                    colors = SapphireRgbStops.map { it.copy(alpha = .68f) }.let { it + it.first() },
+                    center = center
+                ) else null
+                val opticalStroke = Stroke(width = (minDim * .009f).coerceAtLeast(1f))
 
                 val glowBrush = if (showAmbientGlow) {
-                    val glowAlpha = 0.20f + 0.32f * illuminationRatio
+                    val glowAlpha = if (naturalDisk) .05f + .10f * illuminationRatio
+                        else .20f + .32f * illuminationRatio
                     Brush.radialGradient(
                         colors = listOf(
                             litColor.copy(alpha = glowAlpha),
@@ -172,8 +184,12 @@ fun RealisticMoonCanvas(
                         litColor,
                         deepLitTone
                     ),
-                    center = Offset(center.x - radius * 0.22f, center.y - radius * 0.22f),
-                    radius = radius * 1.22f
+                    center = if (naturalDisk) Offset(
+                        center.x + radius * .34f * limbSign *
+                            sqrt((1f - (2f * illuminationRatio - 1f) * (2f * illuminationRatio - 1f)).coerceAtLeast(0f)),
+                        center.y
+                    ) else Offset(center.x - radius * .22f, center.y - radius * .22f),
+                    radius = radius * (if (naturalDisk) 1.40f else 1.22f)
                 )
 
                 val effectiveRimAlpha = if (illuminationRatio < 0.08f) 0.75f else 0.50f
@@ -185,20 +201,20 @@ fun RealisticMoonCanvas(
                     ),
                     center = center
                 )
-                val rimStroke = Stroke(width = (minDim * 0.026f).coerceAtLeast(1f))
+                val rimStroke = Stroke(width = (minDim * if (naturalDisk) .007f else .026f).coerceAtLeast(.6f))
 
                 populateIlluminatedMoonPath(
                     targetPath = cachedLitPath,
                     center = center,
                     radius = radius,
-                    phaseFraction = phaseFraction,
-                    isNorthernHemisphere = isNorthernHemisphere
+                    illuminationRatio = illuminationRatio,
+                    limbSign = limbSign
                 )
 
                 val orientation = if (isNorthernHemisphere) 1f else -1f
-                val effectiveWaxing = if (isNorthernHemisphere) sin(phaseAngle) >= 0.0 else sin(phaseAngle) < 0.0
                 val lightDirection = if (effectiveWaxing) 0f else 180f
-                val reliefContrast = 0.32f + 0.68f * abs(sin(phaseAngle)).toFloat()
+                val reliefContrast = .32f + .68f *
+                    sqrt((1f - (2f * illuminationRatio - 1f) * (2f * illuminationRatio - 1f)).coerceAtLeast(0f))
                 // Build projection and paint data only when the draw cache is invalidated.
                 val projectedRelief = if (isLargeObservatoryMoon && showAmbientGlow) {
                     LUNAR_RELIEF.map { mark ->
@@ -228,6 +244,10 @@ fun RealisticMoonCanvas(
                         )
 
                         val ringRadius = radius * 1.18f
+                        if (opticalBezel != null) {
+                            drawCircle(brush = opticalBezel, radius = radius * 1.23f,
+                                center = center, style = opticalStroke)
+                        }
                         drawCircle(
                             color = ringColor,
                             radius = ringRadius,
@@ -319,13 +339,14 @@ fun RealisticMoonCanvas(
                         }
                     }
 
-                    // 4. Outer 3D rim light
-                    drawCircle(
-                        brush = rimBrush,
-                        radius = radius,
-                        center = center,
-                        style = rimStroke
-                    )
+                    // The optical RGB bezel is outside the body; the natural disk
+                    // has only a restrained neutral limb, not an artificial colored rim.
+                    if (naturalDisk) {
+                        drawCircle(color = litColor.copy(alpha = .22f), radius = radius,
+                            center = center, style = rimStroke)
+                    } else {
+                        drawCircle(brush = rimBrush, radius = radius, center = center, style = rimStroke)
+                    }
                 }
             }
     )
@@ -334,7 +355,8 @@ fun RealisticMoonCanvas(
 /** Calendar-only tinted sphere with a compact relief budget and no size-reducing corona. */
 @Composable
 internal fun CalendarMoon3D(phaseType: MoonPhaseType, phaseFraction: Double,
-    isNorthernHemisphere: Boolean, modifier: Modifier = Modifier) {
+    isNorthernHemisphere: Boolean, modifier: Modifier = Modifier,
+    illuminationPercent: Double? = null) {
     val tint = phaseType.enterpriseCalendarColor()
     RealisticMoonCanvas(
         phaseFraction = phaseFraction,
@@ -344,7 +366,27 @@ internal fun CalendarMoon3D(phaseType: MoonPhaseType, phaseFraction: Double,
         litColor = tint,
         litHighlightColor = tint.lighter(.40f),
         coronaSecondaryColor = tint,
-        compactRelief = true
+        compactRelief = true,
+        illuminationPercent = illuminationPercent
+    )
+}
+
+/** Neutral visual simulation; generated relief is illustrative, not measured terrain. */
+@Composable
+internal fun NaturalLunarDisk(phaseFraction: Double, illuminationPercent: Double,
+    isNorthernHemisphere: Boolean, showInstrumentBezel: Boolean = true,
+    modifier: Modifier = Modifier) {
+    RealisticMoonCanvas(
+        phaseFraction = phaseFraction, modifier = modifier,
+        isNorthernHemisphere = isNorthernHemisphere,
+        showAmbientGlow = showInstrumentBezel,
+        litColor = Color(0xFFC6C3BD),
+        litHighlightColor = Color(0xFFECE9E3),
+        shadowColor = Color(0xFF101114),
+        coronaSecondaryColor = Color(0xFF9BADC6),
+        compactRelief = !showInstrumentBezel,
+        illuminationPercent = illuminationPercent,
+        naturalDisk = true
     )
 }
 
@@ -434,20 +476,34 @@ private fun DrawScope.draw3DCrater(
     )
 }
 
+internal fun lunarIlluminatedFraction(phaseFraction: Double, illuminationPercent: Double?): Double {
+    val measured = illuminationPercent?.takeIf { it.isFinite() }
+    if (measured != null) return (measured / 100.0).coerceIn(0.0, 1.0)
+    val p = normalizedLunarPhase(phaseFraction)
+    return ((1.0 - cos(2.0 * PI * p)) / 2.0).coerceIn(0.0, 1.0)
+}
+
+private fun normalizedLunarPhase(phaseFraction: Double): Double {
+    if (!phaseFraction.isFinite()) return 0.0
+    val p = phaseFraction % 1.0
+    return if (p < 0.0) p + 1.0 else p
+}
+
+/** Simplified hemisphere orientation, not a local parallactic or libration model. */
+internal fun lunarLimbSign(phaseFraction: Double, isNorthernHemisphere: Boolean): Float {
+    val waxing = normalizedLunarPhase(phaseFraction) <= .5
+    return if (waxing == isNorthernHemisphere) 1f else -1f
+}
+
 private fun populateIlluminatedMoonPath(
     targetPath: Path,
     center: Offset,
     radius: Float,
-    phaseFraction: Double,
-    isNorthernHemisphere: Boolean
+    illuminationRatio: Float,
+    limbSign: Float
 ) {
     targetPath.reset()
-    var p = phaseFraction % 1.0
-    if (p < 0) p += 1.0
-
-    val effectiveWaxing = if (isNorthernHemisphere) (p <= 0.5) else (p > 0.5)
-    val limbSign = if (effectiveWaxing) 1f else -1f
-    val terminatorScale = cos(2.0 * PI * p).toFloat() * limbSign
+    val terminatorScale = (1f - 2f * illuminationRatio) * limbSign
 
     for (i in 0..TERMINATOR_STEPS) {
         val y = center.y + UNIT_T[i] * radius

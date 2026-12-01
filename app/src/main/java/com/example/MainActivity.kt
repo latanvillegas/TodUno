@@ -218,8 +218,7 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.background,
-                MaterialTheme.colorScheme.surface.copy(alpha = .55f), MaterialTheme.colorScheme.background)))
+            .background(MaterialTheme.colorScheme.background)
     ) {
         val isWideScreen = maxWidth >= 600.dp
         val illustratedRail = maxWidth >= 840.dp && LocalDensity.current.fontScale <= 1.15f

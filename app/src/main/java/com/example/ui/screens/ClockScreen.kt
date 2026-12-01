@@ -106,7 +106,9 @@ import com.example.notifications.SeleniaAlertManager
 import com.example.ui.ClockSubTab
 import com.example.ui.SeleniaUiState
 import com.example.ui.StopwatchLap
-import com.example.ui.components.RealisticMoonCanvas
+import com.example.ui.components.NaturalLunarDisk
+import com.example.ui.components.SapphireRgbStops
+import com.example.ui.theme.LocalEnterpriseRgb
 import com.example.ui.components.SeleniaIconBadge
 import com.example.ui.components.SeleniaVectorIcons
 import com.example.ui.currentMonotonicMs
@@ -587,7 +589,6 @@ private fun AstronomicalAndWorldClockContent(
         selectedWorldCityIds.map { resolveWorldCitySpec(it) }
     }
 
-    val watchLitColor = selectedDialPreset.bezelGoldColor
     val localZoneId = remember(timeZoneRevision) { TimeZone.getDefault().id }
     val localZone = remember(localZoneId, timeZoneRevision) { TimeZone.getTimeZone(localZoneId) }
     val currentDateState = remember(currentMinuteEpoch, localZone) {
@@ -722,11 +723,11 @@ private fun AstronomicalAndWorldClockContent(
                                             .border(1.dp, selectedDialPreset.bezelGoldColor.copy(alpha = 0.75f), CircleShape)
                                             .padding(2.dp)
                                     ) {
-                                        RealisticMoonCanvas(
+                                        NaturalLunarDisk(
                                             phaseFraction = todayMoon.phaseFraction,
+                                            illuminationPercent = todayMoon.illuminationPercent,
                                             isNorthernHemisphere = isNorthernHemisphere,
-                                            showAmbientGlow = false,
-                                            litColor = watchLitColor
+                                            showInstrumentBezel = false
                                         )
                                     }
                                     Text(
@@ -1292,6 +1293,7 @@ private fun AstronomicalAnalogClockCanvas(
     timeZoneRevision: Int = 0
 ) {
     val drawCalendar = remember(timeZoneRevision) { Calendar.getInstance() }
+    val rgbEnabled = LocalEnterpriseRgb.current
     val bezelGold = dialPreset.bezelGoldColor
     val innerCyan = dialPreset.innerRingColor
     val dialCenterColor = dialPreset.dialCenterColor
@@ -1306,6 +1308,11 @@ private fun AstronomicalAnalogClockCanvas(
             .drawWithCache {
                 val radius = size.minDimension / 2f
                 val center = Offset(size.width / 2f, size.height / 2f)
+                val rgbBezel = if (rgbEnabled) Brush.sweepGradient(
+                    colors = SapphireRgbStops.map { it.copy(alpha = .8f) }.let { it + it.first() },
+                    center = center
+                ) else null
+                val rgbBezelStroke = Stroke(width = (radius * .018f).coerceAtLeast(1f))
 
                 val haloBrush = Brush.radialGradient(
                     colors = listOf(
@@ -1374,6 +1381,10 @@ private fun AstronomicalAnalogClockCanvas(
                         topLeft = glareTopLeft,
                         size = glareSize
                     )
+
+                    // Optical RGB accents remain outside the calibrated watch face.
+                    if (rgbBezel != null) drawCircle(brush = rgbBezel, radius = radius * .982f,
+                        center = center, style = rgbBezelStroke)
 
                     // 4. Outer & Inner Astrolabe Bezel Rings
                     drawCircle(

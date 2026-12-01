@@ -84,27 +84,14 @@ import com.example.domain.SolarEclipseKind
 import com.example.notifications.SeleniaAlertManager
 import com.example.ui.SeleniaUiState
 import com.example.ui.components.MoonPhaseBadgeIcon
-import com.example.ui.components.RealisticMoonCanvas
+import com.example.ui.components.NaturalLunarDisk
 import com.example.ui.components.SeleniaVectorIcons
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-// Astro-photographic selenite regolith palette; shifts automatically only during real umbral eclipses
-private val SELENITE_PEARL_LIT = Color(0xFFF3E6C8)
-private val SELENITE_PEARL_HIGHLIGHT = Color(0xFFFFFFFF)
-private val SELENITE_PEARL_SHADOW = Color(0xFF0F1932)
-private val SELENITE_PEARL_CORONA = Color(0xFF80DEEA)
-
-private val UMBRAL_TOTAL_LIT = Color(0xFFD84315)
-private val UMBRAL_TOTAL_HIGHLIGHT = Color(0xFFFFAB91)
-private val UMBRAL_TOTAL_SHADOW = Color(0xFF1F080C)
-private val UMBRAL_TOTAL_CORONA = Color(0xFFFF7043)
-
-private val UMBRAL_PARTIAL_LIT = Color(0xFFE67E22)
-private val UMBRAL_PARTIAL_HIGHLIGHT = Color(0xFFFFE0B2)
-private val UMBRAL_PARTIAL_SHADOW = Color(0xFF1A1016)
-private val UMBRAL_PARTIAL_CORONA = Color(0xFFFFAB40)
+// Neutral regolith tone for auxiliary phase markers; event colors belong to badges.
+private val SELENITE_PEARL_LIT = Color(0xFFC6C3BD)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -133,28 +120,7 @@ fun MoonObservatoryScreen(
 
     val info = uiState.selectedDayLunarInfo
 
-    // Realistic lunar appearance: authentic selenite pearl regolith by default,
-    // shifting physically to copper-red Rayleigh scattering ONLY during a real umbral lunar eclipse.
-    val moonLitColor = when (info.lunarEclipseKind) {
-        LunarEclipseKind.TOTAL -> UMBRAL_TOTAL_LIT
-        LunarEclipseKind.PARTIAL -> UMBRAL_PARTIAL_LIT
-        else -> SELENITE_PEARL_LIT
-    }
-    val moonHighlightColor = when (info.lunarEclipseKind) {
-        LunarEclipseKind.TOTAL -> UMBRAL_TOTAL_HIGHLIGHT
-        LunarEclipseKind.PARTIAL -> UMBRAL_PARTIAL_HIGHLIGHT
-        else -> SELENITE_PEARL_HIGHLIGHT
-    }
-    val moonShadowColor = when (info.lunarEclipseKind) {
-        LunarEclipseKind.TOTAL -> UMBRAL_TOTAL_SHADOW
-        LunarEclipseKind.PARTIAL -> UMBRAL_PARTIAL_SHADOW
-        else -> SELENITE_PEARL_SHADOW
-    }
-    val moonCoronaColor = when (info.lunarEclipseKind) {
-        LunarEclipseKind.TOTAL -> UMBRAL_TOTAL_CORONA
-        LunarEclipseKind.PARTIAL -> UMBRAL_PARTIAL_CORONA
-        else -> SELENITE_PEARL_CORONA
-    }
+    val moonLitColor = SELENITE_PEARL_LIT
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -295,14 +261,10 @@ fun MoonObservatoryScreen(
                                         .enterpriseRgbHalo()
                                         .testTag("hero_moon_canvas")
                                 ) {
-                                    RealisticMoonCanvas(
+                                    NaturalLunarDisk(
                                         phaseFraction = info.phaseFraction,
-                                        isNorthernHemisphere = uiState.isNorthernHemisphere,
-                                        showAmbientGlow = true,
-                                        litColor = moonLitColor,
-                                        litHighlightColor = moonHighlightColor,
-                                        shadowColor = moonShadowColor,
-                                        coronaSecondaryColor = moonCoronaColor
+                                        illuminationPercent = info.illuminationPercent,
+                                        isNorthernHemisphere = uiState.isNorthernHemisphere
                                     )
                                 }
                             },
@@ -389,6 +351,12 @@ fun MoonObservatoryScreen(
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
+
+                        Text("Simulación de fase a las 12:00 UTC · relieve ilustrativo. No es una imagen en directo ni reproduce la sombra de un eclipse.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(8.dp))
 
                         // Date Stepper Row: -7d, -1d, [Relative Day Offset], +1d, +7d
                         val dayDeltaFromToday = remember(uiState.today, uiState.selectedDate) {

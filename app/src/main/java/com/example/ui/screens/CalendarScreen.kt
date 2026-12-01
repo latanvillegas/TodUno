@@ -978,7 +978,8 @@ private fun ReferenceSelectedDate(uiState: SeleniaUiState, onToday: () -> Unit) 
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(72.dp)) {
-                    CalendarMoon3D(info.phaseType, info.phaseFraction, uiState.isNorthernHemisphere)
+                    CalendarMoon3D(info.phaseType, info.phaseFraction, uiState.isNorthernHemisphere,
+                        illuminationPercent = info.illuminationPercent)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(info.phaseType.spanishName, style = MaterialTheme.typography.titleMedium)
@@ -1351,7 +1352,8 @@ private fun CalendarDayCellItem(
 
         Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(if (info.isExactMajorPhaseDay || isSelected) 34.dp else 29.dp)) {
-                CalendarMoon3D(info.phaseType, info.phaseFraction, isNorthernHemisphere)
+                CalendarMoon3D(info.phaseType, info.phaseFraction, isNorthernHemisphere,
+                    illuminationPercent = info.illuminationPercent)
             }
         }
         Text(info.phaseType.calendarCode(), style = MaterialTheme.typography.labelSmall,
