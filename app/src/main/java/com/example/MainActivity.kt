@@ -445,7 +445,8 @@ private fun SeleniaMainContent(
                 onExportBackupJson = viewModel::exportBackupJson,
                 onImportBackupJson = viewModel::importBackupJson,
                 onDismissBackupMessage = viewModel::dismissBackupStatusMessage,
-                onCreateRepetitions = viewModel::createAgendaRepetitions
+                onCreateRepetitions = viewModel::createAgendaRepetitions,
+                onChangeSeries = viewModel::changeAgendaSeries
             )
 
             AppDestination.MOON_OBSERVATORY -> MoonObservatoryScreen(

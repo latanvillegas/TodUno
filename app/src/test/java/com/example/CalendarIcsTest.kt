@@ -12,11 +12,13 @@ class CalendarIcsTest {
         assertTrue(raw.split("\r\n").all { it.toByteArray(Charsets.UTF_8).size <= 75 })
         assertEquals(events, CalendarIcs.parse(raw).events)
     }
-    @Test fun timedAndRecurringEventsAreNotMisrepresented() {
+    @Test fun timedEventsPreservedAndUnboundedRecurrenceRejected() {
         val raw = "BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nDTSTART:20261201T090000Z\nSUMMARY:Hora\nEND:VEVENT\n" +
             "BEGIN:VEVENT\nDTSTART;VALUE=DATE:20261201\nRRULE:FREQ=DAILY\nSUMMARY:Recurrente\nEND:VEVENT\nEND:VCALENDAR"
         val parsed = CalendarIcs.parse(raw)
-        assertTrue(parsed.events.isEmpty())
-        assertEquals(2, parsed.skipped)
+        assertEquals(1, parsed.events.size)
+        assertEquals("090000", parsed.events.single().startTime)
+        assertEquals("UTC", parsed.events.single().zone)
+        assertEquals(1, parsed.skipped)
     }
 }

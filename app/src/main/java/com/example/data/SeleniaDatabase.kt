@@ -20,7 +20,8 @@ import kotlinx.coroutines.flow.Flow
     tableName = "calendar_notes",
     indices = [
         Index(value = ["dateKey"]),
-        Index(value = ["createdAt"])
+        Index(value = ["createdAt"]),
+        Index(value = ["seriesId"])
     ]
 )
 data class CalendarNoteEntity(
@@ -34,7 +35,11 @@ data class CalendarNoteEntity(
     val reminderEnabled: Boolean = false,
     val reminderHour: Int = 9,
     val reminderMinute: Int = 0,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val eventStart: String? = null,
+    val eventEnd: String? = null,
+    val eventZone: String? = null,
+    val seriesId: String? = null
 )
 
 @Entity(
@@ -56,11 +61,11 @@ data class BackupRowsMergeResult(
     val calculationsImported: Int
 )
 
-private data class BackupNoteKey(val dateKey: String, val title: String, val category: String)
+private data class BackupNoteKey(val dateKey: String, val title: String, val category: String, val start: String?, val zone: String?, val seriesId: String?)
 private data class BackupCalculationKey(val expression: String, val result: String)
 
 private fun CalendarNoteEntity.backupKey() =
-    BackupNoteKey(dateKey, title.trim().lowercase(), category.trim().lowercase())
+    BackupNoteKey(dateKey, title.trim().lowercase(), category.trim().lowercase(), eventStart, eventZone, seriesId)
 
 private fun CalculationHistoryEntity.backupKey() =
     BackupCalculationKey(expression.trim(), result.trim())
@@ -98,6 +103,22 @@ interface SeleniaDao {
         reminderHour: Int,
         reminderMinute: Int
     )
+
+    @Query("SELECT * FROM calendar_notes WHERE seriesId = :seriesId")
+    suspend fun getSeries(seriesId: String): List<CalendarNoteEntity>
+
+    @Query("UPDATE calendar_notes SET title = :title WHERE seriesId = :seriesId")
+    suspend fun renameSeries(seriesId: String, title: String): Int
+
+    @Query("DELETE FROM calendar_notes WHERE seriesId = :seriesId")
+    suspend fun deleteSeries(seriesId: String): Int
+
+    @Transaction
+    suspend fun changeSeries(seriesId: String, title: String?): List<CalendarNoteEntity> {
+        val rows = getSeries(seriesId)
+        if (title == null) deleteSeries(seriesId) else renameSeries(seriesId, title)
+        return rows
+    }
 
     @Query("DELETE FROM calendar_notes WHERE id = :noteId")
     suspend fun deleteNoteById(noteId: Long)
@@ -168,7 +189,7 @@ interface SeleniaDao {
         CalendarNoteEntity::class,
         CalculationHistoryEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class SeleniaDatabase : RoomDatabase() {
@@ -182,6 +203,16 @@ abstract class SeleniaDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE calendar_notes ADD COLUMN eventStart TEXT")
+                db.execSQL("ALTER TABLE calendar_notes ADD COLUMN eventEnd TEXT")
+                db.execSQL("ALTER TABLE calendar_notes ADD COLUMN eventZone TEXT")
+                db.execSQL("ALTER TABLE calendar_notes ADD COLUMN seriesId TEXT")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_calendar_notes_seriesId ON calendar_notes(seriesId)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: SeleniaDatabase? = null
 
@@ -192,7 +223,7 @@ abstract class SeleniaDatabase : RoomDatabase() {
                     SeleniaDatabase::class.java,
                     "selenia_lunar_calc.db"
                 )
-                    .addMigrations(MIGRATION_3_4)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

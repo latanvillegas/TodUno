@@ -52,7 +52,11 @@ data class CalendarNote(
     val category: String,
     val reminderEnabled: Boolean = false,
     val reminderHour: Int = 9,
-    val reminderMinute: Int = 0
+    val reminderMinute: Int = 0,
+    val eventStart: String? = null,
+    val eventEnd: String? = null,
+    val eventZone: String? = null,
+    val seriesId: String? = null
 ) {
     fun formattedReminderTime(): String =
         "%02d:%02d".format(Locale.US, reminderHour.coerceIn(0, 23), reminderMinute.coerceIn(0, 59))
@@ -1031,6 +1035,25 @@ class SeleniaViewModel(
             _uiState.update {
                 it.copy(backupStatusMessage = "Almacenamiento local no disponible en modo de prueba.")
             }
+        }
+    }
+
+    fun changeAgendaSeries(seriesId: String, title: String?, onComplete: (String) -> Unit) {
+        val repo = repository ?: return onComplete("Almacenamiento local no disponible.")
+        viewModelScope.launch {
+            try {
+                val rows = withContext(Dispatchers.IO) {
+                    val affected = repo.changeAgendaSeries(seriesId, title?.trim())
+                    appContext?.let { ctx -> affected.filter { it.reminderEnabled }.forEach { row ->
+                        SeleniaAlertManager.cancelNoteReminder(ctx, row.id)
+                        if (title != null) SeleniaAlertManager.scheduleNoteReminder(ctx, row.id,
+                            SimpleDate(row.year, row.month, row.day), title.trim(), row.category, row.reminderHour, row.reminderMinute)
+                    } }
+                    affected
+                }
+                onComplete("${rows.size} ocurrencias actualizadas.")
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { onComplete("No se pudo completar la operación; comprueba la agenda.") }
         }
     }
 

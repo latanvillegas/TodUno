@@ -115,7 +115,8 @@ class SeleniaRepository(
                     category = entity.category,
                     reminderEnabled = entity.reminderEnabled,
                     reminderHour = entity.reminderHour.coerceIn(0, 23),
-                    reminderMinute = entity.reminderMinute.coerceIn(0, 59)
+                    reminderMinute = entity.reminderMinute.coerceIn(0, 59),
+                    eventStart = entity.eventStart, eventEnd = entity.eventEnd, eventZone = entity.eventZone, seriesId = entity.seriesId
                 )
             }.groupBy { it.date.storageKey }
         }
@@ -201,9 +202,10 @@ class SeleniaRepository(
 
     suspend fun createAgendaRepetitions(dates: List<SimpleDate>, title: String, category: String): Int {
         require(dates.size in 1..366 && title.isNotBlank() && title.length <= 240 && category.length in 1..48)
+        val series = java.util.UUID.nameUUIDFromBytes((dates.joinToString(",") { it.storageKey } + "|" + title + "|" + category).toByteArray(Charsets.UTF_8)).toString()
         val rows = dates.map { date ->
             CalendarNoteEntity(dateKey = date.storageKey, year = date.year, month = date.month,
-                day = date.day, title = title, category = category, reminderEnabled = false)
+                day = date.day, title = title, category = category, reminderEnabled = false, seriesId = series)
         }
         return dao.mergeBackupRecords(rows, emptyList()).notesImported
     }
@@ -213,9 +215,16 @@ class SeleniaRepository(
         val rows = events.map { event ->
             CalendarNoteEntity(dateKey = event.date.storageKey, year = event.date.year,
                 month = event.date.month, day = event.date.day, title = event.title,
-                category = "Calendario", reminderEnabled = false)
+                category = "Calendario", reminderEnabled = false, eventStart = event.startTime,
+                eventEnd = event.endTime, eventZone = event.zone, seriesId = event.seriesId)
         }
         return dao.mergeBackupRecords(rows, emptyList()).notesImported
+    }
+
+    suspend fun changeAgendaSeries(seriesId: String, title: String?): List<CalendarNoteEntity> {
+        require(java.util.UUID.fromString(seriesId).toString() == seriesId)
+        require(title == null || (title.isNotBlank() && title.length <= 240))
+        return dao.changeSeries(seriesId, title)
     }
 
     suspend fun insertNote(
@@ -409,6 +418,10 @@ class SeleniaRepository(
                     put("reminderHour", n.reminderHour)
                     put("reminderMinute", n.reminderMinute)
                     put("createdAt", n.createdAt)
+                    n.eventStart?.let { put("eventStart", it) }
+                    n.eventEnd?.let { put("eventEnd", it) }
+                    n.eventZone?.let { put("eventZone", it) }
+                    n.seriesId?.let { put("seriesId", it) }
                 }
             )
         }
@@ -491,7 +504,11 @@ class SeleniaRepository(
                     reminderEnabled = obj.optBoolean("reminderEnabled", false),
                     reminderHour = obj.optInt("reminderHour", 9),
                     reminderMinute = obj.optInt("reminderMinute", 0),
-                    createdAt = obj.optLong("createdAt", System.currentTimeMillis())
+                    createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
+                    eventStart = if (obj.has("eventStart")) obj.getString("eventStart") else null,
+                    eventEnd = if (obj.has("eventEnd")) obj.getString("eventEnd") else null,
+                    eventZone = if (obj.has("eventZone")) obj.getString("eventZone") else null,
+                    seriesId = if (obj.has("seriesId")) obj.getString("seriesId") else null
                 )
             )
         }

@@ -6,9 +6,10 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
 
-/** RFC 5545 all-day single-day events only. Unsupported events are reported, never silently shifted. */
+/** Bounded RFC 5545 subset; unsupported events are reported, never silently shifted. */
 object CalendarIcs {
-    data class Event(val date: SimpleDate, val title: String)
+    data class Event(val date: SimpleDate, val title: String, val startTime: String? = null,
+        val endTime: String? = null, val zone: String? = null, val seriesId: String? = null)
     data class Import(val events: List<Event>, val skipped: Int)
     private const val MAX_CHARS = 2 * 1024 * 1024
     private const val MAX_EVENTS = 2000
@@ -30,8 +31,57 @@ object CalendarIcs {
         val y = s.substring(0, 4).toInt()
         val m = s.substring(4, 6).toInt()
         val d = s.substring(6, 8).toInt()
-        if (y !in 1800..2200 || m !in 1..12 || d !in 1..LunarAstronomer.daysInMonth(y, m)) return null
+        if (y !in 1900..2150 || m !in 1..12 || d !in 1..LunarAstronomer.daysInMonth(y, m)) return null
         return SimpleDate(y, m, d)
+    }
+    private val zones = TimeZone.getAvailableIDs().toHashSet()
+    fun validClock(clock: String): Boolean = Regex("[0-9]{6}").matches(clock) &&
+        clock.substring(0,2).toInt() in 0..23 && clock.substring(2,4).toInt() in 0..59 &&
+        clock.substring(4,6).toInt() in 0..59
+    fun validMetadata(start: String?, end: String?, zone: String?, series: String?): Boolean {
+        if (series != null && runCatching { UUID.fromString(series).toString() == series }.getOrDefault(false).not()) return false
+        if (start == null) return end == null && zone == null
+        return validClock(start) && (end == null || (validClock(end) && end > start)) &&
+            (zone == null || zone == "UTC" || zone in zones)
+    }
+    private data class Stamp(val date: SimpleDate, val clock: String?, val zone: String?)
+    private fun stamp(key: String, value: String): Stamp? {
+        val day = validDate(value.take(8)) ?: return null
+        if (value.length == 8 && (key.endsWith(";VALUE=DATE") || ';' !in key)) return Stamp(day, null, null)
+        if (!Regex("[0-9]{8}T[0-9]{6}Z?").matches(value)) return null
+        val clock = value.substring(9,15)
+        if (!validClock(clock)) return null
+        val zone = when {
+            value.endsWith("Z") && (';' !in key || key.endsWith(";VALUE=DATE-TIME")) -> "UTC"
+            value.endsWith("Z") -> return null
+            ";TZID=" in key -> key.substringAfter(";TZID=").takeIf { it in zones } ?: return null
+            ';' !in key || key.endsWith(";VALUE=DATE-TIME") -> null
+            else -> return null
+        }
+        return Stamp(day, clock, zone)
+    }
+    private fun instant(date: SimpleDate, clock: String, zone: String): Long {
+        val fmt = SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.US).apply {
+            isLenient = false; timeZone = TimeZone.getTimeZone(zone)
+        }
+        return requireNotNull(fmt.parse(dateString(date) + "T" + clock)).time
+    }
+    private fun stampLine(property: String, date: SimpleDate, clock: String?, zone: String?): String {
+        if (clock == null) return "$property;VALUE=DATE:" + dateString(date)
+        if (zone == null) return "$property:" + dateString(date) + "T" + clock
+        val fmt = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        return "$property:" + fmt.format(Date(instant(date, clock, zone)))
+    }
+    private fun recurrence(rule: String, start: SimpleDate): List<SimpleDate>? {
+        val pairs = rule.uppercase(Locale.ROOT).split(';').map { it.split('=', limit = 2) }
+        if (pairs.any { it.size != 2 } || pairs.map { it[0] }.distinct().size != pairs.size) return null
+        val fields = pairs.associate { it[0] to it[1] }
+        if (fields.keys.any { it !in setOf("FREQ", "COUNT", "INTERVAL") }) return null
+        val frequency = runCatching { AgendaRecurrence.Frequency.valueOf(fields["FREQ"].orEmpty()) }.getOrNull() ?: return null
+        val count = fields["COUNT"]?.toIntOrNull()?.takeIf { it in 1..366 } ?: return null
+        val interval = (fields["INTERVAL"] ?: "1").toIntOrNull()?.takeIf { it in 1..366 } ?: return null
+        return runCatching { AgendaRecurrence.dates(start, frequency, count, interval) }.getOrNull()
+            ?.takeIf { dates -> dates.all { it.year in 1900..2150 } }
     }
     private fun dateString(date: SimpleDate) = date.storageKey.replace("-", "")
     /** Fold without splitting a UTF-8 code point. */
@@ -56,9 +106,14 @@ object CalendarIcs {
         val lines = mutableListOf("BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//TodUno//Local Agenda//ES", "CALSCALE:GREGORIAN")
         events.forEach { event ->
             require(validDate(dateString(event.date)) != null && event.title.isNotBlank() && event.title.length <= 240)
-            val uid = UUID.nameUUIDFromBytes((event.date.storageKey + "\u0000" + event.title).toByteArray(Charsets.UTF_8))
+            require(validMetadata(event.startTime, event.endTime, event.zone, event.seriesId))
+            val uid = UUID.nameUUIDFromBytes((event.date.storageKey + "\u0000" + event.title + "\u0000" +
+                event.startTime.orEmpty() + "\u0000" + event.zone.orEmpty() + "\u0000" + event.seriesId.orEmpty()).toByteArray(Charsets.UTF_8))
             lines += listOf("BEGIN:VEVENT", "UID:$uid@toduno.local", "DTSTAMP:$stamp",
-                "DTSTART;VALUE=DATE:" + dateString(event.date), "SUMMARY:" + encode(event.title), "END:VEVENT")
+                stampLine("DTSTART", event.date, event.startTime, event.zone), "SUMMARY:" + encode(event.title))
+            event.endTime?.let { lines += stampLine("DTEND", event.date, it, event.zone) }
+            event.seriesId?.let { lines += "X-TODUNO-SERIES:$it" }
+            lines += "END:VEVENT"
         }
         lines += "END:VCALENDAR"
         return lines.joinToString("\r\n", postfix = "\r\n", transform = ::fold)
@@ -80,28 +135,47 @@ object CalendarIcs {
         var inEvent = false
         var nested = 0
         var unsupported = false
-        var date: SimpleDate? = null
-        var end: SimpleDate? = null
+        var start: Stamp? = null
+        var end: Stamp? = null
+        var rule: String? = null
+        var uid: String? = null
+        var series: String? = null
         var title: String? = null
         for (line in nonblank) {
             val split = line.indexOf(':')
             if (split < 0) continue
-            val key = line.substring(0, split).uppercase(Locale.ROOT)
+            val rawKey = line.substring(0, split)
+            val key = rawKey.substringBefore(";").uppercase(Locale.ROOT) + rawKey.substringAfter(";", "").let { if (it.isEmpty()) "" else ";" + it }
             val value = line.substring(split + 1)
             val property = key.substringBefore(';')
             if (key == "BEGIN" && value.equals("VEVENT", true)) {
                 require(!inEvent)
-                inEvent = true; nested = 0; unsupported = false; date = null; end = null; title = null
+                inEvent = true; nested = 0; unsupported = false; start = null; end = null; title = null; rule = null; uid = null; series = null
                 continue
             }
             if (!inEvent) continue
             if (key == "END" && value.equals("VEVENT", true)) {
                 require(nested == 0)
-                val day = date
+                val first = start
                 val summary = title?.trim()
-                if (!unsupported && day != null && !summary.isNullOrBlank() && summary.length <= 240 &&
-                    (end == null || end == LunarAstronomer.addDays(day, 1))) events += Event(day, summary)
-                else skipped++
+                val finish = end
+                val dates = first?.let { if (rule == null) listOf(it.date) else recurrence(rule!!, it.date) }
+                val timingOk = first != null && (finish == null ||
+                    if (first.clock == null) finish.clock == null && finish.date == LunarAstronomer.addDays(first.date,1)
+                    else finish.date == first.date && finish.clock != null && finish.zone == first.zone && finish.clock > first.clock)
+                val seriesId = series ?: if (rule != null && !uid.isNullOrBlank())
+                    UUID.nameUUIDFromBytes(uid!!.toByteArray(Charsets.UTF_8)).toString() else null
+                if (!unsupported && timingOk && first != null && !summary.isNullOrBlank() &&
+                    summary.length <= 240 && dates != null && (rule == null || seriesId != null) &&
+                    validMetadata(first.clock, finish?.clock, first.zone, seriesId) &&
+                    dates.all { day -> first.zone == null || first.clock == null ||
+                        runCatching {
+                            val begin = instant(day, first.clock, first.zone)
+                            finish?.clock?.let { require(instant(day, it, first.zone) > begin) }
+                        }.isSuccess }) {
+                    require(events.size + dates.size <= MAX_EVENTS) { "Demasiadas ocurrencias" }
+                    events += dates.map { Event(it, summary, first.clock, finish?.clock, first.zone, seriesId) }
+                } else skipped++
                 require(events.size + skipped <= MAX_EVENTS) { "Demasiados eventos" }
                 inEvent = false
                 continue
@@ -110,10 +184,13 @@ object CalendarIcs {
             if (key == "END") { require(nested > 0); nested--; continue }
             if (nested > 0) continue
             when (property) {
-                "DTSTART" -> { date = if (key == "DTSTART;VALUE=DATE" || key == "DTSTART") validDate(value) else null; if (date == null) unsupported = true }
-                "DTEND" -> { end = validDate(value); if (end == null) unsupported = true }
+                "DTSTART" -> { start = stamp(key, value); if (start == null) unsupported = true }
+                "DTEND" -> { end = stamp(key, value); if (end == null) unsupported = true }
                 "SUMMARY" -> title = decode(value)
-                "RRULE", "RDATE", "EXDATE", "RECURRENCE-ID", "DURATION" -> unsupported = true
+                "RRULE" -> { if (rule != null) unsupported = true; rule = value }
+                "UID" -> uid = value.takeIf { it.length in 1..512 }
+                "X-TODUNO-SERIES" -> series = value
+                "RDATE", "EXDATE", "RECURRENCE-ID", "DURATION" -> unsupported = true
             }
         }
         require(!inEvent)

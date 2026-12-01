@@ -108,6 +108,9 @@ internal object BackupImportValidator {
             if (note.has("reminderHour")) intInRange(note, "reminderHour", 0, 23)
             if (note.has("reminderMinute")) intInRange(note, "reminderMinute", 0, 59)
             if (note.has("createdAt")) longNonnegative(note, "createdAt")
+            fun optional(key: String): String? = if (note.has(key)) boundedString(note, key, 1, 128) else null
+            require(com.example.domain.CalendarIcs.validMetadata(optional("eventStart"), optional("eventEnd"),
+                optional("eventZone"), optional("seriesId"))) { "Horario o serie inválidos" }
         }
 
         val history = requireArray(root, "calculationHistory", MAX_HISTORY)

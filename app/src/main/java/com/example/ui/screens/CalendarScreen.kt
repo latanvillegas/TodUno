@@ -156,7 +156,8 @@ fun CalendarScreen(
     onImportBackupJson: (String) -> Unit = {},
     onDismissBackupMessage: () -> Unit = {},
     modifier: Modifier = Modifier,
-    onCreateRepetitions: ((SimpleDate, String, com.example.domain.AgendaRecurrence.Frequency, Int, (String) -> Unit) -> Unit)? = null
+    onCreateRepetitions: ((SimpleDate, String, com.example.domain.AgendaRecurrence.Frequency, Int, (String) -> Unit) -> Unit)? = null,
+    onChangeSeries: ((String, String?, (String) -> Unit) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -496,6 +497,9 @@ fun CalendarScreen(
             }
 
             // 3. Personal Notes & Agenda for Selected Day (Create, Edit, Custom HH:mm Reminder & Search All)
+            if (referenceTab == 3 && onChangeSeries != null) fullWidthItem("agenda_series") {
+                com.example.ui.components.AgendaSeriesPanel(uiState.notesByDate, onChangeSeries)
+            }
             if (referenceTab == 3 && onCreateRepetitions != null) fullWidthItem("agenda_repetitions") {
                 com.example.ui.components.AgendaRepetitionPanel(uiState.selectedDate, onCreateRepetitions)
             }
@@ -1462,6 +1466,12 @@ private fun NoteItemRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                note.eventStart?.let { start ->
+                    Text(start.take(2) + ":" + start.substring(2,4) +
+                        (note.eventEnd?.let { "–" + it.take(2) + ":" + it.substring(2,4) } ?: "") +
+                        " · " + (note.eventZone ?: "Hora flotante"), style = MaterialTheme.typography.labelSmall)
+                }
+                if (note.seriesId != null) Text("Serie", style = MaterialTheme.typography.labelSmall)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(

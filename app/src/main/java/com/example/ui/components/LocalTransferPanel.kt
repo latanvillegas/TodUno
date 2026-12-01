@@ -85,7 +85,7 @@ internal fun LocalTransferPanel(state: SeleniaUiState, viewModel: SeleniaViewMod
                 busy = true
                 try {
                     payload = withContext(Dispatchers.Default) {
-                        CalendarIcs.export(state.notesByDate.values.flatten().map { CalendarIcs.Event(it.date, it.title) })
+                        CalendarIcs.export(state.notesByDate.values.flatten().map { CalendarIcs.Event(it.date, it.title, it.eventStart, it.eventEnd, it.eventZone, it.seriesId) })
                     }
                     icsSave.launch("TodUno-agenda.ics")
                 } catch (cancelled: CancellationException) { busy = false; throw cancelled }
@@ -94,7 +94,7 @@ internal fun LocalTransferPanel(state: SeleniaUiState, viewModel: SeleniaViewMod
         }, modifier = Modifier.fillMaxWidth()) { Text("Exportar agenda ICS") }
         OutlinedButton(enabled = !busy, onClick = { icsOpen.launch(arrayOf("text/calendar", "text/plain", "application/octet-stream")) },
             modifier = Modifier.fillMaxWidth()) { Text("Importar agenda ICS") }
-        Text("ICS: eventos individuales de día completo. Los horarios, recurrencias y alertas no se transfieren; usa JSON para conservar también la memoria científica y los temporizadores. Los temporizadores importados quedan pausados.",
+        Text("ICS: día completo, horarios UTC/locales y RRULE finitas compatibles. Exportación de ocurrencias individuales; no transfiere alertas; usa JSON para conservar también la memoria científica y los temporizadores. Los temporizadores importados quedan pausados.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.let { Text(it) }
         state.backupStatusMessage?.let { Text(it) }

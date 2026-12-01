@@ -43,7 +43,7 @@ internal fun AgendaRepetitionPanel(date: SimpleDate,
             OutlinedTextField(count, { if (it.length <= 3) count = it }, label = { Text("Ocurrencias (1–366)") },
                 singleLine = true, modifier = Modifier.fillMaxWidth(), isError = dates == null)
             dates?.lastOrNull()?.let { Text("Última fecha: " + it.formatSpanishLong()) }
-            Text("Guarda notas independientes de día completo; se editan individualmente. En repetición mensual se omiten meses sin ese día.",
+            Text("Guarda ocurrencias de día completo en una serie; puedes editar el título o eliminar toda la serie. En repetición mensual se omiten meses sin ese día.",
                 style = MaterialTheme.typography.bodySmall)
             TextButton(enabled = !busy && title.isNotBlank() && dates != null && number != null, onClick = {
                 val n = number ?: return@TextButton
