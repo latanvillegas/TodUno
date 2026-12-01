@@ -16,7 +16,7 @@ Esta entrega requiere compilación, pruebas unitarias/Robolectric y revisión vi
 - Alarmas recurrentes exactas con acceso especial opcional; degradación a aproximadas.
 - Temporizadores adicionales persistidos; vencimientos monotónicos en el mismo arranque.
 - Crepúsculos, posiciones lunares por hora y salida/puesta geométricas; Astronomy Engine 2.1.19 para planetas, eclipses y ápsides.
-- Editor de expresión, memoria científica, ecuaciones lineales y cuadráticas reales.
+- Editor de expresión, memoria científica, ecuaciones lineales y cuadráticas reales y sistemas lineales 2×2.
 - Agenda ICS de día completo y repeticiones locales finitas. No hay importación de RRULE ni edición por serie.
 - Acceso a respaldo JSON desde Ajustes; se conserva el acceso de calendario por compatibilidad.
 - Widget de reloj digital con TextClock del sistema.
