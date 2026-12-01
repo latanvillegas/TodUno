@@ -223,6 +223,7 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
         val isWideScreen = maxWidth >= 600.dp
         val illustratedRail = maxWidth >= 840.dp && LocalDensity.current.fontScale <= 1.15f
         val railWidth = if (maxWidth >= 940.dp) 136.dp else 120.dp
+        val standardRailWidth = if (maxWidth >= 760.dp && LocalDensity.current.fontScale <= 1.15f) 84.dp else 96.dp
         if (showSettings && !illustratedRail) {
             TodUnoSettingsDialog(uiState, viewModel, onDismiss = { showSettings = false })
         }
@@ -243,7 +244,7 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                 } else {
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.width(if (maxWidth >= 760.dp && LocalDensity.current.fontScale <= 1.15f) 84.dp else 96.dp).fillMaxHeight(),
+                        modifier = Modifier.width(standardRailWidth).fillMaxHeight(),
                         header = {
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleSmall,
