@@ -131,7 +131,7 @@ fun MoonObservatoryScreen(
             fullWidthItem("moon_heading") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PremiumSectionHeader(stringResource(R.string.premium_moon_title), stringResource(R.string.premium_moon_subtitle))
-                    ReferenceTabs(listOf("Luna", "Ciclo lunar", "Eventos"), referenceTab,
+                    ReferenceTabs(listOf("Luna", "Ciclo lunar", "Eventos", "Efemérides"), referenceTab,
                         "moon_reference_tab") { referenceTab = it }
                 }
             }
@@ -742,6 +742,7 @@ fun MoonObservatoryScreen(
                     }
                 }
             }
+            if (referenceTab == 3) fullWidthItem("local_astronomy") { com.example.ui.components.LocalAstronomyPanel(uiState) }
             if (referenceTab == 0) fullWidthItem("reference_observer_position") {
                 ReferenceObserverPosition(uiState)
             }
