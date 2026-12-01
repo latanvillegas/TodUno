@@ -83,6 +83,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -102,6 +104,15 @@ import com.example.ui.theme.ApplicationTheme
 import com.example.widget.SeleniaMoonWidgetProvider
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        val app = applicationContext
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.example.notifications.RecurringAlarmStore.reconcile(app)
+            com.example.notifications.ParallelTimerStore.reconcile(app)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(

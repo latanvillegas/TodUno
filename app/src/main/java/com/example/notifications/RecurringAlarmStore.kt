@@ -134,7 +134,10 @@ internal object RecurringAlarmStore {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             if (canScheduleExactly(context)) {
                 try {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
+                    val show = PendingIntent.getActivity(context, REQUEST + 1,
+                        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(next, show), pending)
                 } catch (_: SecurityException) {
                     alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
                 }
