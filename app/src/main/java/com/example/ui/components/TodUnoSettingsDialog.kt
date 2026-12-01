@@ -176,6 +176,8 @@ internal fun TodUnoSettingsDialog(
                                         }
                                     }
                                 }
+                                Text("Sistema: colores del fondo de pantalla en Android 12 o superior. Claro y oscuro conservan la identidad Enterprise.",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(stringResource(R.string.premium_calculator_theme_note),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -251,7 +253,7 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.secondary)
+            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
             content()
         }
     }

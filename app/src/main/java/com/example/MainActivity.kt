@@ -216,7 +216,8 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.background,
+                MaterialTheme.colorScheme.surface.copy(alpha = .55f), MaterialTheme.colorScheme.background)))
     ) {
         val isWideScreen = maxWidth >= 600.dp
         val illustratedRail = maxWidth >= 840.dp && LocalDensity.current.fontScale <= 1.15f
@@ -316,7 +317,7 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Color.Unspecified,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                     unselectedIconColor = Color.Unspecified,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 ),
@@ -346,7 +347,8 @@ private fun ReferenceNavigationRail(
     onSettings: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    Box(Modifier.width(railWidth).fillMaxHeight().background(colors.surface)) {
+    Box(Modifier.width(railWidth).fillMaxHeight().background(Brush.verticalGradient(listOf(
+        colors.surfaceVariant, colors.surface, colors.background)))) {
         if (LocalAppDarkTheme.current) {
             Image(
                 painter = painterResource(R.drawable.cosmic_reference_rail), contentDescription = null,
@@ -372,8 +374,9 @@ private fun ReferenceNavigationRail(
                 val shape = RoundedCornerShape(16.dp)
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
-                        .background(if (selected) colors.secondaryContainer else Color.Transparent)
-                        .border(1.dp, if (selected) colors.secondary else Color.Transparent, shape)
+                        .background(Brush.verticalGradient(if (selected) listOf(colors.primaryContainer, colors.surfaceVariant)
+                            else listOf(Color.Transparent, Color.Transparent)))
+                        .border(1.dp, if (selected) colors.primary else Color.Transparent, shape)
                         .selectable(selected, role = Role.Tab, onClick = { onNavigate(item.destination) })
                         .padding(horizontal = 8.dp, vertical = 6.dp).testTag(item.testTag),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -387,7 +390,8 @@ private fun ReferenceNavigationRail(
             val shape = RoundedCornerShape(16.dp)
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
-                    .background(if (settingsOpen) colors.secondaryContainer else Color.Transparent)
+                    .background(if (settingsOpen) colors.primaryContainer else Color.Transparent)
+                    .border(1.dp, if (settingsOpen) colors.primary else Color.Transparent, shape)
                     .selectable(settingsOpen, role = Role.Tab, onClick = onSettings)
                     .padding(horizontal = 8.dp).testTag("open_settings"),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

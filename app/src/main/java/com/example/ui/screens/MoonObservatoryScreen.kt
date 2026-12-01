@@ -289,7 +289,7 @@ fun MoonObservatoryScreen(
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(208.dp)
+                                        .size(236.dp)
                                         .testTag("hero_moon_canvas")
                                 ) {
                                     RealisticMoonCanvas(
@@ -330,6 +330,18 @@ fun MoonObservatoryScreen(
                                     textAlign = TextAlign.Center
                                 )
         
+                                Surface(color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("%.1f%%".format(Locale.US, info.illuminationPercent),
+                                            style = MaterialTheme.typography.displaySmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                        Text(stringResource(R.string.lunar_illumination_label),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    }
+                                }
                                 // Real astronomical phenomenon badges (only shown when physically occurring on this date)
                                 if (info.lunarEclipseKind != LunarEclipseKind.NONE) {
                                     val eclipseBadgeText = when (info.lunarEclipseKind) {

@@ -1,6 +1,10 @@
 package com.example.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -36,39 +40,46 @@ private val CalculatorDarkColorScheme = darkColorScheme(
 )
 
 // Cosmic surfaces for the non-calculator modules. The calculator retains its exact legacy palette.
-private val CosmicDarkColorScheme = darkColorScheme(
-    primary = LunarGold,
-    onPrimary = OnLunarGold,
-    primaryContainer = LunarGoldContainer,
-    onPrimaryContainer = LunarGoldBright,
-    secondary = CelestialCyan,
-    onSecondary = OnCelestialCyan,
-    secondaryContainer = CelestialCyanContainer,
-    onSecondaryContainer = CelestialCyan,
-    tertiary = AuroraMint,
-    onTertiary = MidnightCosmos,
+internal val CosmicDarkColorScheme = darkColorScheme(
+    primary = EnterpriseCyan,
+    onPrimary = Color(0xFF002333),
+    primaryContainer = Color(0xFF103B50),
+    onPrimaryContainer = Color(0xFFB5E9FF),
+    secondary = EnterpriseViolet,
+    onSecondary = Color(0xFF2D174F),
+    secondaryContainer = Color(0xFF382A60),
+    onSecondaryContainer = Color(0xFFE3D8FF),
+    tertiary = EnterpriseGold,
+    onTertiary = Color(0xFF382900),
+    tertiaryContainer = Color(0xFF4D3B13),
+    onTertiaryContainer = Color(0xFFFFE5A0),
     background = CosmicBackground,
-    onBackground = StarlightWhite,
+    onBackground = EnterpriseText,
     surface = CosmicSurface,
-    onSurface = StarlightWhite,
+    onSurface = EnterpriseText,
     surfaceVariant = CosmicElevated,
-    onSurfaceVariant = MoonstoneSilver,
+    onSurfaceVariant = EnterpriseMuted,
     outline = CosmicOutline,
     outlineVariant = CosmicBorder,
-    error = EclipseCoral
+    error = Color(0xFFFFB4A9),
+    onError = Color(0xFF690007),
+    errorContainer = Color(0xFF7F2223),
+    onErrorContainer = Color(0xFFFFDAD6)
 )
 
-private val CosmicLightColorScheme = lightColorScheme(
-    primary = Color(0xFF795400),
+internal val CosmicLightColorScheme = lightColorScheme(
+    primary = Color(0xFF006087),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFE7A6),
-    onPrimaryContainer = Color(0xFF352400),
-    secondary = Color(0xFF00617D),
+    primaryContainer = Color(0xFFC5EBFF),
+    onPrimaryContainer = Color(0xFF002D42),
+    secondary = Color(0xFF6249A2),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFC0EAF8),
-    onSecondaryContainer = Color(0xFF00384B),
-    tertiary = Color(0xFF15684F),
+    secondaryContainer = Color(0xFFE8DFFF),
+    onSecondaryContainer = Color(0xFF302052),
+    tertiary = Color(0xFF765A0F),
     onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFE8AA),
+    onTertiaryContainer = Color(0xFF382900),
     background = Color(0xFFF3F6FC),
     onBackground = Color(0xFF14213B),
     surface = Color(0xFFFFFFFF),
@@ -78,20 +89,23 @@ private val CosmicLightColorScheme = lightColorScheme(
     outline = Color(0xFF64748B),
     outlineVariant = Color(0xFFB1BED0),
     error = Color(0xFFB3261E),
-    onError = Color.White
+    onError = Color.White,
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002)
 )
 
 internal val LocalAppDarkTheme = staticCompositionLocalOf { true }
+internal val LocalCalculatorTheme = staticCompositionLocalOf { false }
 internal val LocalAppAnimations = staticCompositionLocalOf { true }
 internal val LocalAppHaptics = staticCompositionLocalOf { true }
 
 // Reference panels use restrained corners, but the calculator keeps its original shapes.
 private val ReferenceShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(18.dp)
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 val SeleniaShapes = Shapes(
@@ -110,14 +124,22 @@ fun ApplicationTheme(
     content: @Composable () -> Unit
 ) {
     val dark = mode.isDark(isSystemInDarkTheme())
+    val context = LocalContext.current
+    // The explicit Light and Dark modes retain the enterprise brand palette.
+    val scheme = when {
+        mode == AppearanceMode.SYSTEM && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dark -> CosmicDarkColorScheme
+        else -> CosmicLightColorScheme
+    }
     CompositionLocalProvider(
         LocalAppDarkTheme provides dark,
         LocalAppAnimations provides animationsEnabled,
         LocalAppHaptics provides hapticsEnabled
     ) {
         MaterialTheme(
-            colorScheme = if (dark) CosmicDarkColorScheme else CosmicLightColorScheme,
-            typography = Typography,
+            colorScheme = scheme,
+            typography = EnterpriseTypography,
             shapes = ReferenceShapes,
             content = content
         )
@@ -127,7 +149,7 @@ fun ApplicationTheme(
 /** Do not alter the calculator key colors or its original Material color roles. */
 @Composable
 fun CalculatorTheme(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalAppDarkTheme provides true) {
+    CompositionLocalProvider(LocalAppDarkTheme provides true, LocalCalculatorTheme provides true) {
         MaterialTheme(
             colorScheme = CalculatorDarkColorScheme,
             typography = Typography,

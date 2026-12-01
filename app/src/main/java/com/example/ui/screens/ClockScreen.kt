@@ -633,7 +633,8 @@ private fun AstronomicalAndWorldClockContent(
                     ) {
                         Text(
                             text = "Reloj Astronómico con Fase Lunar",
-                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.secondary
                         )
                         AssistChip(
@@ -697,7 +698,7 @@ private fun AstronomicalAndWorldClockContent(
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(208.dp)
+                                    .size(236.dp)
                                     .testTag("analog_astronomical_clock")
                             ) {
                                 AstronomicalAnalogClockCanvas(

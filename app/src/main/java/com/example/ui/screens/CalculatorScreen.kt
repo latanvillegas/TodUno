@@ -7,7 +7,7 @@ import com.example.ui.components.ReferenceConverter
 import com.example.ui.components.CosmicReferenceCard
 import com.example.ui.components.mainPanelItem
 import com.example.ui.components.sidePanelItem
-import com.example.ui.theme.CosmicBackground
+import com.example.ui.theme.CalculatorShellBackground
 import com.example.ui.theme.LocalAppHaptics
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -150,7 +150,7 @@ fun CalculatorScreen(
 ) {
     CalculatorTheme {
         Box(
-            modifier = modifier.fillMaxSize().background(CosmicBackground),
+            modifier = modifier.fillMaxSize().background(CalculatorShellBackground),
             contentAlignment = Alignment.TopCenter
         ) {
             ScientificCalculatorContent(

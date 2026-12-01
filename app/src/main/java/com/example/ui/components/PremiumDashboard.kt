@@ -24,6 +24,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.example.R
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalCalculatorTheme
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -118,8 +122,10 @@ internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Mod
     val colors = MaterialTheme.colorScheme
     val dark = LocalAppDarkTheme.current
     val shape = MaterialTheme.shapes.large
+    val calculator = LocalCalculatorTheme.current
     BoxWithConstraints(
-        modifier.fillMaxWidth().heightIn(min = 124.dp).clip(shape)
+        modifier.fillMaxWidth().heightIn(min = if (calculator) 124.dp else 132.dp)
+            .shadow(if (calculator) 0.dp else 3.dp, shape).clip(shape)
             .background(colors.surface).border(1.dp, colors.outlineVariant, shape)
     ) {
         val wide = maxWidth >= 600.dp && LocalDensity.current.fontScale <= 1.15f
@@ -141,8 +147,10 @@ internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Mod
             Modifier.fillMaxWidth(if (wide) .64f else 1f).padding(horizontal = 20.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            if (!calculator) Box(Modifier.size(34.dp, 4.dp).clip(MaterialTheme.shapes.small)
+                .background(Brush.horizontalGradient(listOf(colors.primary, colors.secondary))))
             Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
-                color = colors.onSurface)
+                color = colors.onSurface, modifier = Modifier.semantics { heading() })
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         }
     }
@@ -156,11 +164,16 @@ internal fun CosmicReferenceCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    val calculator = LocalCalculatorTheme.current
+    val dark = LocalAppDarkTheme.current
     Card(modifier = modifier, shape = shape, colors = colors,
+        elevation = CardDefaults.cardElevation(defaultElevation = if (calculator) 0.dp else 2.dp),
         border = BorderStroke(1.dp, scheme.outlineVariant)) {
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
-            scheme.surfaceVariant.copy(alpha = .35f), Color.Transparent
-        ))), content = content)
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(
+            if (calculator) listOf(scheme.surfaceVariant.copy(alpha = .35f), Color.Transparent)
+            else listOf(scheme.surfaceVariant.copy(alpha = if (dark) .72f else .38f),
+                scheme.surfaceVariant.copy(alpha = .12f), Color.Transparent)
+        )), content = content)
     }
 }
 
@@ -215,8 +228,10 @@ internal fun ReferenceTabs(labels: List<String>, selected: Int, tag: String, onS
                 label = { Text(label) },
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer),
+                    selectedContainerColor = if (LocalCalculatorTheme.current)
+                        MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = if (LocalCalculatorTheme.current)
+                        MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimaryContainer),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("${tag}_$index"))
         }
     }
