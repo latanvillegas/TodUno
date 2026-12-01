@@ -53,7 +53,7 @@ internal fun ReferenceConverter() {
     CosmicReferenceCard(Modifier.fillMaxWidth().testTag("reference_converter")) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Conversor de unidades", style = MaterialTheme.typography.titleLarge)
-            ReferenceTabs(listOf("Distancia", "Ángulo", "Tiempo", "Temperatura"), quantity.ordinal,
+            ReferenceTabs(ConversionQuantity.entries.map { it.label }, quantity.ordinal,
                 "converter_quantity") { index ->
                 val next = ConversionQuantity.entries[index]
                 val nextUnits = ReferenceUnit.entries.filter { it.quantity == next }

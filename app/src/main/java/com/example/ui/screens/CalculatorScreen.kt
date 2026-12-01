@@ -14,6 +14,9 @@ import androidx.compose.foundation.rememberScrollState
 import com.example.ui.components.PremiumDashboard
 import com.example.ui.components.PremiumSectionHeader
 import com.example.ui.components.fullWidthItem
+import com.example.ui.components.focusableMainPanelItem
+import com.example.ui.components.focusableSidePanelItem
+import com.example.ui.components.ReferenceRadixConverter
 import com.example.ui.theme.CalculatorTheme
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -214,14 +217,15 @@ private fun ScientificCalculatorContent(
         fullWidthItem("calculator_heading") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PremiumSectionHeader(stringResource(R.string.premium_calculator_title), stringResource(R.string.premium_calculator_subtitle))
-                ReferenceTabs(listOf("Científica", "Astronómica", "Conversor", "Historial"), referenceTab,
+                ReferenceTabs(listOf("Científica", "Astronómica", "Conversor", "Historial", "Programador"), referenceTab,
                     "calculator_reference_tab") { referenceTab = it }
             }
         }
         if (referenceTab == 1) fullWidthItem("astronomical_calculator") { ReferenceAstronomyTools(uiState) }
         if (referenceTab == 2) fullWidthItem("unit_converter") { ReferenceConverter() }
+        if (referenceTab == 4) fullWidthItem("radix_converter") { ReferenceRadixConverter() }
         // 1. Expression & Result Display Screen (tap result to copy)
-        if (referenceTab == 0) com.example.ui.components.focusableMainPanelItem("calc_controls", focused = !wideHistory) {
+        if (referenceTab == 0) focusableMainPanelItem("calc_controls", focused = !wideHistory) {
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(
                 colors = CardDefaults.cardColors(
@@ -511,7 +515,7 @@ private fun ScientificCalculatorContent(
         }
 
         // 4. Calculation History Tape
-        if (referenceTab == 3 || (referenceTab == 0 && wideHistory)) com.example.ui.components.focusableSidePanelItem("calc_history", focused = referenceTab == 3) {
+        if (referenceTab == 3 || (referenceTab == 0 && wideHistory)) focusableSidePanelItem("calc_history", focused = referenceTab == 3) {
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             CosmicReferenceCard(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -568,7 +572,7 @@ private fun ScientificCalculatorContent(
                                 shape = MaterialTheme.shapes.small,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable(role = Role.Button) { onUseHistoryItem(item) }
+                                    .clickable(role = Role.Button) { onUseHistoryItem(item); referenceTab = 0 }
                                     .testTag("history_item_${item.id}")
                             ) {
                                 Row(
