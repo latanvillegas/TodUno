@@ -710,8 +710,18 @@ object LunarAstronomer {
     fun getLunarInfo(date: SimpleDate): LunarDayInfo =
         lunarInfoCache.getOrCompute(date) { computeLunarInfoInternal(date) }
 
-    private fun computeLunarInfoInternal(date: SimpleDate): LunarDayInfo {
-        val jdUtcNoon = toJulianDay(date.year, date.month, date.day)
+    /** Geocentric truncated Meeus model at an arbitrary UTC instant (not observed data). */
+    fun ephemerisAt(jdUtc: Double): InstantEphemeris {
+        require(jdUtc.isFinite() && jdUtc >= toJulianDay(1800, 1, 1) - 0.5 && jdUtc < toJulianDay(2201, 1, 1) - 0.5)
+        val date = fromJulianDay(jdUtc)
+        return computeInstantEphemeris(jdUtc, date)
+    }
+
+    data class InstantEphemeris(val longitudeDeg: Double, val latitudeDeg: Double,
+        val distanceKm: Double, val angularDiameterArcmin: Double, val illuminationPercent: Double,
+        val phaseFraction: Double)
+
+    private fun computeInstantEphemeris(jdUtcNoon: Double, date: SimpleDate): InstantEphemeris {
         val approxYear = date.year + (date.month - 0.5) / 12.0
         val jde = jdUtcNoon + estimateDeltaTDays(approxYear)
 
@@ -789,7 +799,6 @@ object LunarAstronomer {
             23.210 * e2 * cosDeg(2.0 * d - 2.0 * m)
 
         val distanceKmDouble = 385000.56 + sigmaR
-        val distanceKm = distanceKmDouble.roundToInt()
 
         // Apparent angular diameter in arcminutes: 2 * arcsin(R_moon / Delta)
         val angularDiameterDeg = 2.0 * asin((MOON_MEAN_RADIUS_KM / distanceKmDouble).coerceIn(0.0, 1.0)) * RAD_TO_DEG
@@ -816,6 +825,19 @@ object LunarAstronomer {
         )
         val illumination = ((1.0 + cos(phaseAngleRad)) / 2.0 * 100.0).coerceIn(0.0, 100.0)
         val phaseFraction = (deltaLambda / 360.0).coerceIn(0.0, 1.0)
+
+        return InstantEphemeris(lambdaMoon, betaMoon, distanceKmDouble, angularDiameterArcmin, illumination, phaseFraction)
+    }
+
+    private fun computeLunarInfoInternal(date: SimpleDate): LunarDayInfo {
+        val jdUtcNoon = toJulianDay(date.year, date.month, date.day)
+        val ephemeris = computeInstantEphemeris(jdUtcNoon, date)
+        val lambdaMoon = ephemeris.longitudeDeg
+        val betaMoon = ephemeris.latitudeDeg
+        val distanceKm = ephemeris.distanceKm.roundToInt()
+        val angularDiameterArcmin = ephemeris.angularDiameterArcmin
+        val illumination = ephemeris.illuminationPercent
+        val phaseFraction = ephemeris.phaseFraction
 
         // Real ecliptic sector & degree within sector
         val zodiacIdx = (floor(lambdaMoon / 30.0).toInt()).coerceIn(0, 11)

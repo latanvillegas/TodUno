@@ -141,16 +141,30 @@ internal fun ReferenceObserverPosition(state: SeleniaUiState) {
     val latitude = ReferenceTools.parseNumber(latitudeRaw)?.takeIf { it in -90.0..90.0 }
     val longitude = ReferenceTools.parseNumber(longitudeRaw)?.takeIf { it in -180.0..180.0 }
     val info = state.selectedDayLunarInfo
+    var hour by rememberSaveable { mutableStateOf("12") }
+    val utcHour = hour.toIntOrNull()?.takeIf { it in 0..23 }
+    val dateSupported = info.date.year in 1801..2199
     val julianDay = LunarAstronomer.toJulianDay(info.date.year, info.date.month, info.date.day)
-    val position = if (latitude != null && longitude != null) {
-        val equatorial = ReferenceTools.equatorial(info.eclipticLongitudeDeg, info.eclipticLatitudeDeg, julianDay)
-        ObserverGeometry.horizontal(equatorial, info.distanceKm.toDouble(),
-            julianDay, latitude, longitude)
-    } else null
+    val epoch = utcHour?.let { ((julianDay + (it - 12) / 24.0 - 2440587.5) * 86400000.0).toLong() }
+    val position = if (dateSupported && epoch != null && latitude != null && longitude != null)
+        com.example.domain.LunarLocalEvents.horizontalAt(epoch, latitude, longitude) else null
+    val events by androidx.compose.runtime.key(info.date, latitude, longitude) {
+        androidx.compose.runtime.produceState<com.example.domain.LunarLocalEvents.Events?>(null) {
+            value = if (dateSupported && latitude != null && longitude != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val utcNoon = ((julianDay - 2440587.5) * 86400000.0).toLong()
+                val day = com.example.domain.SolarDayEvents.civilDay(utcNoon, java.util.TimeZone.getTimeZone("UTC"))
+                com.example.domain.LunarLocalEvents.calculate(day, latitude, longitude)
+            } else null
+        }
+    }
     CosmicReferenceCard(Modifier.fillMaxWidth().testTag("reference_observer_position")) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Posición lunar local", style = MaterialTheme.typography.titleLarge)
-            Text(info.date.formatSpanishLong() + " · 12:00 UTC", color = MaterialTheme.colorScheme.secondary)
+            Text(info.date.formatSpanishLong() + " · UTC", color = MaterialTheme.colorScheme.secondary)
+            OutlinedTextField(hour, { if (it.length <= 2) hour = it }, singleLine = true,
+                label = { Text("Hora UTC (0–23)") }, isError = utcHour == null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth().testTag("observer_hour_utc"))
             Text("Introduce tus coordenadas en grados decimales. Norte y este positivos; sur y oeste negativos.",
                 style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(value = latitudeRaw,
@@ -181,6 +195,14 @@ internal fun ReferenceObserverPosition(state: SeleniaUiState) {
                 Text("Introduce coordenadas válidas para calcular la posición.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            events?.let { crossings ->
+                val fmt = java.text.SimpleDateFormat("HH:mm 'UTC'", Locale.US).apply {
+                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                }
+                Text("Salida geométrica: " + (crossings.riseMillis?.let { fmt.format(java.util.Date(it)) } ?: "Sin cruce detectado"))
+                Text("Puesta geométrica: " + (crossings.setMillis?.let { fmt.format(java.util.Date(it)) } ?: "Sin cruce detectado"))
+            }
+            if (!dateSupported) Text("Efemérides por hora: intervalo 1801–2199.", color = MaterialTheme.colorScheme.error)
             Text("Estimación topocéntrica a altura cero. Azimut desde el norte verdadero. Sin refracción, relieve ni predicción de visibilidad real.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = { latitudeRaw = ""; longitudeRaw = "" }) { Text("Borrar coordenadas") }

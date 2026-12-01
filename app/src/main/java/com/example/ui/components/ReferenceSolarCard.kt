@@ -32,7 +32,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private data class SolarCalculation(val complete: Boolean = false, val events: SolarDayEvents.Events? = null)
+private data class SolarCalculation(val complete: Boolean = false, val events: SolarDayEvents.Events? = null,
+    val twilight: List<SolarDayEvents.Events?> = emptyList())
 
 @Composable
 internal fun ReferenceSolarCard(minuteEpochProvider: () -> Long, zoneId: String, is24Hour: Boolean) {
@@ -48,10 +49,10 @@ internal fun ReferenceSolarCard(minuteEpochProvider: () -> Long, zoneId: String,
     val lunarInfo = remember(day.date) { LunarAstronomer.getLunarInfo(day.date) }
     val calculation by key(day, latitude, longitude) {
         produceState(initialValue = SolarCalculation()) {
-            val result = if (latitude != null && longitude != null) {
-                withContext(Dispatchers.Default) { SolarDayEvents.calculate(day, latitude, longitude) }
-            } else null
-            value = SolarCalculation(complete = true, events = result)
+            value = if (latitude != null && longitude != null) withContext(Dispatchers.Default) {
+                SolarCalculation(true, SolarDayEvents.calculate(day, latitude, longitude),
+                    listOf(-6.0, -12.0, -18.0).map { SolarDayEvents.calculate(day, latitude, longitude, it) })
+            } else SolarCalculation(complete = true)
         }
     }
     val events = calculation.events
@@ -80,6 +81,16 @@ internal fun ReferenceSolarCard(minuteEpochProvider: () -> Long, zoneId: String,
                     Text("Atardecer", style = MaterialTheme.typography.labelLarge)
                     Text(format(events?.sunsetMillis), style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("solar_sunset"))
+                }
+            }
+            if (events != null) {
+                listOf("Civil (−6°)", "Náutico (−12°)", "Astronómico (−18°)").forEachIndexed { index, label ->
+                    val crossing = calculation.twilight.getOrNull(index)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        Text(format(crossing?.sunriseMillis) + " / " + format(crossing?.sunsetMillis),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
             Text(lunarInfo.phaseType.spanishName + " · " +
