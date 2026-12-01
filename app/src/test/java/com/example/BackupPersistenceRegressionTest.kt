@@ -66,6 +66,48 @@ class BackupPersistenceRegressionTest {
     }.toString()
 
     @Test
+    fun memoryAndTimerSnapshotSurviveBackupWithoutAutoStarting() = runBlocking {
+        val prefs = context.getSharedPreferences("toduno_parallel_timers", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            repo.changeScientificMemory(12.5)
+            repo.changeScientificMemory(-2.0)
+            val id = UUID.randomUUID().toString()
+            val timer = JSONObject().put("id", id).put("label", "Cocina").put("durationMs", 60000).put("remainingMs", 21000)
+            val input = JSONObject(backup()).put("parallelTimers", JSONArray().put(timer)).toString()
+            repo.importBackupJson(input)
+            val exported = JSONObject(repo.exportBackupJson())
+            assertEquals(10.5, exported.getJSONObject("settings").getDouble("scientificMemory"), 0.0)
+            assertEquals(21000L, exported.getJSONArray("parallelTimers").getJSONObject(0).getLong("remainingMs"))
+            assertTrue(com.example.notifications.ParallelTimerStore.state.value.rows.none { it.running })
+            repo.importBackupJson(input)
+            assertEquals(1, JSONObject(repo.exportBackupJson()).getJSONArray("parallelTimers").length())
+            repo.changeScientificMemory(null)
+            repo.importBackupJson(exported.toString())
+            assertEquals(10.5, repo.getPersistedSettingsSnapshot().scientificMemory, 0.0)
+        } finally { prefs.edit().clear().commit(); db.close() }
+    }
+
+    @Test
+    fun seriesUpdatesAreTransactionalAndKeepUnrelatedNotes() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val dao = db.seleniaDao()
+            val repo = SeleniaRepository(context, dao, TestPreferences())
+            val dates = listOf(com.example.domain.SimpleDate(2026, 12, 1), com.example.domain.SimpleDate(2026, 12, 8))
+            assertEquals(2, repo.createAgendaRepetitions(dates, "Serie", "Personal"))
+            dao.insertNote(note("Independiente", "Personal"))
+            val id = dao.getAllNotesSnapshot().first { it.seriesId != null }.seriesId!!
+            assertEquals(2, repo.changeAgendaSeries(id, "Renombrada").size)
+            assertTrue(dao.getSeries(id).all { it.title == "Renombrada" })
+            assertEquals(2, repo.changeAgendaSeries(id, null).size)
+            assertEquals(1, dao.getAllNotesSnapshot().size)
+        } finally { db.close() }
+    }
+
+    @Test
     fun distinctNotesAndCalculationsWithDelimiterCharactersArePreserved() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
         try {

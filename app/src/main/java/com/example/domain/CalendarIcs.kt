@@ -137,10 +137,11 @@ object CalendarIcs {
         }.format(Date(now))
         val lines = mutableListOf("BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//TodUno//Local Agenda//ES", "CALSCALE:GREGORIAN")
         val grouped = events.filter { it.seriesId != null }.groupBy { it.seriesId }
+        val rules = grouped.mapValues { (_, rows) -> inferredRule(rows) }
         val emitted = HashSet<String>()
         events.forEach { original ->
             val rows = original.seriesId?.let { grouped[it] }.orEmpty()
-            val rule = inferredRule(rows)
+            val rule = original.seriesId?.let { rules[it] }
             if (rule != null && !emitted.add(requireNotNull(original.seriesId))) return@forEach
             val event = if (rule == null) original else rows.minBy { it.date.storageKey }
             require(validDate(dateString(event.date)) != null && event.title.isNotBlank() && event.title.length <= 240)
