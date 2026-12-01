@@ -196,6 +196,15 @@ class SeleniaRepository(
         }
     }
 
+    suspend fun createAgendaRepetitions(dates: List<SimpleDate>, title: String, category: String): Int {
+        require(dates.size in 1..366 && title.isNotBlank() && title.length <= 240 && category.length in 1..48)
+        val rows = dates.map { date ->
+            CalendarNoteEntity(dateKey = date.storageKey, year = date.year, month = date.month,
+                day = date.day, title = title, category = category, reminderEnabled = false)
+        }
+        return dao.mergeBackupRecords(rows, emptyList()).notesImported
+    }
+
     suspend fun importCalendarEvents(events: List<com.example.domain.CalendarIcs.Event>): Int {
         require(events.size <= 2000)
         val rows = events.map { event ->

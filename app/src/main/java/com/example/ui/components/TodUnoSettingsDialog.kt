@@ -305,6 +305,8 @@ private fun TodUnoAboutContent() {
             modifier = Modifier.testTag("about_credits"))
         Text(stringResource(R.string.about_credits_owner))
         Text(stringResource(R.string.about_credits_stack), style = MaterialTheme.typography.bodySmall)
+        Text("Astronomy Engine v2.1.19 · Don Cross · MIT", style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { openLink("https://github.com/cosinekitty/astronomy") }) { Text("Código y licencia de Astronomy Engine") }
         TextButton(onClick = { openLink("https://developer.android.com/jetpack/androidx") }) {
             Text(stringResource(R.string.about_credits_androidx))
         }

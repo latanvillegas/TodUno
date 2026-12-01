@@ -64,6 +64,12 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".widget.TodUnoClockWidgetProvider"
+            android:exported="true" android:label="@string/widget_clock_title">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/toduno_clock_widget_info" />
+        </receiver>
+
         <receiver
             android:name=".widget.SeleniaMoonWidgetProvider"
             android:exported="true"

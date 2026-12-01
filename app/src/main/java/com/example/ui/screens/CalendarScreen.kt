@@ -155,7 +155,8 @@ fun CalendarScreen(
     onExportBackupJson: ((String) -> Unit) -> Unit = {},
     onImportBackupJson: (String) -> Unit = {},
     onDismissBackupMessage: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCreateRepetitions: ((SimpleDate, String, com.example.domain.AgendaRecurrence.Frequency, Int, (String) -> Unit) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -495,6 +496,9 @@ fun CalendarScreen(
             }
 
             // 3. Personal Notes & Agenda for Selected Day (Create, Edit, Custom HH:mm Reminder & Search All)
+            if (referenceTab == 3 && onCreateRepetitions != null) fullWidthItem("agenda_repetitions") {
+                com.example.ui.components.AgendaRepetitionPanel(uiState.selectedDate, onCreateRepetitions)
+            }
             if (referenceTab == 3) fullWidthItem("focused_date_summary") { ReferenceSelectedDate(uiState, onJumpToToday) }
             if (referenceTab == 0 || referenceTab == 3) focusableSidePanelItem("notes_card", focused = referenceTab == 3) {
               Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

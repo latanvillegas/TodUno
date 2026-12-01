@@ -1032,6 +1032,22 @@ class SeleniaViewModel(
         }
     }
 
+    fun createAgendaRepetitions(date: SimpleDate, title: String, frequency: com.example.domain.AgendaRecurrence.Frequency,
+        count: Int, onComplete: (String) -> Unit) {
+        val repo = repository
+        if (repo == null) { onComplete("Almacenamiento local no disponible."); return }
+        viewModelScope.launch {
+            try {
+                val added = withContext(Dispatchers.IO) {
+                    val dates = com.example.domain.AgendaRecurrence.dates(date, frequency, count)
+                    repo.createAgendaRepetitions(dates, title.trim(), "Personal")
+                }
+                onComplete("$added eventos guardados; ${count - added} duplicados omitidos.")
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { onComplete("No se pudo crear la repetición.") }
+        }
+    }
+
     fun importCalendarIcs(raw: String) {
         val repo = repository ?: return
         viewModelScope.launch {
