@@ -61,10 +61,17 @@ object CalendarIcs {
         return Stamp(day, clock, zone)
     }
     private fun instant(date: SimpleDate, clock: String, zone: String): Long {
+        val local = dateString(date) + "T" + clock
+        val tz = TimeZone.getTimeZone(zone)
         val fmt = SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.US).apply {
-            isLenient = false; timeZone = TimeZone.getTimeZone(zone)
+            isLenient = false; timeZone = TimeZone.getTimeZone("UTC")
         }
-        return requireNotNull(fmt.parse(dateString(date) + "T" + clock)).time
+        val naive = requireNotNull(fmt.parse(local)).time
+        fmt.timeZone = tz
+        // RFC 5545 selects the first occurrence of a repeated wall time.
+        val offsets = listOf(-86400000L, 0L, 86400000L).map { tz.getOffset(naive + it) }.distinct()
+        return offsets.map { naive - it }.filter { fmt.format(Date(it)) == local }.minOrNull()
+            ?: error("Hora local inexistente")
     }
     private fun stampLine(property: String, date: SimpleDate, clock: String?, zone: String?): String {
         if (clock == null) return "$property;VALUE=DATE:" + dateString(date)
@@ -98,13 +105,44 @@ object CalendarIcs {
             i += Character.charCount(cp)
         }
     }
+    private fun inferredRule(rows: List<Event>): String? {
+        if (rows.size !in 2..366) return null
+        val sorted = rows.sortedBy { it.date.storageKey }
+        val first = sorted.first()
+        if (first.zone != null && first.zone != "UTC") return null
+        if (sorted.any { it.copy(date = first.date) != first }) return null
+        val dates = sorted.map { it.date }
+        val second = dates[1]
+        val days = LunarAstronomer.daysBetween(first.date, second)
+        val months = (second.year - first.date.year) * 12 + second.month - first.date.month
+        val candidates = buildList {
+            if (days > 0 && days % 7 == 0) add(AgendaRecurrence.Frequency.WEEKLY to days / 7)
+            if (months > 0) {
+                // Monthly skipped dates may make the first interval appear larger than the rule.
+                for (i in 1..minOf(months, 366)) add(AgendaRecurrence.Frequency.MONTHLY to i)
+            }
+            if (days > 0) add(AgendaRecurrence.Frequency.DAILY to days)
+        }
+        for ((frequency, interval) in candidates) {
+            if (interval !in 1..366) continue
+            val expanded = runCatching { AgendaRecurrence.dates(first.date, frequency, rows.size, interval) }.getOrNull()
+            if (expanded == dates) return "FREQ=$frequency;COUNT=${rows.size};INTERVAL=$interval"
+        }
+        return null
+    }
     fun export(events: List<Event>, now: Long = System.currentTimeMillis()): String {
         require(events.size <= MAX_EVENTS)
         val stamp = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }.format(Date(now))
         val lines = mutableListOf("BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//TodUno//Local Agenda//ES", "CALSCALE:GREGORIAN")
-        events.forEach { event ->
+        val grouped = events.filter { it.seriesId != null }.groupBy { it.seriesId }
+        val emitted = HashSet<String>()
+        events.forEach { original ->
+            val rows = original.seriesId?.let { grouped[it] }.orEmpty()
+            val rule = inferredRule(rows)
+            if (rule != null && !emitted.add(requireNotNull(original.seriesId))) return@forEach
+            val event = if (rule == null) original else rows.minBy { it.date.storageKey }
             require(validDate(dateString(event.date)) != null && event.title.isNotBlank() && event.title.length <= 240)
             require(validMetadata(event.startTime, event.endTime, event.zone, event.seriesId))
             val uid = UUID.nameUUIDFromBytes((event.date.storageKey + "\u0000" + event.title + "\u0000" +
@@ -113,6 +151,13 @@ object CalendarIcs {
                 stampLine("DTSTART", event.date, event.startTime, event.zone), "SUMMARY:" + encode(event.title))
             event.endTime?.let { lines += stampLine("DTEND", event.date, it, event.zone) }
             event.seriesId?.let { lines += "X-TODUNO-SERIES:$it" }
+            if (rule != null) lines += "RRULE:$rule"
+            if (event.zone != null && event.zone != "UTC" && event.startTime != null) {
+                // Export interoperable UTC instants plus verified TodUno round-trip metadata.
+                lines += "X-TODUNO-ZONE:" + event.zone
+                lines += "X-TODUNO-START:" + dateString(event.date) + "T" + event.startTime
+                event.endTime?.let { lines += "X-TODUNO-END:" + dateString(event.date) + "T" + it }
+            }
             lines += "END:VEVENT"
         }
         lines += "END:VCALENDAR"
@@ -140,6 +185,9 @@ object CalendarIcs {
         var rule: String? = null
         var uid: String? = null
         var series: String? = null
+        var originalZone: String? = null
+        var originalStart: String? = null
+        var originalEnd: String? = null
         var title: String? = null
         for (line in nonblank) {
             val split = line.indexOf(':')
@@ -150,12 +198,28 @@ object CalendarIcs {
             val property = key.substringBefore(';')
             if (key == "BEGIN" && value.equals("VEVENT", true)) {
                 require(!inEvent)
-                inEvent = true; nested = 0; unsupported = false; start = null; end = null; title = null; rule = null; uid = null; series = null
+                inEvent = true; nested = 0; unsupported = false; start = null; end = null; title = null; rule = null; uid = null; series = null; originalZone = null; originalStart = null; originalEnd = null
                 continue
             }
             if (!inEvent) continue
             if (key == "END" && value.equals("VEVENT", true)) {
                 require(nested == 0)
+                val zone = originalZone
+                if (zone != null && zone in zones && rule == null) {
+                    val localStart = originalStart?.let { stamp("DTSTART;TZID=$zone", it) }
+                    val localEnd = originalEnd?.let { stamp("DTEND;TZID=$zone", it) }
+                    fun matches(local: Stamp?, utc: Stamp?): Boolean {
+                        if (local == null || utc == null) return local == null && utc == null
+                        val lc = local.clock ?: return false
+                        val uc = utc.clock ?: return false
+                        return utc.zone == "UTC" && runCatching {
+                            instant(local.date, lc, zone) == instant(utc.date, uc, "UTC")
+                        }.getOrDefault(false)
+                    }
+                    if (localStart != null && matches(localStart, start) && matches(localEnd, end)) {
+                        start = localStart; end = localEnd
+                    }
+                }
                 val first = start
                 val summary = title?.trim()
                 val finish = end
@@ -190,6 +254,9 @@ object CalendarIcs {
                 "RRULE" -> { if (rule != null) unsupported = true; rule = value }
                 "UID" -> uid = value.takeIf { it.length in 1..512 }
                 "X-TODUNO-SERIES" -> series = value
+                "X-TODUNO-ZONE" -> originalZone = value
+                "X-TODUNO-START" -> originalStart = value
+                "X-TODUNO-END" -> originalEnd = value
                 "RDATE", "EXDATE", "RECURRENCE-ID", "DURATION" -> unsupported = true
             }
         }

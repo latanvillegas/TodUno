@@ -2,7 +2,7 @@ package com.example.domain
 
 import io.github.cosinekitty.astronomy.*
 
-/** Astronomy Engine v2.1.19; no network, zero elevation, model-based observations only. */
+/** Astronomy Engine v2.1.19; no network, user-supplied elevation, model-based observations only. */
 object LocalAstronomy {
     data class Planet(val name: String, val altitude: Double, val azimuth: Double, val distanceAu: Double)
     data class LocalEclipse(val kind: String, val peak: String, val detail: String, val peakAltitude: Double, val peakAzimuth: Double)

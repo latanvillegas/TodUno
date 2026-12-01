@@ -212,13 +212,15 @@ class BackupPersistenceRegressionTest {
                 legacy.version = 3
             }
             val db = Room.databaseBuilder(context, SeleniaDatabase::class.java, name)
-                .addMigrations(SeleniaDatabase.MIGRATION_3_4).build()
+                .addMigrations(SeleniaDatabase.MIGRATION_3_4, SeleniaDatabase.MIGRATION_4_5).build()
             try {
                 val saved = db.seleniaDao().getAllNotesSnapshot().single()
                 assertEquals(7L, saved.id)
                 assertEquals("Existing note", saved.title)
                 assertEquals(123L, saved.createdAt)
                 assertTrue(saved.reminderEnabled)
+                assertEquals(null, saved.seriesId)
+                assertEquals(null, saved.eventStart)
                 assertEquals(9, saved.reminderHour)
                 assertEquals(0, saved.reminderMinute)
                 val calculation = db.seleniaDao().getAllHistorySnapshot().single()
