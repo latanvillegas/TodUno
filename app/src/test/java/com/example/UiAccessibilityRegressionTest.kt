@@ -15,6 +15,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.example.ui.SeleniaViewModel
 import com.example.ui.theme.ApplicationTheme
+import com.example.ui.theme.CalculatorTheme
+import com.example.ui.theme.LocalEnterpriseRgb
+import com.example.ui.theme.LocalCalculatorTheme
+import com.example.ui.theme.LunarGold
+import com.example.domain.AppearanceMode
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import org.junit.Assert.assertFalse
 import org.junit.After
 import org.junit.Rule
@@ -33,6 +41,24 @@ class UiAccessibilityRegressionTest {
 
     @After
     fun closeHost() = host.close()
+
+    @Test
+    fun calculatorRetainsLegacyPrimaryAndDisablesEnterpriseRgb() {
+        host.setContent {
+            ApplicationTheme(mode = AppearanceMode.DARK) {
+                Column {
+                    Text(if (LocalEnterpriseRgb.current) "enterprise_rgb_on" else "enterprise_rgb_off")
+                    CalculatorTheme {
+                        Text(if (!LocalEnterpriseRgb.current && LocalCalculatorTheme.current &&
+                            MaterialTheme.colorScheme.primary == LunarGold)
+                            "calculator_isolated" else "calculator_palette_changed")
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("enterprise_rgb_on").assertIsDisplayed()
+        compose.onNodeWithText("calculator_isolated").assertIsDisplayed()
+    }
 
     @Test
     fun settingsControlExistingStateAndAboutShowsActualVersion() {
