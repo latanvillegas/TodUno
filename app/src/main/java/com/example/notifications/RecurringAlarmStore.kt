@@ -117,6 +117,11 @@ internal object RecurringAlarmStore {
     private fun intent(context: Context) = Intent(context, RecurringAlarmReceiver::class.java)
         .setAction(ACTION)
 
+    fun canScheduleExactly(context: Context): Boolean {
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+        return Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms()
+    }
+
     private fun schedule(context: Context, rows: List<Entry>) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val next = rows.filter { it.enabled && it.nextMillis > 0 }.minOfOrNull { it.nextMillis }
@@ -127,7 +132,16 @@ internal object RecurringAlarmStore {
         } else {
             val pending = PendingIntent.getBroadcast(context, REQUEST, intent(context),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
+            if (canScheduleExactly(context)) {
+                try {
+                    val show = PendingIntent.getActivity(context, REQUEST + 1,
+                        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(next, show), pending)
+                } catch (_: SecurityException) {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
+                }
+            } else alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
         }
     }
 
@@ -236,7 +250,8 @@ class RecurringAlarmReceiver : BroadcastReceiver() {
             try {
                 when (action) {
                     Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
-                    Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED ->
+                    Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED,
+                    AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED ->
                         RecurringAlarmStore.reconcile(app, recompute = true)
                     else -> RecurringAlarmStore.receive(app, action)
                 }

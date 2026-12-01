@@ -13,8 +13,8 @@ class PremiumAppearanceTest {
     }
 
     @Test fun stableNamesAndLegacyFallback() {
-        assertEquals(AppearanceMode.DARK, AppearanceMode.fromStored(null))
-        assertEquals(AppearanceMode.DARK, AppearanceMode.fromStored("unknown"))
+        assertEquals(AppearanceMode.SYSTEM, AppearanceMode.fromStored(null))
+        assertEquals(AppearanceMode.SYSTEM, AppearanceMode.fromStored("unknown"))
         for (mode in AppearanceMode.entries) assertEquals(mode, AppearanceMode.fromStored(mode.name))
     }
 }

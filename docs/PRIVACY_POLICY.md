@@ -8,6 +8,7 @@ TodUno es una aplicación Android para consultar un calendario lunar, observar f
 
 - Las notas del calendario y sus recordatorios se guardan localmente mediante una base de datos Room.
 - El historial de la calculadora, los husos horarios seleccionados y las preferencias se guardan en el dispositivo.
+- Los temporizadores adicionales guardan nombres y vencimientos localmente; el respaldo JSON incluye duración y tiempo restante y restaura los temporizadores pausados.
 - Las alarmas recurrentes del reloj guardan sus horas, días, estado y próxima ejecución en preferencias locales independientes. Se pueden eliminar desde el reloj. Se incluyen en la exportación JSON manual, sin la fecha absoluta de la próxima ejecución; no se incluyen en las reglas actuales de transferencia entre dispositivos.
 - Las coordenadas manuales del observatorio y del reloj se usan para cálculos locales y se conservan temporalmente en el estado de la interfaz; no se envían a servidores ni se añaden a la base de datos.
 - La aplicación puede generar un archivo JSON cuando el usuario elige exportar una copia de sus datos. El usuario decide dónde guardar o compartir dicho archivo mediante el selector de archivos de Android.
@@ -18,6 +19,7 @@ La versión Android documentada no declara el permiso `android.permission.INTERN
 
 ## Permisos
 
+- **Alarmas exactas:** acceso especial opcional para programar los avisos semanales a la hora elegida; si se deniega se usa programación aproximada.
 - **Notificaciones:** avisos de temporizador, notas, alarmas recurrentes y eventos lunares, previa autorización del usuario cuando Android lo exige.
 - **Vibración:** avisos del temporizador y notificaciones.
 - **Inicio del dispositivo:** reprogramar recordatorios después de reiniciar.
@@ -37,3 +39,5 @@ Las notas, historial y preferencias permanecen en el dispositivo mientras la apl
 Para dudas o solicitudes relativas a esta política, abre una incidencia en el [repositorio del proyecto](https://github.com/latanvillegas/TodUno/issues).
 
 **Antes de distribuir en una tienda:** el editor debe validar esta política frente al APK final y facilitar un contacto de soporte que cumpla las exigencias de la tienda. Si se integran anuncios, analítica, servicios online o nuevas categorías de datos, esta política debe actualizarse antes de publicar.
+
+La consulta meteorológica es opcional: solo al pulsar el enlace se abre el navegador externo con coordenadas manuales. TodUno no realiza solicitudes de red; permite importar un JSON de pronóstico seleccionado por el usuario. El proveedor externo aplica sus propios términos. El perfil del horizonte es manual, no se obtiene GPS ni se consulta un servicio de relieve.

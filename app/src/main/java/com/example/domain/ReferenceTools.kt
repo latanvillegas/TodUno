@@ -6,7 +6,11 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class ConversionQuantity { LENGTH, ANGLE, TIME, TEMPERATURE }
+enum class ConversionQuantity(val label: String) {
+    LENGTH("Distancia"), ANGLE("Ángulo"), TIME("Tiempo"), TEMPERATURE("Temperatura"),
+    MASS("Masa"), ENERGY("Energía"), PRESSURE("Presión"), POWER("Potencia"),
+    STORAGE("Datos"), VOLTAGE("Tensión"), CURRENT("Corriente"), RESISTANCE("Resistencia"), SPEED("Velocidad")
+}
 
 /** Linear units use SI factors; temperatures are affine and checked against absolute zero. */
 enum class ReferenceUnit(val quantity: ConversionQuantity, val symbol: String,
@@ -26,7 +30,42 @@ enum class ReferenceUnit(val quantity: ConversionQuantity, val symbol: String,
     DAY(ConversionQuantity.TIME, "d", 86400.0),
     CELSIUS(ConversionQuantity.TEMPERATURE, "°C", 1.0, 273.15),
     FAHRENHEIT(ConversionQuantity.TEMPERATURE, "°F", 5.0 / 9.0, 273.15 - 32.0 * 5.0 / 9.0),
-    KELVIN(ConversionQuantity.TEMPERATURE, "K", 1.0)
+    KELVIN(ConversionQuantity.TEMPERATURE, "K", 1.0),
+    KILOGRAM(ConversionQuantity.MASS, "kg", 1.0),
+    GRAM(ConversionQuantity.MASS, "g", 0.001),
+    POUND(ConversionQuantity.MASS, "lb", 0.45359237),
+    JOULE(ConversionQuantity.ENERGY, "J", 1.0),
+    KILOJOULE(ConversionQuantity.ENERGY, "kJ", 1000.0),
+    WATT_HOUR(ConversionQuantity.ENERGY, "Wh", 3600.0),
+    KILOWATT_HOUR(ConversionQuantity.ENERGY, "kWh", 3600000.0),
+    PASCAL(ConversionQuantity.PRESSURE, "Pa", 1.0),
+    KILOPASCAL(ConversionQuantity.PRESSURE, "kPa", 1000.0),
+    BAR(ConversionQuantity.PRESSURE, "bar", 100000.0),
+    ATMOSPHERE(ConversionQuantity.PRESSURE, "atm", 101325.0),
+    WATT(ConversionQuantity.POWER, "W", 1.0),
+    KILOWATT(ConversionQuantity.POWER, "kW", 1000.0),
+    MEGAWATT(ConversionQuantity.POWER, "MW", 1000000.0),
+    BYTE(ConversionQuantity.STORAGE, "B", 1.0),
+    BIT(ConversionQuantity.STORAGE, "bit", 0.125),
+    KILOBYTE(ConversionQuantity.STORAGE, "kB", 1000.0),
+    MEGABYTE(ConversionQuantity.STORAGE, "MB", 1000000.0),
+    GIGABYTE(ConversionQuantity.STORAGE, "GB", 1000000000.0),
+    KIBIBYTE(ConversionQuantity.STORAGE, "KiB", 1024.0),
+    MEBIBYTE(ConversionQuantity.STORAGE, "MiB", 1048576.0),
+    GIBIBYTE(ConversionQuantity.STORAGE, "GiB", 1073741824.0),
+    VOLT(ConversionQuantity.VOLTAGE, "V", 1.0),
+    MILLIVOLT(ConversionQuantity.VOLTAGE, "mV", 0.001),
+    KILOVOLT(ConversionQuantity.VOLTAGE, "kV", 1000.0),
+    AMPERE(ConversionQuantity.CURRENT, "A", 1.0),
+    MILLIAMPERE(ConversionQuantity.CURRENT, "mA", 0.001),
+    MICROAMPERE(ConversionQuantity.CURRENT, "µA", 0.000001),
+    OHM(ConversionQuantity.RESISTANCE, "Ω", 1.0),
+    KILOOHM(ConversionQuantity.RESISTANCE, "kΩ", 1000.0),
+    MEGAOHM(ConversionQuantity.RESISTANCE, "MΩ", 1000000.0),
+    METRE_PER_SECOND(ConversionQuantity.SPEED, "m/s", 1.0),
+    KILOMETRE_PER_HOUR(ConversionQuantity.SPEED, "km/h", 1.0 / 3.6),
+    MILE_PER_HOUR(ConversionQuantity.SPEED, "mph", 0.44704),
+    KNOT(ConversionQuantity.SPEED, "kn", 1852.0 / 3600.0)
 }
 
 object ReferenceTools {

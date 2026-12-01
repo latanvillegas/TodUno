@@ -72,9 +72,9 @@ internal fun referencePanelCount(widthDp: Float, fontScale: Float): Int =
 internal fun PremiumDashboard(
     modifier: Modifier = Modifier,
     tag: String? = null,
-    horizontalPadding: Dp = 16.dp,
-    verticalPadding: Dp = 12.dp,
-    spacing: Dp = 16.dp,
+    horizontalPadding: Dp = 8.dp,
+    verticalPadding: Dp = 6.dp,
+    spacing: Dp = 8.dp,
     allowTwoPane: Boolean = true,
     referencePanels: Boolean = false,
     content: LazyGridScope.() -> Unit
@@ -83,7 +83,7 @@ internal fun PremiumDashboard(
         val fontScale = LocalDensity.current.fontScale
         val columns = if (referencePanels && allowTwoPane) referencePanelCount(maxWidth.value, fontScale)
             else dashboardColumnCount(maxWidth.value, fontScale, allowTwoPane)
-        val width = if (columns > 1) 1440.dp else 760.dp
+        val width = maxWidth
         val densePanels = referencePanels && columns == 5 && maxWidth < 840.dp
         val panelPadding = if (densePanels) minOf(horizontalPadding, 8.dp) else horizontalPadding
         val panelGap = if (densePanels) minOf(spacing, 8.dp) else spacing
@@ -119,45 +119,15 @@ internal fun LazyGridScope.focusableMainPanelItem(key: String, focused: Boolean,
     item(key = key, span = { GridItemSpan(if (!focused && maxLineSpan == 5) 3 else maxLineSpan) }) { content() }
 }
 
-/** Artwork is cropped from the owner-supplied mockup; never used as data. */
+/** Compact section heading; no background artwork. */
 @Composable
 internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val dark = LocalAppDarkTheme.current
-    val shape = MaterialTheme.shapes.large
-    val calculator = LocalCalculatorTheme.current
-    val frame = enterpriseRgbBorder(!calculator)
-    val accent = enterpriseRgbAccent()
-    BoxWithConstraints(
-        modifier.fillMaxWidth().heightIn(min = if (calculator) 124.dp else 132.dp)
-            .shadow(if (calculator) 0.dp else 3.dp, shape).clip(shape)
-            .background(colors.surface).border(frame, shape)
-    ) {
-        val wide = maxWidth >= 600.dp && LocalDensity.current.fontScale <= 1.15f
-        Image(
-            painter = painterResource(R.drawable.cosmic_reference_hero),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.align(Alignment.CenterEnd).fillMaxWidth(if (wide) .52f else 1f)
-                .height(if (wide) 156.dp else 140.dp)
-        )
-        Box(Modifier.matchParentSize().background(
-            if (dark) Brush.horizontalGradient(listOf(
-                colors.background, colors.background.copy(alpha = if (wide) .86f else .96f),
-                colors.background.copy(alpha = if (wide) .10f else .76f)
-            )) else Brush.horizontalGradient(listOf(colors.surface, colors.surface.copy(alpha = .97f),
-                colors.surface.copy(alpha = if (wide) .50f else .90f)))
-        ))
-        Column(
-            Modifier.fillMaxWidth(if (wide) .64f else 1f).padding(horizontal = 20.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            if (!calculator) Box(Modifier.size(34.dp, 4.dp).clip(MaterialTheme.shapes.small)
-                .background(accent))
-            Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
-                color = colors.onSurface, modifier = Modifier.semantics { heading() })
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-        }
+    Column(modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+            color = colors.onSurface, modifier = Modifier.semantics { heading() })
+        Text(subtitle, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
     }
 }
 
@@ -169,25 +139,17 @@ internal fun CosmicReferenceCard(
     rgbHighlight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val calculator = LocalCalculatorTheme.current
-    val dark = LocalAppDarkTheme.current
     Card(modifier = modifier, shape = shape, colors = colors,
-        elevation = CardDefaults.cardElevation(defaultElevation = if (calculator) 0.dp else 2.dp),
-        border = enterpriseRgbBorder(rgbHighlight)) {
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(
-            if (calculator) listOf(scheme.surfaceVariant.copy(alpha = .35f), Color.Transparent)
-            else listOf(scheme.surfaceVariant.copy(alpha = if (dark) .72f else .38f),
-                scheme.surfaceVariant.copy(alpha = .12f), Color.Transparent)
-        )), content = content)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
+        Column(Modifier.fillMaxWidth(), content = content)
     }
 }
 
 @Composable
 internal fun AdaptiveHeroPair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 520.dp && LocalDensity.current.fontScale <= 1.15f) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp),
+        if (maxWidth >= 340.dp && LocalDensity.current.fontScale <= 1.15f) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(.42f), horizontalAlignment = Alignment.CenterHorizontally) { first() }
                 Column(Modifier.weight(.58f), horizontalAlignment = Alignment.CenterHorizontally,
@@ -208,19 +170,11 @@ internal fun AdaptiveHeroPair(first: @Composable () -> Unit, second: @Composable
 internal fun ReferenceCycleGauge(state: SeleniaUiState, modifier: Modifier = Modifier) {
     val fraction = state.selectedDayLunarInfo.phaseFraction.toFloat().coerceIn(0f, 1f)
     val colors = MaterialTheme.colorScheme
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(144.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxSize(),
-                color = colors.primary, trackColor = colors.secondaryContainer, strokeWidth = 9.dp)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("%.1f d".format(Locale.US, state.selectedDayLunarInfo.lunarAgeDays),
-                    style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
-                Text("%.1f%%".format(Locale.US, fraction * 100f),
-                    style = MaterialTheme.typography.titleMedium, color = colors.primary)
-                Text(stringResource(R.string.reference_cycle_label), textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-            }
-        }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        androidx.compose.material3.LinearProgressIndicator(progress = { fraction },
+            modifier = Modifier.fillMaxWidth(), color = colors.primary, trackColor = colors.surfaceVariant)
+        Text("%.1f d · %.1f%%".format(Locale.US, state.selectedDayLunarInfo.lunarAgeDays, fraction * 100f),
+            style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
     }
 }
 

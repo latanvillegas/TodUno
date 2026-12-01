@@ -52,7 +52,11 @@ data class CalendarNote(
     val category: String,
     val reminderEnabled: Boolean = false,
     val reminderHour: Int = 9,
-    val reminderMinute: Int = 0
+    val reminderMinute: Int = 0,
+    val eventStart: String? = null,
+    val eventEnd: String? = null,
+    val eventZone: String? = null,
+    val seriesId: String? = null
 ) {
     fun formattedReminderTime(): String =
         "%02d:%02d".format(Locale.US, reminderHour.coerceIn(0, 23), reminderMinute.coerceIn(0, 59))
@@ -118,8 +122,9 @@ data class SeleniaUiState(
     val expression: String = "",
     val liveResultPreview: String = "0",
     val lastAnswer: String = "0",
+    val scientificMemory: Double = 0.0,
     val calculationHistory: List<CalculationRecord> = emptyList(),
-    val appearanceMode: AppearanceMode = AppearanceMode.DARK,
+    val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val animationsEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true
 ) {
@@ -188,6 +193,7 @@ class SeleniaViewModel(
                             appearanceMode = settings.appearanceMode,
                             animationsEnabled = settings.animationsEnabled,
                             hapticsEnabled = settings.hapticsEnabled,
+                            scientificMemory = settings.scientificMemory,
                             isNorthernHemisphere = settings.isNorthernHemisphere,
                             is24HourFormat = settings.is24HourFormat,
                             isRadiansMode = settings.isRadiansMode,
@@ -1032,6 +1038,59 @@ class SeleniaViewModel(
         }
     }
 
+    fun changeAgendaSeries(seriesId: String, title: String?, onComplete: (String) -> Unit) {
+        val repo = repository ?: return onComplete("Almacenamiento local no disponible.")
+        viewModelScope.launch {
+            try {
+                val rows = withContext(Dispatchers.IO) {
+                    val affected = repo.changeAgendaSeries(seriesId, title?.trim())
+                    appContext?.let { ctx -> affected.filter { it.reminderEnabled }.forEach { row ->
+                        SeleniaAlertManager.cancelNoteReminder(ctx, row.id)
+                        if (title != null) SeleniaAlertManager.scheduleNoteReminder(ctx, row.id,
+                            SimpleDate(row.year, row.month, row.day), title.trim(), row.category, row.reminderHour, row.reminderMinute)
+                    } }
+                    affected
+                }
+                onComplete("${rows.size} ocurrencias actualizadas.")
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { onComplete("No se pudo completar la operación; comprueba la agenda.") }
+        }
+    }
+
+    fun createAgendaRepetitions(date: SimpleDate, title: String, frequency: com.example.domain.AgendaRecurrence.Frequency,
+        count: Int, onComplete: (String) -> Unit) {
+        val repo = repository
+        if (repo == null) { onComplete("Almacenamiento local no disponible."); return }
+        viewModelScope.launch {
+            try {
+                val added = withContext(Dispatchers.IO) {
+                    val dates = com.example.domain.AgendaRecurrence.dates(date, frequency, count)
+                    repo.createAgendaRepetitions(dates, title.trim(), "Personal")
+                }
+                onComplete("$added eventos guardados; ${count - added} duplicados omitidos.")
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { onComplete("No se pudo crear la repetición.") }
+        }
+    }
+
+    fun importCalendarIcs(raw: String) {
+        val repo = repository ?: return
+        viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val parsed = com.example.domain.CalendarIcs.parse(raw)
+                    val count = repo.importCalendarEvents(parsed.events)
+                    "ICS: $count importados, ${parsed.events.size - count} duplicados, ${parsed.skipped} no compatibles."
+                }
+                _uiState.update { it.copy(backupStatusMessage = result) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update { it.copy(backupStatusMessage = "No se pudo importar el archivo ICS.") }
+            }
+        }
+    }
+
     fun importBackupJson(rawJson: String) {
         val repo = repository ?: return
         viewModelScope.launch {
@@ -1130,6 +1189,29 @@ class SeleniaViewModel(
                 expression = newExpr,
                 liveResultPreview = preview
             )
+        }
+    }
+
+    /** Keyboard editing shares the same bounded parser as the scientific keypad. */
+    fun changeScientificMemory(delta: Double?) {
+        if (delta != null && !delta.isFinite()) return
+        val repo = repository
+        if (repo == null) _uiState.update { current ->
+            val next = if (delta == null) 0.0 else current.scientificMemory + delta
+            if (next.isFinite()) current.copy(scientificMemory = next) else current
+        } else viewModelScope.launch {
+            try { repo.changeScientificMemory(delta) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { _uiState.update { it.copy(backupStatusMessage = "No se pudo guardar la memoria científica.") } }
+        }
+    }
+
+    fun onCalculatorExpressionChanged(expression: String) {
+        if (expression.length > ScientificCalculatorEngine.MAX_EXPRESSION_LENGTH) return
+        _uiState.update { current ->
+            val preview = if (expression.isBlank()) "0" else ScientificCalculatorEngine.evaluate(expression, current.isRadiansMode)
+                .map { ScientificCalculatorEngine.formatNumber(it) }.getOrDefault("Error")
+            current.copy(expression = expression, liveResultPreview = preview)
         }
     }
 

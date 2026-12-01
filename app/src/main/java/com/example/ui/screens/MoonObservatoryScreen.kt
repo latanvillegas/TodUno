@@ -131,14 +131,12 @@ fun MoonObservatoryScreen(
             fullWidthItem("moon_heading") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PremiumSectionHeader(stringResource(R.string.premium_moon_title), stringResource(R.string.premium_moon_subtitle))
-                    ReferenceTabs(listOf("Luna", "Ciclo lunar", "Eventos"), referenceTab,
+                    ReferenceTabs(listOf("Luna", "Ciclo lunar", "Eventos", "Efemérides"), referenceTab,
                         "moon_reference_tab") { referenceTab = it }
                 }
             }
             // 1. Hero Realistic Selenite Lunar Sphere & Interactive Date Stepper
             if (referenceTab == 0) mainPanelItem("hero_moon") {
-                val lunarTexture = rememberLunarTexture(info.phaseFraction, info.illuminationPercent,
-                    uiState.isNorthernHemisphere).value
                 CosmicReferenceCard(
                     rgbHighlight = true,
                     shape = MaterialTheme.shapes.extraLarge,
@@ -169,16 +167,8 @@ fun MoonObservatoryScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.background,
-                                        MaterialTheme.colorScheme.surface,
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-                                    )
-                                )
-                            )
-                            .padding(20.dp)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(10.dp)
                     ) {
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -260,16 +250,11 @@ fun MoonObservatoryScreen(
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(236.dp)
-                                        .enterpriseRgbHalo()
+                                        .size(88.dp)
                                         .testTag("hero_moon_canvas")
                                 ) {
-                                    NaturalLunarDisk(
-                                        phaseFraction = info.phaseFraction,
-                                        illuminationPercent = info.illuminationPercent,
-                                        isNorthernHemisphere = uiState.isNorthernHemisphere,
-                                        texture = lunarTexture.image
-                                    )
+                                    MoonPhaseBadgeIcon(phaseType = info.phaseType, size = 80.dp,
+                                        litColor = moonLitColor, southernHemisphere = !uiState.isNorthernHemisphere)
                                 }
                             },
                             second = {
@@ -356,18 +341,9 @@ fun MoonObservatoryScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        Text(when {
-                            lunarTexture.image != null && lunarTexture.reliefApplied ->
-                                "Textura LROC y relieve visual LOLA derivados de NASA SVS · simulación a las 12:00 UTC."
-                            lunarTexture.image != null ->
-                                "Textura LROC derivada de NASA SVS, sin mapa de relieve · simulación a las 12:00 UTC."
-                            !lunarTexture.finished -> "Preparando textura lunar · fase a las 12:00 UTC."
-                            else -> "Textura no disponible · relieve ilustrativo y fase a las 12:00 UTC."
-                        } + " No es una imagen en directo ni reproduce la sombra de un eclipse.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(8.dp))
+                        Text("Fase calculada a las 12:00 UTC · icono de fase, no imagen en directo.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                         // Date Stepper Row: -7d, -1d, [Relative Day Offset], +1d, +7d
                         val dayDeltaFromToday = remember(uiState.today, uiState.selectedDate) {
@@ -428,7 +404,7 @@ fun MoonObservatoryScreen(
             }
 
             // 2. 8-Phase Interactive Synodic Cycle Strip
-            if (referenceTab == 0 || referenceTab == 1) sidePanelItem("synodic_strip") {
+            if (referenceTab == 1) fullWidthItem("synodic_strip") {
                 CosmicReferenceCard(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = MaterialTheme.shapes.large,
@@ -766,6 +742,7 @@ fun MoonObservatoryScreen(
                     }
                 }
             }
+            if (referenceTab == 3) fullWidthItem("local_astronomy") { com.example.ui.components.LocalAstronomyPanel(uiState) }
             if (referenceTab == 0) fullWidthItem("reference_observer_position") {
                 ReferenceObserverPosition(uiState)
             }

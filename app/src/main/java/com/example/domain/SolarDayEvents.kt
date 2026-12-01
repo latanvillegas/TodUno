@@ -16,7 +16,6 @@ object SolarDayEvents {
     private const val MINUTE_MS = 60_000L
     private const val UNIX_JULIAN_DAY = 2440587.5
     private const val DAY_MS = 86_400_000.0
-    private val horizonSine = sin(Math.toRadians(-0.833))
 
     data class CivilDay(val date: SimpleDate, val startMillis: Long, val endMillis: Long)
     data class Events(val sunriseMillis: Long?, val sunsetMillis: Long?)
@@ -58,11 +57,12 @@ object SolarDayEvents {
     /** Search actual instants, not a fixed 24h UTC interval. Only crossings within the
      * civil day are returned. Extremely brief grazing events (< one minute) can be missed.
      */
-    fun calculate(day: CivilDay, latitude: Double, longitude: Double): Events? {
+    fun calculate(day: CivilDay, latitude: Double, longitude: Double, altitudeDegrees: Double = -0.833): Events? {
         if (day.date.year !in 1800..2200 || latitude !in -90.0..90.0 ||
-            longitude !in -180.0..180.0 || day.endMillis <= day.startMillis ||
+            longitude !in -180.0..180.0 || altitudeDegrees !in -90.0..90.0 || day.endMillis <= day.startMillis ||
             day.endMillis - day.startMillis > 172_800_000L) return null
         val lat = Math.toRadians(latitude)
+        val horizonSine = sin(Math.toRadians(altitudeDegrees))
         fun above(at: Long) = sineOfAltitude(at, lat, longitude) >= horizonSine
         var sunrise: Long? = null
         var sunset: Long? = null

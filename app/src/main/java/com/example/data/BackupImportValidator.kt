@@ -64,6 +64,10 @@ internal object BackupImportValidator {
                 require(settings.opt(name) is Boolean) { "Preferencia booleana inválida: $name" }
             }
         }
+        if (settings.has("scientificMemory")) {
+            val memory = settings.opt("scientificMemory")
+            require(memory is Number && memory.toDouble().isFinite()) { "Memoria científica inválida" }
+        }
         if (settings.has("appearanceMode")) {
             val value = settings.opt("appearanceMode")
             require(value is String && AppearanceMode.entries.any { it.name == value }) {
@@ -104,6 +108,9 @@ internal object BackupImportValidator {
             if (note.has("reminderHour")) intInRange(note, "reminderHour", 0, 23)
             if (note.has("reminderMinute")) intInRange(note, "reminderMinute", 0, 59)
             if (note.has("createdAt")) longNonnegative(note, "createdAt")
+            fun optional(key: String): String? = if (note.has(key)) boundedString(note, key, 1, 128) else null
+            require(com.example.domain.CalendarIcs.validMetadata(optional("eventStart"), optional("eventEnd"),
+                optional("eventZone"), optional("seriesId"))) { "Horario o serie inválidos" }
         }
 
         val history = requireArray(root, "calculationHistory", MAX_HISTORY)
@@ -128,6 +135,10 @@ internal object BackupImportValidator {
                 intInRange(alarm, "days", 1, 127)
                 require(alarm.opt("enabled") is Boolean) { "Estado de alarma inválido" }
             }
+        }
+        if (root.has("parallelTimers")) {
+            val timers = requireArray(root, "parallelTimers", com.example.notifications.ParallelTimerStore.LIMIT)
+            com.example.notifications.ParallelTimerStore.decodeBackup(timers)
         }
         return root
     }

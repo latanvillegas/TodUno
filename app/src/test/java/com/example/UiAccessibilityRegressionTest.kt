@@ -56,7 +56,7 @@ class UiAccessibilityRegressionTest {
                 }
             }
         }
-        compose.onNodeWithText("enterprise_rgb_on").assertIsDisplayed()
+        compose.onNodeWithText("enterprise_rgb_off").assertIsDisplayed()
         compose.onNodeWithText("calculator_isolated").assertIsDisplayed()
     }
 

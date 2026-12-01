@@ -1,0 +1,44 @@
+name: Android PR validation
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Prepare SDK
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-36.1/android.jar" || sdkmanager --install 'platforms;android-36.1'
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager --install 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          validate-wrappers: true
+          cache-read-only: true
+          dependency-graph: disabled
+      - name: Verify release tests and lint without signing or publication
+        env:
+          TODUNO_CI_UNSIGNED_RELEASE: 'true'
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --no-configuration-cache --continue --init-script .github/release-tools/release-only.init.gradle :app:testReleaseUnitTest :app:lintRelease

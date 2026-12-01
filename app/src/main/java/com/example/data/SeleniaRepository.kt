@@ -64,9 +64,10 @@ data class SeleniaPersistedSettings(
     val timerRunning: Boolean = false,
     val timerRemainingPausedMs: Long = 300_000L,
     val timerEndWallEpochMs: Long = 0L,
-    val appearanceMode: AppearanceMode = AppearanceMode.DARK,
+    val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val animationsEnabled: Boolean = true,
-    val hapticsEnabled: Boolean = true
+    val hapticsEnabled: Boolean = true,
+    val scientificMemory: Double = 0.0
 ) {
     companion object {
         val DEFAULT_WORLD_CITY_IDS: List<String> = emptyList()
@@ -82,6 +83,7 @@ class SeleniaRepository(
     private val appContext: Context = context.applicationContext
 
     private object Keys {
+        val SCIENTIFIC_MEMORY = androidx.datastore.preferences.core.doublePreferencesKey("scientific_memory_v1")
         val APPEARANCE_MODE = stringPreferencesKey("appearance_mode_v1")
         val ANIMATIONS_ENABLED = booleanPreferencesKey("animations_enabled_v1")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled_v1")
@@ -113,7 +115,8 @@ class SeleniaRepository(
                     category = entity.category,
                     reminderEnabled = entity.reminderEnabled,
                     reminderHour = entity.reminderHour.coerceIn(0, 23),
-                    reminderMinute = entity.reminderMinute.coerceIn(0, 59)
+                    reminderMinute = entity.reminderMinute.coerceIn(0, 59),
+                    eventStart = entity.eventStart, eventEnd = entity.eventEnd, eventZone = entity.eventZone, seriesId = entity.seriesId
                 )
             }.groupBy { it.date.storageKey }
         }
@@ -172,7 +175,8 @@ class SeleniaRepository(
                 timerEndWallEpochMs = prefs[Keys.TIMER_END_WALL_MS] ?: 0L,
                 appearanceMode = AppearanceMode.fromStored(prefs[Keys.APPEARANCE_MODE]),
                 animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: true,
-                hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true
+                hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+                scientificMemory = prefs[Keys.SCIENTIFIC_MEMORY]?.takeIf { it.isFinite() } ?: 0.0
             )
         }
         .distinctUntilChanged()
@@ -194,6 +198,33 @@ class SeleniaRepository(
                 reminderMinute = entity.reminderMinute.coerceIn(0, 59)
             )
         }
+    }
+
+    suspend fun createAgendaRepetitions(dates: List<SimpleDate>, title: String, category: String): Int {
+        require(dates.size in 1..366 && title.isNotBlank() && title.length <= 240 && category.length in 1..48)
+        val series = java.util.UUID.nameUUIDFromBytes((dates.joinToString(",") { it.storageKey } + "|" + title + "|" + category).toByteArray(Charsets.UTF_8)).toString()
+        val rows = dates.map { date ->
+            CalendarNoteEntity(dateKey = date.storageKey, year = date.year, month = date.month,
+                day = date.day, title = title, category = category, reminderEnabled = false, seriesId = series)
+        }
+        return dao.mergeBackupRecords(rows, emptyList()).notesImported
+    }
+
+    suspend fun importCalendarEvents(events: List<com.example.domain.CalendarIcs.Event>): Int {
+        require(events.size <= 2000)
+        val rows = events.map { event ->
+            CalendarNoteEntity(dateKey = event.date.storageKey, year = event.date.year,
+                month = event.date.month, day = event.date.day, title = event.title,
+                category = "Calendario", reminderEnabled = false, eventStart = event.startTime,
+                eventEnd = event.endTime, eventZone = event.zone, seriesId = event.seriesId)
+        }
+        return dao.mergeBackupRecords(rows, emptyList()).notesImported
+    }
+
+    suspend fun changeAgendaSeries(seriesId: String, title: String?): List<CalendarNoteEntity> {
+        require(java.util.UUID.fromString(seriesId).toString() == seriesId)
+        require(title == null || (title.isNotBlank() && title.length <= 240))
+        return dao.changeSeries(seriesId, title)
     }
 
     suspend fun insertNote(
@@ -270,6 +301,15 @@ class SeleniaRepository(
             prefs[Keys.LUNAR_ALERTS_ENABLED] = defaults.lunarAlertsEnabled
         }
         syncWidgetHemispherePref(appContext, defaults.isNorthernHemisphere)
+    }
+
+    suspend fun changeScientificMemory(delta: Double?) {
+        require(delta == null || delta.isFinite())
+        preferencesStore.edit { prefs ->
+            val old = prefs[Keys.SCIENTIFIC_MEMORY]?.takeIf { it.isFinite() } ?: 0.0
+            val next = if (delta == null) 0.0 else old + delta
+            if (next.isFinite()) prefs[Keys.SCIENTIFIC_MEMORY] = next
+        }
     }
 
     suspend fun setAppearanceMode(mode: AppearanceMode) {
@@ -355,6 +395,7 @@ class SeleniaRepository(
             put("appearanceMode", settings.appearanceMode.name)
             put("animationsEnabled", settings.animationsEnabled)
             put("hapticsEnabled", settings.hapticsEnabled)
+            put("scientificMemory", settings.scientificMemory)
             put("isNorthernHemisphere", settings.isNorthernHemisphere)
             put("is24HourFormat", settings.is24HourFormat)
             put("isRadiansMode", settings.isRadiansMode)
@@ -377,6 +418,10 @@ class SeleniaRepository(
                     put("reminderHour", n.reminderHour)
                     put("reminderMinute", n.reminderMinute)
                     put("createdAt", n.createdAt)
+                    n.eventStart?.let { put("eventStart", it) }
+                    n.eventEnd?.let { put("eventEnd", it) }
+                    n.eventZone?.let { put("eventZone", it) }
+                    n.seriesId?.let { put("seriesId", it) }
                 }
             )
         }
@@ -403,6 +448,7 @@ class SeleniaRepository(
             put("notes", notesArray)
             put("calculationHistory", historyArray)
             put("recurringAlarms", RecurringAlarmStore.exportBackup(appContext))
+            put("parallelTimers", com.example.notifications.ParallelTimerStore.exportBackup(appContext))
         }.toString(2).replace("\\/", "/")
     }
 
@@ -413,6 +459,8 @@ class SeleniaRepository(
     suspend fun importBackupJson(jsonText: String): BackupImportSummary = withContext(Dispatchers.IO) {
         // Fully validate structure, calendar dates, field lengths and array sizes before any write.
         val root = BackupImportValidator.validate(jsonText)
+        val importedTimers = root.optJSONArray("parallelTimers")
+        if (importedTimers != null) com.example.notifications.ParallelTimerStore.preflightBackup(appContext, importedTimers)
         val importedAlarms = root.optJSONArray("recurringAlarms")
         if (importedAlarms != null) RecurringAlarmStore.preflightBackup(appContext, importedAlarms)
         val currentSettings = getPersistedSettingsSnapshot()
@@ -456,7 +504,11 @@ class SeleniaRepository(
                     reminderEnabled = obj.optBoolean("reminderEnabled", false),
                     reminderHour = obj.optInt("reminderHour", 9),
                     reminderMinute = obj.optInt("reminderMinute", 0),
-                    createdAt = obj.optLong("createdAt", System.currentTimeMillis())
+                    createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
+                    eventStart = if (obj.has("eventStart")) obj.getString("eventStart") else null,
+                    eventEnd = if (obj.has("eventEnd")) obj.getString("eventEnd") else null,
+                    eventZone = if (obj.has("eventZone")) obj.getString("eventZone") else null,
+                    seriesId = if (obj.has("seriesId")) obj.getString("seriesId") else null
                 )
             )
         }
@@ -499,6 +551,7 @@ class SeleniaRepository(
                 if (settingsObj.has("appearanceMode")) prefs[Keys.APPEARANCE_MODE] = settingsObj.getString("appearanceMode")
                 if (settingsObj.has("animationsEnabled")) prefs[Keys.ANIMATIONS_ENABLED] = settingsObj.getBoolean("animationsEnabled")
                 if (settingsObj.has("hapticsEnabled")) prefs[Keys.HAPTICS_ENABLED] = settingsObj.getBoolean("hapticsEnabled")
+                if (settingsObj.has("scientificMemory")) prefs[Keys.SCIENTIFIC_MEMORY] = settingsObj.getDouble("scientificMemory")
                 if (settingsObj.has("isNorthernHemisphere")) prefs[Keys.IS_NORTHERN_HEMISPHERE] = isNorthern
                 if (settingsObj.has("is24HourFormat")) prefs[Keys.IS_24_HOUR_FORMAT] = is24h
                 if (settingsObj.has("isRadiansMode")) prefs[Keys.IS_RADIANS_MODE] = isRad
@@ -518,6 +571,7 @@ class SeleniaRepository(
         if (settingsObj.has("isNorthernHemisphere")) syncWidgetHemispherePref(appContext, isNorthern)
 
         val alarmsImported = try {
+            if (importedTimers != null) com.example.notifications.ParallelTimerStore.importBackup(appContext, importedTimers)
             if (importedAlarms != null) RecurringAlarmStore.importBackup(appContext, importedAlarms) else 0
         } catch (cancelled: CancellationException) {
             throw cancelled

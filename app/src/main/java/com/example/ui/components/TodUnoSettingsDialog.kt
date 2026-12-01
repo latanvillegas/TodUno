@@ -176,7 +176,7 @@ internal fun TodUnoSettingsDialog(
                                         }
                                     }
                                 }
-                                Text("Sistema: colores del fondo de pantalla en Android 12 o superior. Oscuro: Midnight Sapphire AMOLED, negro puro e iluminación RGB 3D. Claro: paleta Enterprise.",
+                                Text("Sistema: sigue el modo claro u oscuro de Android. Oscuro: negro puro AMOLED. Claro: blanco neutro. Los colores de las teclas se conservan.",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(stringResource(R.string.premium_calculator_theme_note),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -216,6 +216,7 @@ internal fun TodUnoSettingsDialog(
                             SettingsSection(stringResource(R.string.premium_settings_information)) {
                                 Text(stringResource(R.string.premium_settings_local_data), style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                LocalTransferPanel(state, viewModel)
                                 if (!wide) TextButton(onClick = { showAbout = true }, modifier = Modifier.testTag("open_about")) {
                                     Text(stringResource(R.string.about_title))
                                 }
@@ -304,6 +305,8 @@ private fun TodUnoAboutContent() {
             modifier = Modifier.testTag("about_credits"))
         Text(stringResource(R.string.about_credits_owner))
         Text(stringResource(R.string.about_credits_stack), style = MaterialTheme.typography.bodySmall)
+        Text("Astronomy Engine v2.1.19 · Don Cross · MIT", style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { openLink("https://github.com/cosinekitty/astronomy") }) { Text("Código y licencia de Astronomy Engine") }
         TextButton(onClick = { openLink("https://developer.android.com/jetpack/androidx") }) {
             Text(stringResource(R.string.about_credits_androidx))
         }

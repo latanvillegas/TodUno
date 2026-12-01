@@ -83,6 +83,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -102,6 +104,15 @@ import com.example.ui.theme.ApplicationTheme
 import com.example.widget.SeleniaMoonWidgetProvider
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        val app = applicationContext
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.example.notifications.RecurringAlarmStore.reconcile(app)
+            com.example.notifications.ParallelTimerStore.reconcile(app)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -203,7 +214,10 @@ fun SeleniaApp(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     ApplicationTheme(uiState.appearanceMode, uiState.animationsEnabled, uiState.hapticsEnabled) {
-        SeleniaNavigation(uiState, viewModel)
+        val observer = com.example.ui.components.rememberObserverCoordinates()
+        androidx.compose.runtime.CompositionLocalProvider(com.example.ui.components.LocalObserverCoordinates provides observer) {
+            SeleniaNavigation(uiState, viewModel)
+        }
     }
 }
 
@@ -221,9 +235,9 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
             .background(MaterialTheme.colorScheme.background)
     ) {
         val isWideScreen = maxWidth >= 600.dp
-        val illustratedRail = maxWidth >= 840.dp && LocalDensity.current.fontScale <= 1.15f
+        val illustratedRail = false
         val railWidth = if (maxWidth >= 940.dp) 136.dp else 120.dp
-        val standardRailWidth = if (maxWidth >= 760.dp && LocalDensity.current.fontScale <= 1.15f) 84.dp else 96.dp
+        val standardRailWidth = if (LocalDensity.current.fontScale <= 1.15f) 80.dp else 96.dp
         if (showSettings && !illustratedRail) {
             TodUnoSettingsDialog(uiState, viewModel, onDismiss = { showSettings = false })
         }
@@ -301,7 +315,7 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                 bottomBar = {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 8.dp
+                        tonalElevation = 0.dp
                     ) {
                         NAV_ITEMS.forEach { item ->
                             val selected = uiState.currentDestination == item.destination
@@ -441,7 +455,9 @@ private fun SeleniaMainContent(
                 onDeleteNote = viewModel::deleteNote,
                 onExportBackupJson = viewModel::exportBackupJson,
                 onImportBackupJson = viewModel::importBackupJson,
-                onDismissBackupMessage = viewModel::dismissBackupStatusMessage
+                onDismissBackupMessage = viewModel::dismissBackupStatusMessage,
+                onCreateRepetitions = viewModel::createAgendaRepetitions,
+                onChangeSeries = viewModel::changeAgendaSeries
             )
 
             AppDestination.MOON_OBSERVATORY -> MoonObservatoryScreen(
@@ -481,7 +497,8 @@ private fun SeleniaMainContent(
                 onEvaluate = viewModel::onCalculatorEvaluate,
                 onUseHistoryItem = viewModel::useHistoryItem,
                 onClearHistory = viewModel::clearHistory,
-                quickSettings = { TodUnoQuickSettings(uiState, viewModel, onOpenSettings) }
+                onExpressionChanged = viewModel::onCalculatorExpressionChanged,
+                onMemoryChange = viewModel::changeScientificMemory
             )
         }
     }
