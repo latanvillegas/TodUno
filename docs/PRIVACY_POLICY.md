@@ -18,6 +18,7 @@ La versión Android documentada no declara el permiso `android.permission.INTERN
 
 ## Permisos
 
+- **Alarmas exactas:** acceso especial opcional para programar los avisos semanales a la hora elegida; si se deniega se usa programación aproximada.
 - **Notificaciones:** avisos de temporizador, notas, alarmas recurrentes y eventos lunares, previa autorización del usuario cuando Android lo exige.
 - **Vibración:** avisos del temporizador y notificaciones.
 - **Inicio del dispositivo:** reprogramar recordatorios después de reiniciar.

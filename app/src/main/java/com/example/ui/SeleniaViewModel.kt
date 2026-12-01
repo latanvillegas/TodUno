@@ -1032,6 +1032,24 @@ class SeleniaViewModel(
         }
     }
 
+    fun importCalendarIcs(raw: String) {
+        val repo = repository ?: return
+        viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val parsed = com.example.domain.CalendarIcs.parse(raw)
+                    val count = repo.importCalendarEvents(parsed.events)
+                    "ICS: $count importados, ${parsed.events.size - count} duplicados, ${parsed.skipped} no compatibles."
+                }
+                _uiState.update { it.copy(backupStatusMessage = result) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update { it.copy(backupStatusMessage = "No se pudo importar el archivo ICS.") }
+            }
+        }
+    }
+
     fun importBackupJson(rawJson: String) {
         val repo = repository ?: return
         viewModelScope.launch {

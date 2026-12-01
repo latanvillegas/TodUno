@@ -196,6 +196,16 @@ class SeleniaRepository(
         }
     }
 
+    suspend fun importCalendarEvents(events: List<com.example.domain.CalendarIcs.Event>): Int {
+        require(events.size <= 2000)
+        val rows = events.map { event ->
+            CalendarNoteEntity(dateKey = event.date.storageKey, year = event.date.year,
+                month = event.date.month, day = event.date.day, title = event.title,
+                category = "Calendario", reminderEnabled = false)
+        }
+        return dao.mergeBackupRecords(rows, emptyList()).notesImported
+    }
+
     suspend fun insertNote(
         date: SimpleDate,
         title: String,

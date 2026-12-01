@@ -216,6 +216,7 @@ internal fun TodUnoSettingsDialog(
                             SettingsSection(stringResource(R.string.premium_settings_information)) {
                                 Text(stringResource(R.string.premium_settings_local_data), style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                LocalTransferPanel(state, viewModel)
                                 if (!wide) TextButton(onClick = { showAbout = true }, modifier = Modifier.testTag("open_about")) {
                                     Text(stringResource(R.string.about_title))
                                 }
