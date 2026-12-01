@@ -7,7 +7,7 @@ object LunarLocalEvents {
         val jd = 2440587.5 + epochMillis / 86400000.0
         val ephemeris = LunarAstronomer.ephemerisAt(jd)
         val eq = ReferenceTools.equatorial(ephemeris.longitudeDeg, ephemeris.latitudeDeg, jd)
-        return ObserverGeometry.horizontal(eq, ephemeris.distanceKm, jd, latitude, longitude)
+        return requireNotNull(ObserverGeometry.horizontal(eq, ephemeris.distanceKm, jd, latitude, longitude))
     }
     fun calculate(day: SolarDayEvents.CivilDay, latitude: Double, longitude: Double): Events? {
         // Leave one day at each end for the boundary sample.

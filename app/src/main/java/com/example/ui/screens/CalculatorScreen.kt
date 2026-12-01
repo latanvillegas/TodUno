@@ -149,7 +149,8 @@ fun CalculatorScreen(
     onUseHistoryItem: (CalculationRecord) -> Unit,
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier,
-    quickSettings: (@Composable () -> Unit)? = null
+    quickSettings: (@Composable () -> Unit)? = null,
+    onExpressionChanged: ((String) -> Unit)? = null
 ) {
     CalculatorTheme {
         Box(
@@ -167,7 +168,8 @@ fun CalculatorScreen(
                 onEvaluate = onEvaluate,
                 onUseHistoryItem = onUseHistoryItem,
                 onClearHistory = onClearHistory,
-                quickSettings = quickSettings
+                quickSettings = quickSettings,
+                onExpressionChanged = onExpressionChanged
             )
         }
     }
@@ -186,7 +188,8 @@ private fun ScientificCalculatorContent(
     onEvaluate: (String?) -> Unit,
     onUseHistoryItem: (CalculationRecord) -> Unit,
     onClearHistory: () -> Unit,
-    quickSettings: (@Composable () -> Unit)?
+    quickSettings: (@Composable () -> Unit)?,
+    onExpressionChanged: ((String) -> Unit)?
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -211,19 +214,26 @@ private fun ScientificCalculatorContent(
 
     val isInv = uiState.isInverseTrigMode
     var referenceTab by rememberSaveable { mutableStateOf(0) }
+    var memory by rememberSaveable { mutableStateOf(0.0) }
+    var showMemory by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val evaluated = remember(uiState.expression, uiState.isRadiansMode) {
+        com.example.domain.ScientificCalculatorEngine.evaluate(uiState.expression, uiState.isRadiansMode).getOrNull()
+    }
     val wideHistory = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 800 && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f
 
     PremiumDashboard(tag = "calculator_dashboard", spacing = 12.dp, referencePanels = true) {
         fullWidthItem("calculator_heading") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PremiumSectionHeader(stringResource(R.string.premium_calculator_title), stringResource(R.string.premium_calculator_subtitle))
-                ReferenceTabs(listOf("Científica", "Astronómica", "Conversor", "Historial", "Programador"), referenceTab,
+                ReferenceTabs(listOf("Científica", "Astronómica", "Conversor", "Historial", "Programador", "Ecuaciones"), referenceTab,
                     "calculator_reference_tab") { referenceTab = it }
             }
         }
         if (referenceTab == 1) fullWidthItem("astronomical_calculator") { ReferenceAstronomyTools(uiState) }
         if (referenceTab == 2) fullWidthItem("unit_converter") { ReferenceConverter() }
         if (referenceTab == 4) fullWidthItem("radix_converter") { ReferenceRadixConverter() }
+        if (referenceTab == 5) fullWidthItem("equations") { com.example.ui.components.EquationTools() }
         // 1. Expression & Result Display Screen (tap result to copy)
         if (referenceTab == 0) focusableMainPanelItem("calc_controls", focused = !wideHistory) {
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -266,7 +276,11 @@ private fun ScientificCalculatorContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Text(
+                    if (editing && onExpressionChanged != null) {
+                        androidx.compose.material3.OutlinedTextField(value = uiState.expression,
+                            onValueChange = onExpressionChanged, label = { Text("Expresión") },
+                            modifier = Modifier.fillMaxWidth().testTag("calc_expression_editor"))
+                    } else Text(
                         text = uiState.expression.ifEmpty { "0" },
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -364,6 +378,24 @@ private fun ScientificCalculatorContent(
                     modifier = Modifier.testTag("calc_copy_chip")
                 )
             }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onExpressionChanged != null) AssistChip(onClick = { editing = !editing },
+                    label = { Text(if (editing) "Cerrar edición" else "Editar expresión") })
+                AssistChip(onClick = { showMemory = !showMemory }, label = { Text("Memoria") })
+                if (showMemory) {
+                    AssistChip(onClick = { memory = 0.0 }, label = { Text("MC") })
+                    AssistChip(onClick = {
+                        val token = "(" + com.example.domain.ScientificCalculatorEngine.formatNumber(memory) + ")"
+                        onInputToken(token)
+                    }, label = { Text("MR") })
+                    AssistChip(enabled = evaluated?.let { (memory + it).isFinite() } == true,
+                        onClick = { evaluated?.let { memory += it } }, label = { Text("M+") })
+                    AssistChip(enabled = evaluated?.let { (memory - it).isFinite() } == true,
+                        onClick = { evaluated?.let { memory -= it } }, label = { Text("M−") })
+                }
+            }
+            if (showMemory) Text("M = " + com.example.domain.ScientificCalculatorEngine.formatNumber(memory),
+                style = MaterialTheme.typography.labelMedium)
             // 3. Scientific & Standard Keypad (3D Tactile Keycaps, INV-aware)
             Column(modifier = Modifier.testTag("calc_keypad_panel"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(

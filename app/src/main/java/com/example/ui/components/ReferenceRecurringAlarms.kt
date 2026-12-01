@@ -79,13 +79,18 @@ internal fun ReferenceRecurringAlarms(is24Hour: Boolean) {
         return true
     }
     var permitted by remember { mutableStateOf(notificationsAvailable()) }
+    var exactAllowed by remember { mutableStateOf(RecurringAlarmStore.canScheduleExactly(context)) }
     var settingsFailed by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         permitted = notificationsAvailable()
     }
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) permitted = notificationsAvailable()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permitted = notificationsAvailable()
+                exactAllowed = RecurringAlarmStore.canScheduleExactly(context)
+                scope.launch { withContext(Dispatchers.IO) { RecurringAlarmStore.reconcile(context) } }
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -104,8 +109,19 @@ internal fun ReferenceRecurringAlarms(is24Hour: Boolean) {
     CosmicReferenceCard(Modifier.fillMaxWidth().testTag("reference_recurring_alarms")) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Alarmas", style = MaterialTheme.typography.titleLarge)
-            Text("Avisos semanales en hora local. Android puede retrasar su entrega; no sustituyen un despertador exacto.",
+            Text(if (exactAllowed) "Programación exacta habilitada. La entrega audible depende de Android, notificaciones y modo No molestar."
+                else "Programación aproximada: permite alarmas exactas para avisos a la hora indicada.",
                 style = MaterialTheme.typography.bodySmall)
+            if (!exactAllowed && Build.VERSION.SDK_INT >= 31) {
+                TextButton(onClick = {
+                    settingsFailed = runCatching {
+                        context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            android.net.Uri.parse("package:" + context.packageName))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.isFailure
+                }, modifier = Modifier.testTag("request_exact_alarm")) { Text("Permitir alarmas exactas") }
+                if (settingsFailed) Text("No se pudo abrir el permiso de alarmas.", color = MaterialTheme.colorScheme.error)
+            }
             if (!permitted) {
                 Text("Las notificaciones de alarmas están desactivadas.", color = MaterialTheme.colorScheme.error)
                 if (Build.VERSION.SDK_INT >= 33 && !SeleniaAlertManager.hasNotificationPermission(context)) {

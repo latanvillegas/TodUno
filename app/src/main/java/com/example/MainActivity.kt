@@ -483,7 +483,8 @@ private fun SeleniaMainContent(
                 onBackspace = viewModel::onCalculatorBackspace,
                 onEvaluate = viewModel::onCalculatorEvaluate,
                 onUseHistoryItem = viewModel::useHistoryItem,
-                onClearHistory = viewModel::clearHistory
+                onClearHistory = viewModel::clearHistory,
+                onExpressionChanged = viewModel::onCalculatorExpressionChanged
             )
         }
     }

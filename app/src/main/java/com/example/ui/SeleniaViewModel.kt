@@ -1133,6 +1133,16 @@ class SeleniaViewModel(
         }
     }
 
+    /** Keyboard editing shares the same bounded parser as the scientific keypad. */
+    fun onCalculatorExpressionChanged(expression: String) {
+        if (expression.length > ScientificCalculatorEngine.MAX_EXPRESSION_LENGTH) return
+        _uiState.update { current ->
+            val preview = if (expression.isBlank()) "0" else ScientificCalculatorEngine.evaluate(expression, current.isRadiansMode)
+                .map { ScientificCalculatorEngine.formatNumber(it) }.getOrDefault("Error")
+            current.copy(expression = expression, liveResultPreview = preview)
+        }
+    }
+
     fun onInsertLastAnswer() {
         val ans = _uiState.value.lastAnswer.takeIf { it.isNotBlank() && it != "Error" } ?: return
         onCalculatorInput(ans)

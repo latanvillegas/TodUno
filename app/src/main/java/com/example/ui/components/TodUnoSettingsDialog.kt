@@ -176,7 +176,7 @@ internal fun TodUnoSettingsDialog(
                                         }
                                     }
                                 }
-                                Text("Sistema: colores del fondo de pantalla en Android 12 o superior. Oscuro: Midnight Sapphire AMOLED, negro puro e iluminación RGB 3D. Claro: paleta Enterprise.",
+                                Text("Sistema: sigue el modo claro u oscuro de Android. Oscuro: negro puro AMOLED. Claro: blanco neutro. Los colores de las teclas se conservan.",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(stringResource(R.string.premium_calculator_theme_note),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
