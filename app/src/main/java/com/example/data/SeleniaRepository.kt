@@ -66,7 +66,8 @@ data class SeleniaPersistedSettings(
     val timerEndWallEpochMs: Long = 0L,
     val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val animationsEnabled: Boolean = true,
-    val hapticsEnabled: Boolean = true
+    val hapticsEnabled: Boolean = true,
+    val scientificMemory: Double = 0.0
 ) {
     companion object {
         val DEFAULT_WORLD_CITY_IDS: List<String> = emptyList()
@@ -82,6 +83,7 @@ class SeleniaRepository(
     private val appContext: Context = context.applicationContext
 
     private object Keys {
+        val SCIENTIFIC_MEMORY = androidx.datastore.preferences.core.doublePreferencesKey("scientific_memory_v1")
         val APPEARANCE_MODE = stringPreferencesKey("appearance_mode_v1")
         val ANIMATIONS_ENABLED = booleanPreferencesKey("animations_enabled_v1")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled_v1")
@@ -172,7 +174,8 @@ class SeleniaRepository(
                 timerEndWallEpochMs = prefs[Keys.TIMER_END_WALL_MS] ?: 0L,
                 appearanceMode = AppearanceMode.fromStored(prefs[Keys.APPEARANCE_MODE]),
                 animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: true,
-                hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true
+                hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+                scientificMemory = prefs[Keys.SCIENTIFIC_MEMORY]?.takeIf { it.isFinite() } ?: 0.0
             )
         }
         .distinctUntilChanged()
@@ -291,6 +294,15 @@ class SeleniaRepository(
         syncWidgetHemispherePref(appContext, defaults.isNorthernHemisphere)
     }
 
+    suspend fun changeScientificMemory(delta: Double?) {
+        require(delta == null || delta.isFinite())
+        preferencesStore.edit { prefs ->
+            val old = prefs[Keys.SCIENTIFIC_MEMORY]?.takeIf { it.isFinite() } ?: 0.0
+            val next = if (delta == null) 0.0 else old + delta
+            if (next.isFinite()) prefs[Keys.SCIENTIFIC_MEMORY] = next
+        }
+    }
+
     suspend fun setAppearanceMode(mode: AppearanceMode) {
         preferencesStore.edit { it[Keys.APPEARANCE_MODE] = mode.name }
     }
@@ -374,6 +386,7 @@ class SeleniaRepository(
             put("appearanceMode", settings.appearanceMode.name)
             put("animationsEnabled", settings.animationsEnabled)
             put("hapticsEnabled", settings.hapticsEnabled)
+            put("scientificMemory", settings.scientificMemory)
             put("isNorthernHemisphere", settings.isNorthernHemisphere)
             put("is24HourFormat", settings.is24HourFormat)
             put("isRadiansMode", settings.isRadiansMode)
@@ -422,6 +435,7 @@ class SeleniaRepository(
             put("notes", notesArray)
             put("calculationHistory", historyArray)
             put("recurringAlarms", RecurringAlarmStore.exportBackup(appContext))
+            put("parallelTimers", com.example.notifications.ParallelTimerStore.exportBackup(appContext))
         }.toString(2).replace("\\/", "/")
     }
 
@@ -432,6 +446,8 @@ class SeleniaRepository(
     suspend fun importBackupJson(jsonText: String): BackupImportSummary = withContext(Dispatchers.IO) {
         // Fully validate structure, calendar dates, field lengths and array sizes before any write.
         val root = BackupImportValidator.validate(jsonText)
+        val importedTimers = root.optJSONArray("parallelTimers")
+        if (importedTimers != null) com.example.notifications.ParallelTimerStore.preflightBackup(appContext, importedTimers)
         val importedAlarms = root.optJSONArray("recurringAlarms")
         if (importedAlarms != null) RecurringAlarmStore.preflightBackup(appContext, importedAlarms)
         val currentSettings = getPersistedSettingsSnapshot()
@@ -518,6 +534,7 @@ class SeleniaRepository(
                 if (settingsObj.has("appearanceMode")) prefs[Keys.APPEARANCE_MODE] = settingsObj.getString("appearanceMode")
                 if (settingsObj.has("animationsEnabled")) prefs[Keys.ANIMATIONS_ENABLED] = settingsObj.getBoolean("animationsEnabled")
                 if (settingsObj.has("hapticsEnabled")) prefs[Keys.HAPTICS_ENABLED] = settingsObj.getBoolean("hapticsEnabled")
+                if (settingsObj.has("scientificMemory")) prefs[Keys.SCIENTIFIC_MEMORY] = settingsObj.getDouble("scientificMemory")
                 if (settingsObj.has("isNorthernHemisphere")) prefs[Keys.IS_NORTHERN_HEMISPHERE] = isNorthern
                 if (settingsObj.has("is24HourFormat")) prefs[Keys.IS_24_HOUR_FORMAT] = is24h
                 if (settingsObj.has("isRadiansMode")) prefs[Keys.IS_RADIANS_MODE] = isRad
@@ -537,6 +554,7 @@ class SeleniaRepository(
         if (settingsObj.has("isNorthernHemisphere")) syncWidgetHemispherePref(appContext, isNorthern)
 
         val alarmsImported = try {
+            if (importedTimers != null) com.example.notifications.ParallelTimerStore.importBackup(appContext, importedTimers)
             if (importedAlarms != null) RecurringAlarmStore.importBackup(appContext, importedAlarms) else 0
         } catch (cancelled: CancellationException) {
             throw cancelled

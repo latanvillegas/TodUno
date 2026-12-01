@@ -94,7 +94,7 @@ internal fun LocalTransferPanel(state: SeleniaUiState, viewModel: SeleniaViewMod
         }, modifier = Modifier.fillMaxWidth()) { Text("Exportar agenda ICS") }
         OutlinedButton(enabled = !busy, onClick = { icsOpen.launch(arrayOf("text/calendar", "text/plain", "application/octet-stream")) },
             modifier = Modifier.fillMaxWidth()) { Text("Importar agenda ICS") }
-        Text("ICS: eventos individuales de día completo. Los horarios, recurrencias y alertas no se transfieren; usa JSON para el respaldo completo.",
+        Text("ICS: eventos individuales de día completo. Los horarios, recurrencias y alertas no se transfieren; usa JSON para conservar también la memoria científica y los temporizadores. Los temporizadores importados quedan pausados.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.let { Text(it) }
         state.backupStatusMessage?.let { Text(it) }

@@ -83,6 +83,49 @@ internal object ParallelTimerStore {
             mutable.value = mutable.value.copy(loaded = true, error = true)
         }
     }
+    /** Portable snapshot: restored paused, no stale absolute deadlines or surprise notifications. */
+    fun exportBackup(context: Context): JSONArray = synchronized(lock) {
+        val elapsed = SystemClock.elapsedRealtime()
+        val wall = System.currentTimeMillis()
+        val boot = bootCount(context)
+        JSONArray().apply {
+            load(context).forEach { row ->
+                put(JSONObject().put("id", row.id).put("label", row.label)
+                    .put("durationMs", row.durationMs).put("remainingMs", row.remaining(elapsed, wall, boot)))
+            }
+        }
+    }
+    fun decodeBackup(array: JSONArray): List<ParallelTimer> {
+        require(array.length() <= LIMIT)
+        val ids = HashSet<String>()
+        return (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            val id = item.opt("id") as? String ?: error("Identificador inválido")
+            val label = item.opt("label") as? String ?: error("Nombre inválido")
+            require(UUID.fromString(id).toString() == id && ids.add(id) && label.length in 1..80 &&
+                label.isNotBlank() && label.none(Char::isISOControl))
+            fun integer(key: String): Long {
+                val number = item.opt(key)
+                require(number is Int || number is Long)
+                return (number as Number).toLong()
+            }
+            val duration = integer("durationMs")
+            val remaining = integer("remainingMs")
+            require(duration in 1000L..MAX_DURATION && remaining in 0L..duration)
+            ParallelTimer(id, label, duration, remaining)
+        }
+    }
+    fun preflightBackup(context: Context, array: JSONArray) = synchronized(lock) {
+        val rows = load(context)
+        val incoming = decodeBackup(array)
+        require((rows.map { it.id } + incoming.map { it.id }).distinct().size <= LIMIT)
+    }
+    fun importBackup(context: Context, array: JSONArray) = synchronized(lock) {
+        preflightBackup(context, array)
+        val incoming = decodeBackup(array)
+        transact(context) { rows, _, _, _ -> rows + incoming.filter { candidate -> rows.none { it.id == candidate.id } } }
+        check(!mutable.value.error) { "No se pudieron restaurar los temporizadores" }
+    }
     fun reconcile(context: Context) = transact(context) { rows, _, _, _ -> rows }
     fun add(context: Context, label: String, seconds: Long) = transact(context) { rows, _, _, _ ->
         require(rows.size < LIMIT && label.trim().length in 1..80 && seconds in 1..86400)

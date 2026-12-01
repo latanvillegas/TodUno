@@ -64,6 +64,10 @@ internal object BackupImportValidator {
                 require(settings.opt(name) is Boolean) { "Preferencia booleana inválida: $name" }
             }
         }
+        if (settings.has("scientificMemory")) {
+            val memory = settings.opt("scientificMemory")
+            require(memory is Number && memory.toDouble().isFinite()) { "Memoria científica inválida" }
+        }
         if (settings.has("appearanceMode")) {
             val value = settings.opt("appearanceMode")
             require(value is String && AppearanceMode.entries.any { it.name == value }) {
@@ -128,6 +132,10 @@ internal object BackupImportValidator {
                 intInRange(alarm, "days", 1, 127)
                 require(alarm.opt("enabled") is Boolean) { "Estado de alarma inválido" }
             }
+        }
+        if (root.has("parallelTimers")) {
+            val timers = requireArray(root, "parallelTimers", com.example.notifications.ParallelTimerStore.LIMIT)
+            com.example.notifications.ParallelTimerStore.decodeBackup(timers)
         }
         return root
     }

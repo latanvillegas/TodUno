@@ -150,7 +150,8 @@ fun CalculatorScreen(
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier,
     quickSettings: (@Composable () -> Unit)? = null,
-    onExpressionChanged: ((String) -> Unit)? = null
+    onExpressionChanged: ((String) -> Unit)? = null,
+    onMemoryChange: ((Double?) -> Unit)? = null
 ) {
     CalculatorTheme {
         Box(
@@ -169,7 +170,8 @@ fun CalculatorScreen(
                 onUseHistoryItem = onUseHistoryItem,
                 onClearHistory = onClearHistory,
                 quickSettings = quickSettings,
-                onExpressionChanged = onExpressionChanged
+                onExpressionChanged = onExpressionChanged,
+                onMemoryChange = onMemoryChange
             )
         }
     }
@@ -189,7 +191,8 @@ private fun ScientificCalculatorContent(
     onUseHistoryItem: (CalculationRecord) -> Unit,
     onClearHistory: () -> Unit,
     quickSettings: (@Composable () -> Unit)?,
-    onExpressionChanged: ((String) -> Unit)?
+    onExpressionChanged: ((String) -> Unit)?,
+    onMemoryChange: ((Double?) -> Unit)?
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -214,7 +217,12 @@ private fun ScientificCalculatorContent(
 
     val isInv = uiState.isInverseTrigMode
     var referenceTab by rememberSaveable { mutableStateOf(0) }
-    var memory by rememberSaveable { mutableStateOf(0.0) }
+    var fallbackMemory by rememberSaveable { mutableStateOf(0.0) }
+    val memory = if (onMemoryChange != null) uiState.scientificMemory else fallbackMemory
+    fun changeMemory(delta: Double?) {
+        if (onMemoryChange != null) onMemoryChange(delta)
+        else fallbackMemory = if (delta == null) 0.0 else (fallbackMemory + delta).takeIf { it.isFinite() } ?: fallbackMemory
+    }
     var showMemory by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     val evaluated = remember(uiState.expression, uiState.isRadiansMode) {
@@ -383,15 +391,15 @@ private fun ScientificCalculatorContent(
                     label = { Text(if (editing) "Cerrar edición" else "Editar expresión") })
                 AssistChip(onClick = { showMemory = !showMemory }, label = { Text("Memoria") })
                 if (showMemory) {
-                    AssistChip(onClick = { memory = 0.0 }, label = { Text("MC") })
+                    AssistChip(onClick = { changeMemory(null) }, label = { Text("MC") })
                     AssistChip(onClick = {
                         val token = "(" + com.example.domain.ScientificCalculatorEngine.formatNumber(memory) + ")"
                         onInputToken(token)
                     }, label = { Text("MR") })
                     AssistChip(enabled = evaluated?.let { (memory + it).isFinite() } == true,
-                        onClick = { evaluated?.let { memory += it } }, label = { Text("M+") })
+                        onClick = { evaluated?.let { changeMemory(it) } }, label = { Text("M+") })
                     AssistChip(enabled = evaluated?.let { (memory - it).isFinite() } == true,
-                        onClick = { evaluated?.let { memory -= it } }, label = { Text("M−") })
+                        onClick = { evaluated?.let { changeMemory(-it) } }, label = { Text("M−") })
                 }
             }
             if (showMemory) Text("M = " + com.example.domain.ScientificCalculatorEngine.formatNumber(memory),

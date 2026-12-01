@@ -485,7 +485,8 @@ private fun SeleniaMainContent(
                 onEvaluate = viewModel::onCalculatorEvaluate,
                 onUseHistoryItem = viewModel::useHistoryItem,
                 onClearHistory = viewModel::clearHistory,
-                onExpressionChanged = viewModel::onCalculatorExpressionChanged
+                onExpressionChanged = viewModel::onCalculatorExpressionChanged,
+                onMemoryChange = viewModel::changeScientificMemory
             )
         }
     }

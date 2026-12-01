@@ -118,6 +118,7 @@ data class SeleniaUiState(
     val expression: String = "",
     val liveResultPreview: String = "0",
     val lastAnswer: String = "0",
+    val scientificMemory: Double = 0.0,
     val calculationHistory: List<CalculationRecord> = emptyList(),
     val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val animationsEnabled: Boolean = true,
@@ -188,6 +189,7 @@ class SeleniaViewModel(
                             appearanceMode = settings.appearanceMode,
                             animationsEnabled = settings.animationsEnabled,
                             hapticsEnabled = settings.hapticsEnabled,
+                            scientificMemory = settings.scientificMemory,
                             isNorthernHemisphere = settings.isNorthernHemisphere,
                             is24HourFormat = settings.is24HourFormat,
                             isRadiansMode = settings.isRadiansMode,
@@ -1168,6 +1170,19 @@ class SeleniaViewModel(
     }
 
     /** Keyboard editing shares the same bounded parser as the scientific keypad. */
+    fun changeScientificMemory(delta: Double?) {
+        if (delta != null && !delta.isFinite()) return
+        val repo = repository
+        if (repo == null) _uiState.update { current ->
+            val next = if (delta == null) 0.0 else current.scientificMemory + delta
+            if (next.isFinite()) current.copy(scientificMemory = next) else current
+        } else viewModelScope.launch {
+            try { repo.changeScientificMemory(delta) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { _uiState.update { it.copy(backupStatusMessage = "No se pudo guardar la memoria científica.") } }
+        }
+    }
+
     fun onCalculatorExpressionChanged(expression: String) {
         if (expression.length > ScientificCalculatorEngine.MAX_EXPRESSION_LENGTH) return
         _uiState.update { current ->
