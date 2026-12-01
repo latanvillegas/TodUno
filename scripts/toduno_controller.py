@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TodUno-only preflight/plan/dispatch adapter for the immutable 6.1.2 skill archive."""
+"""TodUno-only enterprise adapter for explicitly reviewed immutable skill archives."""
 import argparse
 import hashlib
 import os
@@ -12,17 +12,23 @@ from toduno_release_gate import private_path, validate_reservation
 
 REPO = "latanvillegas/TodUno"
 ARCHIVE_SHA256 = "5a618451998e1235ece42e5e4dceab8dfd6701b7c8db752a07f8277142a5afd4"
+ADAPTIVE_CANDIDATE_SHA256 = "cfdc9ae77360be5de39f98cfa485d4a12be627771db56f1882fea4dbfefb823c"
+REVIEWED_ARCHIVES = {
+    ARCHIVE_SHA256: "android-principal-engineer/scripts/",
+    ADAPTIVE_CANDIDATE_SHA256: "android-principal-engineer-feat-adaptive-release-first-v7/scripts/",
+}
 MEMBERS = ("controller.py", "engine.py")
 
 
 def prepare(archive: Path, destination: Path) -> None:
     data = archive.read_bytes()
-    if hashlib.sha256(data).hexdigest() != ARCHIVE_SHA256:
-        raise ValueError("Skill archive differs from the frozen 6.1.2 archive")
+    prefix = REVIEWED_ARCHIVES.get(hashlib.sha256(data).hexdigest())
+    if prefix is None:
+        raise ValueError("Skill archive differs from the reviewed immutable archives")
     import io
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         for name in MEMBERS:
-            member = "android-principal-engineer/scripts/" + name
+            member = prefix + name
             raw = z.read(member)
             (destination / name).write_bytes(raw)
     # Project-owned verifier for the already-reviewed Gradle 9.3.1 wrapper.
