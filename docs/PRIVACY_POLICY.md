@@ -1,6 +1,6 @@
 # Política de privacidad de TodUno
 
-**Última actualización:** 24 de noviembre de 2026
+**Actualización en borrador para la próxima versión:** 30 de noviembre de 2026. Esta revisión describe las funciones en desarrollo del PR #36; no corresponde a una nueva publicación.
 
 TodUno es una aplicación Android para consultar un calendario lunar, observar fenómenos astronómicos, utilizar relojes, temporizadores y una calculadora científica. Esta política describe el comportamiento de la aplicación según el código Android publicado en este repositorio.
 
@@ -8,6 +8,8 @@ TodUno es una aplicación Android para consultar un calendario lunar, observar f
 
 - Las notas del calendario y sus recordatorios se guardan localmente mediante una base de datos Room.
 - El historial de la calculadora, los husos horarios seleccionados y las preferencias se guardan en el dispositivo.
+- Las alarmas recurrentes del reloj guardan sus horas, días, estado y próxima ejecución en preferencias locales independientes. Se pueden eliminar desde el reloj. Se incluyen en la exportación JSON manual, sin la fecha absoluta de la próxima ejecución; no se incluyen en las reglas actuales de transferencia entre dispositivos.
+- Las coordenadas manuales del observatorio y del reloj se usan para cálculos locales y se conservan temporalmente en el estado de la interfaz; no se envían a servidores ni se añaden a la base de datos.
 - La aplicación puede generar un archivo JSON cuando el usuario elige exportar una copia de sus datos. El usuario decide dónde guardar o compartir dicho archivo mediante el selector de archivos de Android.
 
 ## Conexiones y terceros
@@ -16,7 +18,7 @@ La versión Android documentada no declara el permiso `android.permission.INTERN
 
 ## Permisos
 
-- **Notificaciones:** avisos de temporizador, notas y eventos lunares, previa autorización del usuario cuando Android lo exige.
+- **Notificaciones:** avisos de temporizador, notas, alarmas recurrentes y eventos lunares, previa autorización del usuario cuando Android lo exige.
 - **Vibración:** avisos del temporizador y notificaciones.
 - **Inicio del dispositivo:** reprogramar recordatorios después de reiniciar.
 

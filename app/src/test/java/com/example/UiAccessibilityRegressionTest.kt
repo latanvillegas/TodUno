@@ -1,5 +1,7 @@
 package com.example
 
+import androidx.compose.ui.test.performTextReplacement
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -13,6 +15,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.example.ui.SeleniaViewModel
 import com.example.ui.theme.ApplicationTheme
+import com.example.ui.theme.CalculatorTheme
+import com.example.ui.theme.LocalEnterpriseRgb
+import com.example.ui.theme.LocalCalculatorTheme
+import com.example.ui.theme.LunarGold
+import com.example.domain.AppearanceMode
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import org.junit.Assert.assertFalse
 import org.junit.After
 import org.junit.Rule
@@ -33,16 +43,35 @@ class UiAccessibilityRegressionTest {
     fun closeHost() = host.close()
 
     @Test
+    fun calculatorRetainsLegacyPrimaryAndDisablesEnterpriseRgb() {
+        host.setContent {
+            ApplicationTheme(mode = AppearanceMode.DARK) {
+                Column {
+                    Text(if (LocalEnterpriseRgb.current) "enterprise_rgb_on" else "enterprise_rgb_off")
+                    CalculatorTheme {
+                        Text(if (!LocalEnterpriseRgb.current && LocalCalculatorTheme.current &&
+                            MaterialTheme.colorScheme.primary == LunarGold)
+                            "calculator_isolated" else "calculator_palette_changed")
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("enterprise_rgb_on").assertIsDisplayed()
+        compose.onNodeWithText("calculator_isolated").assertIsDisplayed()
+    }
+
+    @Test
     fun settingsControlExistingStateAndAboutShowsActualVersion() {
         val vm = SeleniaViewModel()
         host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
         compose.onNodeWithTag("open_settings").performClick()
         compose.onNodeWithTag("settings_content").performScrollToNode(hasTestTag("settings_format_24h"))
-        compose.onNodeWithTag("settings_format_24h").assertIsOn().performClick().assertIsOff()
+        compose.onNodeWithTag("settings_format_24h").performScrollTo().assertIsOn().performClick().assertIsOff()
         assertFalse(vm.uiState.value.is24HourFormat)
         compose.onNodeWithTag("settings_content").performScrollToNode(hasTestTag("open_about"))
-        compose.onNodeWithTag("open_about").performClick()
-        compose.onNodeWithTag("about_version").assertIsDisplayed()
+        compose.onNodeWithTag("open_about").performScrollTo().performClick()
+        compose.onNodeWithTag("about_dashboard").performScrollToNode(hasTestTag("about_version"))
+        compose.onNodeWithTag("about_version").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Versión ${BuildConfig.VERSION_NAME} (código ${BuildConfig.VERSION_CODE})")
             .assertIsDisplayed()
     }
@@ -53,14 +82,42 @@ class UiAccessibilityRegressionTest {
         host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
         compose.onNodeWithTag("open_settings").performClick()
         compose.onNodeWithTag("settings_content").performScrollToNode(hasTestTag("appearance_light"))
-        compose.onNodeWithTag("appearance_light").performClick().assertIsSelected()
+        compose.onNodeWithTag("appearance_light").performScrollTo().performClick().assertIsSelected()
         org.junit.Assert.assertEquals(com.example.domain.AppearanceMode.LIGHT, vm.uiState.value.appearanceMode)
         compose.onNodeWithTag("settings_content").performScrollToNode(hasTestTag("settings_animations"))
-        compose.onNodeWithTag("settings_animations").assertIsOn().performClick().assertIsOff()
+        compose.onNodeWithTag("settings_animations").performScrollTo().assertIsOn().performClick().assertIsOff()
         compose.onNodeWithTag("settings_content").performScrollToNode(hasTestTag("settings_haptics"))
-        compose.onNodeWithTag("settings_haptics").assertIsOn().performClick().assertIsOff()
+        compose.onNodeWithTag("settings_haptics").performScrollTo().assertIsOn().performClick().assertIsOff()
         assertFalse(vm.uiState.value.animationsEnabled)
         assertFalse(vm.uiState.value.hapticsEnabled)
+    }
+
+    @Test
+    fun converterTabPerformsActualCalculation() {
+        val vm = SeleniaViewModel()
+        host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+        compose.onNodeWithTag("nav_tab_calculator").performClick()
+        compose.onNodeWithTag("calculator_dashboard").performScrollToNode(hasTestTag("calculator_reference_tab_2"))
+        compose.onNodeWithTag("calculator_reference_tab_2").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("calculator_dashboard").performScrollToNode(hasTestTag("converter_value"))
+        compose.onNodeWithTag("converter_value").performScrollTo().performTextReplacement("2.5")
+        compose.onNodeWithTag("converter_result").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("2500 m").assertIsDisplayed()
+        compose.onNodeWithTag("calculator_dashboard").performScrollToNode(hasTestTag("calculator_reference_tab_0"))
+        compose.onNodeWithTag("calculator_reference_tab_0").performScrollTo().performClick()
+        compose.onNodeWithTag("calculator_dashboard").performScrollToNode(hasTestTag("calc_result_display"))
+        compose.onNodeWithTag("calc_result_display").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun calendarBackupTabKeepsExportAndRestoreAccessible() {
+        val vm = SeleniaViewModel()
+        host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_reference_tab_4"))
+        compose.onNodeWithTag("calendar_reference_tab_4").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("export_backup_button"))
+        compose.onNodeWithTag("export_backup_button").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("import_backup_button").performScrollTo().assertIsDisplayed()
     }
 
     @Test

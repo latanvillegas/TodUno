@@ -1,5 +1,13 @@
 package com.example.ui.screens
 
+import com.example.ui.components.ReferenceTabs
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.ui.components.ReferenceAstronomyTools
+import com.example.ui.components.ReferenceConverter
+import com.example.ui.components.CosmicReferenceCard
+import com.example.ui.components.mainPanelItem
+import com.example.ui.components.sidePanelItem
+import com.example.ui.theme.CalculatorShellBackground
 import com.example.ui.theme.LocalAppHaptics
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -137,11 +145,12 @@ fun CalculatorScreen(
     onEvaluate: (String?) -> Unit,
     onUseHistoryItem: (CalculationRecord) -> Unit,
     onClearHistory: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    quickSettings: (@Composable () -> Unit)? = null
 ) {
     CalculatorTheme {
         Box(
-            modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+            modifier = modifier.fillMaxSize().background(CalculatorShellBackground),
             contentAlignment = Alignment.TopCenter
         ) {
             ScientificCalculatorContent(
@@ -154,7 +163,8 @@ fun CalculatorScreen(
                 onBackspace = onBackspace,
                 onEvaluate = onEvaluate,
                 onUseHistoryItem = onUseHistoryItem,
-                onClearHistory = onClearHistory
+                onClearHistory = onClearHistory,
+                quickSettings = quickSettings
             )
         }
     }
@@ -172,7 +182,8 @@ private fun ScientificCalculatorContent(
     onBackspace: () -> Unit,
     onEvaluate: (String?) -> Unit,
     onUseHistoryItem: (CalculationRecord) -> Unit,
-    onClearHistory: () -> Unit
+    onClearHistory: () -> Unit,
+    quickSettings: (@Composable () -> Unit)?
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -196,13 +207,21 @@ private fun ScientificCalculatorContent(
     }
 
     val isInv = uiState.isInverseTrigMode
+    var referenceTab by rememberSaveable { mutableStateOf(0) }
 
-    PremiumDashboard(tag = "calculator_dashboard", spacing = 12.dp) {
+    PremiumDashboard(tag = "calculator_dashboard", spacing = 12.dp, referencePanels = true) {
         fullWidthItem("calculator_heading") {
-            PremiumSectionHeader(stringResource(R.string.premium_calculator_title), stringResource(R.string.premium_calculator_subtitle))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PremiumSectionHeader(stringResource(R.string.premium_calculator_title), stringResource(R.string.premium_calculator_subtitle))
+                ReferenceTabs(listOf("Científica", "Astronómica", "Conversor"), referenceTab,
+                    "calculator_reference_tab") { referenceTab = it }
+            }
         }
+        if (referenceTab == 1) mainPanelItem("astronomical_calculator") { ReferenceAstronomyTools(uiState) }
+        if (referenceTab == 2) mainPanelItem("unit_converter") { ReferenceConverter() }
         // 1. Expression & Result Display Screen (tap result to copy)
-        fullWidthItem("calc_display") {
+        if (referenceTab == 0) mainPanelItem("calc_controls") {
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface
@@ -273,10 +292,7 @@ private fun ScientificCalculatorContent(
                     }
                 }
             }
-        }
-
-        // 2. DEG/RAD, INV, Ans & Copy Quick Action Strip
-        fullWidthItem("calc_quick_strip") {
+            // 2. DEG/RAD, INV, Ans & Copy Quick Action Strip
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -343,10 +359,7 @@ private fun ScientificCalculatorContent(
                     modifier = Modifier.testTag("calc_copy_chip")
                 )
             }
-        }
-
-        // 3. Scientific & Standard Keypad (3D Tactile Keycaps, INV-aware)
-        item(key = "calc_keypad") {
+            // 3. Scientific & Standard Keypad (3D Tactile Keycaps, INV-aware)
             Column(modifier = Modifier.testTag("calc_keypad_panel"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -493,11 +506,13 @@ private fun ScientificCalculatorContent(
                     CalcKeyButton("00", Modifier.weight(1f), tag = "key_double_zero") { onInputToken("00") }
                 }
             }
+          }
         }
 
         // 4. Calculation History Tape
-        item(key = "calc_history") {
-            Card(
+        sidePanelItem("calc_history") {
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CosmicReferenceCard(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth().testTag("calc_history_panel")
@@ -587,6 +602,8 @@ private fun ScientificCalculatorContent(
                     }
                 }
             }
+            quickSettings?.invoke()
+          }
         }
     }
 }

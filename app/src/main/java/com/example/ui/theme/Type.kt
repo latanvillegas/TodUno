@@ -123,3 +123,11 @@ val Typography = Typography(
         letterSpacing = 0.4.sp
     )
 )
+
+// Separate display hierarchy; legacy calculator Typography remains unchanged.
+internal val EnterpriseTypography = Typography.copy(
+    headlineLarge = Typography.headlineLarge.copy(fontSize = 28.sp, lineHeight = 34.sp),
+    headlineMedium = Typography.headlineMedium.copy(fontSize = 23.sp, lineHeight = 29.sp),
+    titleLarge = Typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp),
+    displaySmall = Typography.displaySmall.copy(fontSize = 30.sp, lineHeight = 36.sp)
+)

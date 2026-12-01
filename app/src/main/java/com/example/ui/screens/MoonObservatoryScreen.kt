@@ -1,5 +1,15 @@
 package com.example.ui.screens
 
+import androidx.compose.runtime.mutableStateOf
+import com.example.ui.components.ReferenceTabs
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.ui.components.ReferenceAstronomyTools
+import com.example.ui.components.ReferenceObserverPosition
+import com.example.ui.components.ReferenceCycleGauge
+import com.example.ui.components.CosmicReferenceCard
+import com.example.ui.components.enterpriseRgbHalo
+import com.example.ui.components.mainPanelItem
+import com.example.ui.components.sidePanelItem
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalAppHaptics
 import com.example.ui.components.AdaptiveHeroPair
@@ -74,27 +84,15 @@ import com.example.domain.SolarEclipseKind
 import com.example.notifications.SeleniaAlertManager
 import com.example.ui.SeleniaUiState
 import com.example.ui.components.MoonPhaseBadgeIcon
-import com.example.ui.components.RealisticMoonCanvas
+import com.example.ui.components.NaturalLunarDisk
+import com.example.ui.components.rememberLunarTexture
 import com.example.ui.components.SeleniaVectorIcons
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-// Astro-photographic selenite regolith palette; shifts automatically only during real umbral eclipses
-private val SELENITE_PEARL_LIT = Color(0xFFF3E6C8)
-private val SELENITE_PEARL_HIGHLIGHT = Color(0xFFFFFFFF)
-private val SELENITE_PEARL_SHADOW = Color(0xFF0F1932)
-private val SELENITE_PEARL_CORONA = Color(0xFF80DEEA)
-
-private val UMBRAL_TOTAL_LIT = Color(0xFFD84315)
-private val UMBRAL_TOTAL_HIGHLIGHT = Color(0xFFFFAB91)
-private val UMBRAL_TOTAL_SHADOW = Color(0xFF1F080C)
-private val UMBRAL_TOTAL_CORONA = Color(0xFFFF7043)
-
-private val UMBRAL_PARTIAL_LIT = Color(0xFFE67E22)
-private val UMBRAL_PARTIAL_HIGHLIGHT = Color(0xFFFFE0B2)
-private val UMBRAL_PARTIAL_SHADOW = Color(0xFF1A1016)
-private val UMBRAL_PARTIAL_CORONA = Color(0xFFFFAB40)
+// Neutral regolith tone for auxiliary phase markers; event colors belong to badges.
+private val SELENITE_PEARL_LIT = Color(0xFFC6C3BD)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -111,6 +109,7 @@ fun MoonObservatoryScreen(
     val haptic = LocalHapticFeedback.current
     val hapticsEnabled = LocalAppHaptics.current
     var dragAccumulatedX by remember { mutableFloatStateOf(0f) }
+    var referenceTab by rememberSaveable { mutableStateOf(0) }
 
     val lunarAlertsPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -122,40 +121,26 @@ fun MoonObservatoryScreen(
 
     val info = uiState.selectedDayLunarInfo
 
-    // Realistic lunar appearance: authentic selenite pearl regolith by default,
-    // shifting physically to copper-red Rayleigh scattering ONLY during a real umbral lunar eclipse.
-    val moonLitColor = when (info.lunarEclipseKind) {
-        LunarEclipseKind.TOTAL -> UMBRAL_TOTAL_LIT
-        LunarEclipseKind.PARTIAL -> UMBRAL_PARTIAL_LIT
-        else -> SELENITE_PEARL_LIT
-    }
-    val moonHighlightColor = when (info.lunarEclipseKind) {
-        LunarEclipseKind.TOTAL -> UMBRAL_TOTAL_HIGHLIGHT
-        LunarEclipseKind.PARTIAL -> UMBRAL_PARTIAL_HIGHLIGHT
-        else -> SELENITE_PEARL_HIGHLIGHT
-    }
-    val moonShadowColor = when (info.lunarEclipseKind) {
-        LunarEclipseKind.TOTAL -> UMBRAL_TOTAL_SHADOW
-        LunarEclipseKind.PARTIAL -> UMBRAL_PARTIAL_SHADOW
-        else -> SELENITE_PEARL_SHADOW
-    }
-    val moonCoronaColor = when (info.lunarEclipseKind) {
-        LunarEclipseKind.TOTAL -> UMBRAL_TOTAL_CORONA
-        LunarEclipseKind.PARTIAL -> UMBRAL_PARTIAL_CORONA
-        else -> SELENITE_PEARL_CORONA
-    }
+    val moonLitColor = SELENITE_PEARL_LIT
 
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
-        PremiumDashboard(tag = "moon_observatory_list") {
+        PremiumDashboard(tag = "moon_observatory_list", referencePanels = true) {
             fullWidthItem("moon_heading") {
-                PremiumSectionHeader(stringResource(R.string.premium_moon_title), stringResource(R.string.premium_moon_subtitle))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PremiumSectionHeader(stringResource(R.string.premium_moon_title), stringResource(R.string.premium_moon_subtitle))
+                    ReferenceTabs(listOf("Luna", "Ciclo lunar", "Eventos"), referenceTab,
+                        "moon_reference_tab") { referenceTab = it }
+                }
             }
             // 1. Hero Realistic Selenite Lunar Sphere & Interactive Date Stepper
-            fullWidthItem("hero_moon") {
-                Card(
+            if (referenceTab == 0) mainPanelItem("hero_moon") {
+                val lunarTexture = rememberLunarTexture(info.phaseFraction, info.illuminationPercent,
+                    uiState.isNorthernHemisphere).value
+                CosmicReferenceCard(
+                    rgbHighlight = true,
                     shape = MaterialTheme.shapes.extraLarge,
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
@@ -275,17 +260,15 @@ fun MoonObservatoryScreen(
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(228.dp)
+                                        .size(236.dp)
+                                        .enterpriseRgbHalo()
                                         .testTag("hero_moon_canvas")
                                 ) {
-                                    RealisticMoonCanvas(
+                                    NaturalLunarDisk(
                                         phaseFraction = info.phaseFraction,
+                                        illuminationPercent = info.illuminationPercent,
                                         isNorthernHemisphere = uiState.isNorthernHemisphere,
-                                        showAmbientGlow = true,
-                                        litColor = moonLitColor,
-                                        litHighlightColor = moonHighlightColor,
-                                        shadowColor = moonShadowColor,
-                                        coronaSecondaryColor = moonCoronaColor
+                                        texture = lunarTexture.image
                                     )
                                 }
                             },
@@ -316,6 +299,18 @@ fun MoonObservatoryScreen(
                                     textAlign = TextAlign.Center
                                 )
         
+                                Surface(color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("%.1f%%".format(Locale.US, info.illuminationPercent),
+                                            style = MaterialTheme.typography.displaySmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                        Text(stringResource(R.string.lunar_illumination_label),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    }
+                                }
                                 // Real astronomical phenomenon badges (only shown when physically occurring on this date)
                                 if (info.lunarEclipseKind != LunarEclipseKind.NONE) {
                                     val eclipseBadgeText = when (info.lunarEclipseKind) {
@@ -360,6 +355,19 @@ fun MoonObservatoryScreen(
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
+
+                        Text(when {
+                            lunarTexture.image != null && lunarTexture.reliefApplied ->
+                                "Textura LROC y relieve visual LOLA derivados de NASA SVS · simulación a las 12:00 UTC."
+                            lunarTexture.image != null ->
+                                "Textura LROC derivada de NASA SVS, sin mapa de relieve · simulación a las 12:00 UTC."
+                            !lunarTexture.finished -> "Preparando textura lunar · fase a las 12:00 UTC."
+                            else -> "Textura no disponible · relieve ilustrativo y fase a las 12:00 UTC."
+                        } + " No es una imagen en directo ni reproduce la sombra de un eclipse.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(8.dp))
 
                         // Date Stepper Row: -7d, -1d, [Relative Day Offset], +1d, +7d
                         val dayDeltaFromToday = remember(uiState.today, uiState.selectedDate) {
@@ -420,8 +428,8 @@ fun MoonObservatoryScreen(
             }
 
             // 2. 8-Phase Interactive Synodic Cycle Strip
-            fullWidthItem("synodic_strip") {
-                Card(
+            if (referenceTab == 0 || referenceTab == 1) sidePanelItem("synodic_strip") {
+                CosmicReferenceCard(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
@@ -449,15 +457,7 @@ fun MoonObservatoryScreen(
                             )
                         }
 
-                        LinearProgressIndicator(
-                            progress = { (info.phaseFraction).toFloat().coerceIn(0f, 1f) },
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                        )
+                        ReferenceCycleGauge(uiState)
 
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -503,7 +503,7 @@ fun MoonObservatoryScreen(
             }
 
             // 3. 100% Real Global Astronomical Telemetry Grid (6 cards — zero simulated horizon guesses)
-            item(key = "telemetry_grid") {
+            if (referenceTab == 0) mainPanelItem("telemetry_grid") {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.testTag("moon_telemetry_grid")
@@ -573,8 +573,8 @@ fun MoonObservatoryScreen(
             }
 
             // 4. Upcoming 4 Major Phases (exact Meeus Ch. 49 dates)
-            item(key = "upcoming_phases") {
-                Card(
+            if (referenceTab in 0..2) sidePanelItem("upcoming_phases") {
+                CosmicReferenceCard(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
@@ -649,9 +649,9 @@ fun MoonObservatoryScreen(
             }
 
             // 5. Dynamically Computed Supermoons & Solar/Lunar Eclipses (Meeus Ch. 54 — any year/century)
-            if (uiState.upcomingCelestialEvents.isNotEmpty()) {
+            if (referenceTab != 1 && uiState.upcomingCelestialEvents.isNotEmpty()) {
                 fullWidthItem("celestial_events") {
-                    Card(
+                    CosmicReferenceCard(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier
@@ -765,6 +765,15 @@ fun MoonObservatoryScreen(
                         }
                     }
                 }
+            }
+            if (referenceTab == 0) fullWidthItem("reference_observer_position") {
+                ReferenceObserverPosition(uiState)
+            }
+            if (referenceTab == 0) fullWidthItem("reference_astronomy_tools") {
+                ReferenceAstronomyTools(uiState)
+            }
+            if (referenceTab == 2 && uiState.upcomingCelestialEvents.isEmpty()) fullWidthItem("events_empty") {
+                Text(stringResource(R.string.reference_no_events))
             }
         }
     }

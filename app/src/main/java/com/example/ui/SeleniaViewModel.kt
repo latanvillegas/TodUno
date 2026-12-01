@@ -19,6 +19,10 @@ import com.example.domain.ScientificCalculatorEngine
 import com.example.domain.SimpleDate
 import com.example.notifications.SeleniaAlertManager
 import com.example.widget.SeleniaMoonWidgetProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -781,6 +785,38 @@ class SeleniaViewModel(
     }
 
     // With a repository, the persisted settings flow publishes the new value.
+    /** The caller awaits a successful persistence transaction before showing confirmation. */
+    suspend fun resetGeneralPreferences() {
+        val defaults = SeleniaPersistedSettings()
+        val repo = repository
+        if (repo != null) {
+            repo.resetGeneralPreferences()
+        } else {
+            _uiState.update { current ->
+                val preview = if (current.expression.isBlank()) "0" else
+                    ScientificCalculatorEngine.evaluate(current.expression, defaults.isRadiansMode)
+                        .map { ScientificCalculatorEngine.formatNumber(it) }
+                        .getOrDefault(current.liveResultPreview)
+                current.copy(
+                    appearanceMode = defaults.appearanceMode,
+                    animationsEnabled = defaults.animationsEnabled,
+                    hapticsEnabled = defaults.hapticsEnabled,
+                    isNorthernHemisphere = defaults.isNorthernHemisphere,
+                    is24HourFormat = defaults.is24HourFormat,
+                    isRadiansMode = defaults.isRadiansMode,
+                    lunarAlertsEnabled = defaults.lunarAlertsEnabled,
+                    liveResultPreview = preview
+                )
+            }
+        }
+        appContext?.let {
+            SeleniaAlertManager.syncUpcomingLunarPhaseAlerts(it, defaults.lunarAlertsEnabled)
+            SeleniaMoonWidgetProvider.refreshAllWidgets(
+                context = it, isNorthernHemisphereOverride = defaults.isNorthernHemisphere
+            )
+        }
+    }
+
     fun setAppearanceMode(mode: AppearanceMode) {
         val repo = repository
         if (repo == null) _uiState.update { it.copy(appearanceMode = mode) }
@@ -999,46 +1035,48 @@ class SeleniaViewModel(
     fun importBackupJson(rawJson: String) {
         val repo = repository ?: return
         viewModelScope.launch {
-            runCatching { repo.importBackupJson(rawJson) }
-                .onSuccess { summary ->
+            val message = completeBackupRestore(
+                restore = { repo.importBackupJson(rawJson) },
+                reconcile = {
                     val ctx = appContext
-                    if (ctx != null) {
-                        val settings = repo.getPersistedSettingsSnapshot()
-                        SeleniaAlertManager.syncUpcomingLunarPhaseAlerts(ctx, settings.lunarAlertsEnabled)
-                        repo.getReminderNotes().forEach { note ->
-                            SeleniaAlertManager.scheduleNoteReminder(
-                                context = ctx,
-                                noteId = note.id,
-                                date = note.date,
-                                title = note.title,
-                                category = note.category,
-                                reminderHour = note.reminderHour,
-                                reminderMinute = note.reminderMinute
-                            )
-                        }
-                        SeleniaMoonWidgetProvider.refreshAllWidgets(
-                            context = ctx,
-                            isNorthernHemisphereOverride = settings.isNorthernHemisphere
-                        )
-                    }
-                    _uiState.update {
-                        it.copy(
-                            backupStatusMessage = "Restaurado: ${summary.notesImported} notas nuevas, " +
-                                "${summary.calculationsImported} cálculos y ${summary.worldCitiesCount} ciudades."
+                    if (ctx == null) true
+                    else withContext(Dispatchers.IO) {
+                        reconcileBackupReminders(
+                            restoreNotes = {
+                                var complete = true
+                                for (note in repo.getReminderNotes()) {
+                                    ensureActive()
+                                    try {
+                                        SeleniaAlertManager.scheduleNoteReminder(
+                                            context = ctx,
+                                            noteId = note.id,
+                                            date = note.date,
+                                            title = note.title,
+                                            category = note.category,
+                                            reminderHour = note.reminderHour,
+                                            reminderMinute = note.reminderMinute
+                                        )
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        complete = false
+                                    }
+                                }
+                                complete
+                            },
+                            restoreSettings = {
+                                val settings = repo.getPersistedSettingsSnapshot()
+                                SeleniaAlertManager.syncUpcomingLunarPhaseAlerts(ctx, settings.lunarAlertsEnabled)
+                                SeleniaMoonWidgetProvider.refreshAllWidgets(
+                                    context = ctx,
+                                    isNorthernHemisphereOverride = settings.isNorthernHemisphere
+                                )
+                            }
                         )
                     }
                 }
-                .onFailure {
-                    if (it is kotlinx.coroutines.CancellationException) throw it
-                    val message = when (it) {
-                        is com.example.data.BackupPreferencesRestoreException ->
-                            "Se guardaron los datos disponibles, pero no todas las preferencias. Vuelve a importar el respaldo."
-                        is java.io.IOException -> "No se pudo completar la restauración. Inténtalo nuevamente."
-                        is IllegalArgumentException, is org.json.JSONException -> "Archivo JSON inválido o incompatible."
-                        else -> "No se pudo completar la restauración."
-                    }
-                    _uiState.update { state -> state.copy(backupStatusMessage = message) }
-                }
+            )
+            _uiState.update { state -> state.copy(backupStatusMessage = message) }
         }
     }
 

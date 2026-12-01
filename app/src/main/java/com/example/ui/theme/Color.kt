@@ -32,8 +32,18 @@ val DeepIndigoInk = Color(0xFF121A36)
 val WarmAmberAccent = Color(0xFFB57C00)
 
 // Cosmic Premium surfaces; kept separate from the legacy calculator palette.
-val CosmicBackground = Color(0xFF080D18)
-val CosmicSurface = Color(0xFF141E32)
-val CosmicElevated = Color(0xFF1D2A43)
-val CosmicOutline = Color(0xFF8292AC)
-val CosmicBorder = Color(0xFF40536D)
+val CosmicBackground = Color(0xFF080F20)
+val CosmicSurface = Color(0xFF142847)
+val CosmicElevated = Color(0xFF233F65)
+val CosmicOutline = Color(0xFF92A5BF)
+val CosmicBorder = Color(0xFF3D5574)
+val EnterpriseCyan = Color(0xFF40D5FF)
+val EnterpriseViolet = Color(0xFFA78BFA)
+val EnterpriseGold = Color(0xFFF5CB72)
+val EnterpriseText = Color(0xFFF0F5FF)
+val EnterpriseMuted = Color(0xFFAABBD4)
+val EnterpriseEmerald = Color(0xFF45DFB1)
+val EnterpriseCoral = Color(0xFFFF827C)
+// Fixed optical RGB accents are decorative, never used for semantic status or text.
+// Preserve the calculator's pre-enterprise shell as well as its key palette.
+val CalculatorShellBackground = Color(0xFF030F24)

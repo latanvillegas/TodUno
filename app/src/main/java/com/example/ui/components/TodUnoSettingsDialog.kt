@@ -1,5 +1,16 @@
 package com.example.ui.components
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.RadioButton
@@ -51,19 +62,58 @@ import com.example.ui.SeleniaViewModel
 internal fun TodUnoSettingsDialog(
     state: SeleniaUiState,
     viewModel: SeleniaViewModel,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    inline: Boolean = false,
+    modifier: Modifier = Modifier
 ) {
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showReset by rememberSaveable { mutableStateOf(false) }
+    var resetInProgress by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var resetMessage by rememberSaveable { mutableStateOf(false) }
+    var resetFailed by rememberSaveable { mutableStateOf(false) }
+    val resetScope = rememberCoroutineScope()
     var permissionDenied by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionDenied = !granted
         if (granted) viewModel.setLunarAlertsEnabled(true)
     }
-    Dialog(
-        onDismissRequest = { if (showAbout) showAbout = false else onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+    val body: @Composable () -> Unit = {
+        BackHandler(enabled = inline && showAbout) { showAbout = false }
+        if (showReset) {
+            AlertDialog(
+                onDismissRequest = { if (!resetInProgress) showReset = false },
+                title = { Text(stringResource(R.string.reference_reset_title)) },
+                text = { Text(stringResource(R.string.reference_reset_confirmation)) },
+                confirmButton = {
+                    TextButton(enabled = !resetInProgress, onClick = {
+                        resetInProgress = true
+                        resetScope.launch {
+                            try {
+                                viewModel.resetGeneralPreferences()
+                                permissionDenied = false
+                                resetFailed = false
+                                resetMessage = true
+                                showReset = false
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                resetFailed = true
+                                resetMessage = false
+                                showReset = false
+                            } finally {
+                                resetInProgress = false
+                            }
+                        }
+                    }, modifier = Modifier.testTag("confirm_reset_preferences")) {
+                        Text(stringResource(R.string.reference_reset_title))
+                    }
+                },
+                dismissButton = { TextButton(enabled = !resetInProgress, onClick = { showReset = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                } }
+            )
+        }
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                 Row(
@@ -82,14 +132,27 @@ internal fun TodUnoSettingsDialog(
                 }
                 if (showAbout) {
                     PremiumDashboard(tag = "about_dashboard", allowTwoPane = false) {
-                        fullWidthItem("about_content") { TodUnoAboutContent() }
+                        fullWidthItem("about_content") {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ReferenceTabs(listOf("Preferencias", "Acerca de"), 1,
+                                    "settings_reference_tab") { if (it == 0) showAbout = false }
+                                TodUnoAboutContent()
+                            }
+                        }
                     }
                 } else {
-                    PremiumDashboard(tag = "settings_content", horizontalPadding = 4.dp) {
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                      val wide = referencePanelCount(maxWidth.value, LocalDensity.current.fontScale) == 5
+                      PremiumDashboard(tag = "settings_content", horizontalPadding = 4.dp, referencePanels = true) {
                         fullWidthItem("settings_heading") {
-                            PremiumSectionHeader(stringResource(R.string.premium_settings_title), stringResource(R.string.premium_settings_subtitle))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PremiumSectionHeader(stringResource(R.string.premium_settings_title), stringResource(R.string.premium_settings_subtitle))
+                                ReferenceTabs(listOf("Preferencias", "Acerca de"), 0,
+                                    "settings_reference_tab") { if (it == 1) showAbout = true }
+                            }
                         }
-                        item(key = "settings_appearance") {
+                        mainPanelItem("settings_preferences") {
+                          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SettingsSection(stringResource(R.string.premium_appearance)) {
                                 Column(Modifier.selectableGroup()) {
                                     AppearanceMode.entries.forEach { mode ->
@@ -113,11 +176,11 @@ internal fun TodUnoSettingsDialog(
                                         }
                                     }
                                 }
+                                Text("Sistema: colores del fondo de pantalla en Android 12 o superior. Oscuro: Midnight Sapphire AMOLED, negro puro e iluminación RGB 3D. Claro: paleta Enterprise.",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(stringResource(R.string.premium_calculator_theme_note),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        }
-                        item(key = "settings_feedback") {
                             SettingsSection(stringResource(R.string.premium_feedback)) {
                                 SettingsToggle(stringResource(R.string.premium_animations), state.animationsEnabled,
                                     "settings_animations", viewModel::setAnimationsEnabled)
@@ -126,8 +189,6 @@ internal fun TodUnoSettingsDialog(
                                 Text(stringResource(R.string.premium_feedback_note), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        }
-                        item(key = "settings_astronomy") {
                             SettingsSection(stringResource(R.string.premium_settings_astronomy)) {
                                 SettingsToggle(stringResource(R.string.settings_hemisphere), state.isNorthernHemisphere,
                                     "settings_northern_hemisphere") { if (it != state.isNorthernHemisphere) viewModel.toggleHemisphere() }
@@ -146,40 +207,53 @@ internal fun TodUnoSettingsDialog(
                                         color = MaterialTheme.colorScheme.error)
                                 }
                             }
-                        }
-                        item(key = "settings_formats") {
                             SettingsSection(stringResource(R.string.premium_settings_formats)) {
                                 SettingsToggle(stringResource(R.string.settings_24h), state.is24HourFormat,
                                     "settings_format_24h") { if (it != state.is24HourFormat) viewModel.toggle24HourFormat() }
                                 SettingsToggle(stringResource(R.string.settings_radians), state.isRadiansMode,
                                     "settings_radians") { if (it != state.isRadiansMode) viewModel.toggleRadiansMode() }
                             }
-                        }
-                        fullWidthItem("settings_about") {
                             SettingsSection(stringResource(R.string.premium_settings_information)) {
                                 Text(stringResource(R.string.premium_settings_local_data), style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                TextButton(onClick = { showAbout = true }, modifier = Modifier.testTag("open_about")) {
+                                if (!wide) TextButton(onClick = { showAbout = true }, modifier = Modifier.testTag("open_about")) {
                                     Text(stringResource(R.string.about_title))
                                 }
+                                OutlinedButton(onClick = { showReset = true }, enabled = !resetInProgress,
+                                    modifier = Modifier.fillMaxWidth().testTag("reset_preferences")) {
+                                    Text(stringResource(R.string.reference_reset_title), color = MaterialTheme.colorScheme.error)
+                                }
+                                if (resetMessage) Text(stringResource(R.string.reference_reset_success),
+                                    color = MaterialTheme.colorScheme.secondary)
+                                if (resetFailed) Text(stringResource(R.string.reference_reset_error),
+                                    color = MaterialTheme.colorScheme.error)
                             }
+                          }
                         }
+                        if (wide) sidePanelItem("settings_about") { TodUnoAboutContent() }
+                      }
                     }
                 }
             }
         }
     }
+    if (inline) Box(modifier) { body() }
+    else Dialog(
+        onDismissRequest = { if (showAbout) showAbout = false else onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) { body() }
 }
+
 
 @Composable
 private fun SettingsSection(title: String, content: @Composable () -> Unit) {
-    Card(
+    CosmicReferenceCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.secondary)
+            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
             content()
         }
     }
@@ -207,6 +281,8 @@ private fun TodUnoAboutContent() {
         linkFailed = runCatching { uriHandler.openUri(url) }.isFailure
     }
     SettingsSection(stringResource(R.string.about_title)) {
+        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null,
+            modifier = Modifier.size(84.dp))
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall)
         Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
             color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("about_version"))
@@ -224,6 +300,65 @@ private fun TodUnoAboutContent() {
         TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno/blob/main/docs/PRIVACY_POLICY.md") }) {
             Text(stringResource(R.string.about_privacy))
         }
+        Text(stringResource(R.string.about_credits_title), style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag("about_credits"))
+        Text(stringResource(R.string.about_credits_owner))
+        Text(stringResource(R.string.about_credits_stack), style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { openLink("https://developer.android.com/jetpack/androidx") }) {
+            Text(stringResource(R.string.about_credits_androidx))
+        }
+        TextButton(onClick = { openLink("https://github.com/JetBrains/kotlin") }) {
+            Text(stringResource(R.string.about_credits_kotlin))
+        }
+        TextButton(onClick = { openLink("https://github.com/Kotlin/kotlinx.coroutines") }) {
+            Text(stringResource(R.string.about_credits_coroutines))
+        }
+        Text("Textura y relieve lunar visual: NASA Scientific Visualization Studio, Ernie Wright; equipos LRO/LROC y LOLA. Recursos distribuidos por physics-lab. Sin patrocinio de NASA.",
+            style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { openLink("https://svs.gsfc.nasa.gov/4720/") }) { Text("NASA CGI Moon Kit") }
+        TextButton(onClick = { openLink("https://github.com/MaxwellLee/physics-lab/blob/71807f8e5f3f8cfd29630ea46e4cf00d15693bc5/assets/textures/SOURCES.md") }) { Text("Procedencia de la textura derivada") }
+        TextButton(onClick = { openLink("https://aa.usno.navy.mil/faq/sun_approx") }) {
+            Text(stringResource(R.string.about_credits_solar))
+        }
+        TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno/tree/main/docs") }) {
+            Text(stringResource(R.string.about_documentation))
+        }
+        Text(stringResource(R.string.about_license_title), style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag("about_license"))
+        Text(stringResource(R.string.about_license_unassigned), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.about_notices_pending), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (linkFailed) Text(stringResource(R.string.about_link_error), color = MaterialTheme.colorScheme.error)
+    }
+}
+
+@Composable
+internal fun TodUnoQuickSettings(state: SeleniaUiState, viewModel: SeleniaViewModel, onOpenSettings: () -> Unit) {
+    val context = LocalContext.current
+    var permissionDenied by rememberSaveable { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permissionDenied = !granted
+        if (granted) viewModel.setLunarAlertsEnabled(true)
+    }
+    SettingsSection(stringResource(R.string.reference_quick_settings)) {
+        SettingsToggle(stringResource(R.string.settings_hemisphere), state.isNorthernHemisphere,
+            "quick_hemisphere") { if (it != state.isNorthernHemisphere) viewModel.toggleHemisphere() }
+        SettingsToggle(stringResource(R.string.settings_24h), state.is24HourFormat,
+            "quick_24h") { if (it != state.is24HourFormat) viewModel.toggle24HourFormat() }
+        SettingsToggle(stringResource(R.string.settings_radians), state.isRadiansMode,
+            "quick_radians") { if (it != state.isRadiansMode) viewModel.toggleRadiansMode() }
+        SettingsToggle(stringResource(R.string.settings_lunar_alerts), state.lunarAlertsEnabled,
+            "quick_alerts") { enabled ->
+            permissionDenied = false
+            if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                !SeleniaAlertManager.hasNotificationPermission(context)) {
+                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else viewModel.setLunarAlertsEnabled(enabled)
+        }
+        if (permissionDenied) Text(stringResource(R.string.settings_notification_denied),
+            color = MaterialTheme.colorScheme.error)
+        TextButton(onClick = onOpenSettings, modifier = Modifier.testTag("quick_open_settings")) {
+            Text(stringResource(R.string.settings_title))
+        }
     }
 }
