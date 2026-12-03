@@ -379,4 +379,60 @@ class BackupPersistenceRegressionTest {
             assertEquals(1, db.seleniaDao().getAllNotesSnapshot().size)
         } finally { db.close() }
     }
+
+    @Test
+    fun largeBackupPartitionsPreserveEveryNoteAndOnlyFirstPartContainsSettings() {
+        val root = JSONObject(backup())
+        val rows = JSONArray()
+        repeat(5001) { i ->
+            rows.put(JSONObject().put("year", 2026).put("month", 12).put("day", 1)
+                .put("title", "Note $i").put("category", "Personal"))
+        }
+        root.put("notes", rows).put("recurringAlarms", JSONArray())
+        assertTrue(runCatching { com.example.data.BackupJsonParts.single(root) }
+            .exceptionOrNull() is com.example.data.BackupRequiresPartsException)
+        val parts = com.example.data.BackupJsonParts.split(root).map {
+            BackupImportValidator.validate(it)
+        }.toList()
+        assertEquals(2, parts.size)
+        assertEquals(listOf(5000, 1), parts.map { it.getJSONArray("notes").length() })
+        assertEquals(5001, parts.sumOf { it.getJSONArray("notes").length() })
+        val titles = parts.flatMap { part ->
+            val notes = part.getJSONArray("notes")
+            (0 until notes.length()).map { notes.getJSONObject(it).getString("title") }
+        }
+        assertEquals((0..5000).map { "Note $it" }, titles)
+        assertTrue(parts[0].has("recurringAlarms"))
+        assertTrue(!parts[1].has("recurringAlarms"))
+        assertEquals(1, parts[0].getJSONObject("settings").length())
+        assertEquals(0, parts[1].getJSONObject("settings").length())
+        assertEquals(1, parts[0].getJSONArray("calculationHistory").length())
+        assertEquals(0, parts[1].getJSONArray("calculationHistory").length())
+    }
+
+    @Test
+    fun multipartBackupUsesUtf8BytesRatherThanCharacterCount() {
+        val root = JSONObject(backup(
+            note("漢".repeat(220), "Personal"), note("字".repeat(220), "Personal")))
+        val parts = com.example.data.BackupJsonParts.split(root, maxBytes = 1024).toList()
+        assertEquals(2, parts.size)
+        assertTrue(parts.all { it.toByteArray(Charsets.UTF_8).size <= 1024 })
+        assertEquals(2, parts.sumOf { BackupImportValidator.validate(it).getJSONArray("notes").length() })
+    }
+
+    @Test
+    fun multipleV1PartsRestoreSequentiallyWithoutResettingSettings() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            val root = JSONObject(backup(note("A", "Personal"), note("B", "Personal")))
+            val parts = com.example.data.BackupJsonParts.split(root, maxNotes = 1).toList()
+            assertEquals(2, parts.size)
+            for (part in parts) repo.importBackupJson(part)
+            assertEquals(2, db.seleniaDao().getAllNotesSnapshot().size)
+            assertEquals(false, repo.getPersistedSettingsSnapshot().isNorthernHemisphere)
+            assertEquals(1, db.seleniaDao().getAllHistorySnapshot().size)
+            for (part in parts) assertEquals(0, repo.importBackupJson(part).notesImported)
+        } finally { db.close() }
+    }
 }

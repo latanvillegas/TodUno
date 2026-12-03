@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,42 @@ internal fun LocalTransferPanel(state: SeleniaUiState, viewModel: SeleniaViewMod
     }
     val jsonSave = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json"), ::write)
     val icsSave = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar"), ::write)
+    val partsSave = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree == null) {
+            busy = false
+        } else {
+            scope.launch {
+                var written = 0
+                try {
+                    val resolver = context.contentResolver
+                    val parent = DocumentsContract.buildDocumentUriUsingTree(
+                        tree, DocumentsContract.getTreeDocumentId(tree))
+                    val group = "TodUno-respaldo-" + java.util.UUID.randomUUID().toString()
+                    val total = viewModel.exportBackupJsonParts { number, json ->
+                        val name = "$group-parte-" + "%04d".format(java.util.Locale.US, number) + ".json"
+                        val file = DocumentsContract.createDocument(resolver, parent, "application/json", name)
+                            ?: error("Sin destino para la parte")
+                        try {
+                            val stream = resolver.openOutputStream(file, "wt") ?: error("Sin destino")
+                            stream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                            written++
+                        } catch (failure: Exception) {
+                            // Only remove the newly-created incomplete file, never previous parts.
+                            runCatching { DocumentsContract.deleteDocument(resolver, file) }
+                            throw failure
+                        }
+                    }
+                    status = "$total archivos JSON guardados. Restaura todas las partes del mismo respaldo, empezando por la parte 0001."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    status = "Respaldo incompleto: $written archivos guardados. Vuelve a exportar todas las partes."
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
     fun read(uri: android.net.Uri?, ics: Boolean) {
         if (uri == null) return
         busy = true
@@ -78,6 +115,13 @@ internal fun LocalTransferPanel(state: SeleniaUiState, viewModel: SeleniaViewMod
                 jsonSave.launch("TodUno-respaldo.json")
             }
         }, modifier = Modifier.fillMaxWidth()) { Text("Exportar JSON") }
+        OutlinedButton(enabled = !busy, onClick = {
+            busy = true
+            try { partsSave.launch(null) } catch (_: Exception) {
+                busy = false
+                status = "No se pudo abrir el selector de carpetas."
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Exportar JSON por partes") }
         OutlinedButton(enabled = !busy, onClick = { jsonOpen.launch(arrayOf("application/json", "text/plain")) },
             modifier = Modifier.fillMaxWidth()) { Text("Restaurar JSON") }
         OutlinedButton(enabled = !busy, onClick = {

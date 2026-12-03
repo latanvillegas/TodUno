@@ -74,4 +74,11 @@ class AlarmStabilityRegressionTest {
         assertEquals(time(29, 19, 45), SeleniaAlertManager.reminderTriggerMs(
             SimpleDate(2026, 11, 29), 19, 45, now, zone, false))
     }
+    @Test
+    fun reminderWindowMatchesModernPlatformMinimum() {
+        assertEquals(300_000L, SeleniaAlertManager.noteReminderWindowMs(24))
+        assertEquals(300_000L, SeleniaAlertManager.noteReminderWindowMs(30))
+        assertEquals(600_000L, SeleniaAlertManager.noteReminderWindowMs(31))
+        assertEquals(600_000L, SeleniaAlertManager.noteReminderWindowMs(36))
+    }
 }

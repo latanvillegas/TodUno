@@ -20,6 +20,7 @@ import com.example.ui.CalendarNote
 import com.example.ui.StopwatchLap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -390,6 +391,21 @@ class SeleniaRepository(
      * into a portable offline JSON string (Storage Access Framework compatible, 0 permissions).
      */
     suspend fun exportBackupJson(): String = withContext(Dispatchers.IO) {
+        BackupJsonParts.single(buildBackupRoot())
+    }
+
+    /** Streams individually bounded v1 documents from one captured notes snapshot. */
+    suspend fun exportBackupJsonParts(onPart: suspend (Int, String) -> Unit): Int = withContext(Dispatchers.IO) {
+        val root = buildBackupRoot()
+        var number = 0
+        for (payload in BackupJsonParts.split(root)) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            onPart(++number, payload)
+        }
+        number
+    }
+
+    private suspend fun buildBackupRoot(): JSONObject {
         val settings = getPersistedSettingsSnapshot()
         val notes = dao.getAllNotesSnapshot()
         val history = dao.getAllHistorySnapshot()
@@ -443,7 +459,7 @@ class SeleniaRepository(
             )
         }
 
-        JSONObject().apply {
+        return JSONObject().apply {
             put("app", "TodUno")
             put("backupFormatVersion", 1)
             put("exportedAtEpochMs", System.currentTimeMillis())
@@ -452,7 +468,7 @@ class SeleniaRepository(
             put("calculationHistory", historyArray)
             put("recurringAlarms", RecurringAlarmStore.exportBackup(appContext))
             put("parallelTimers", com.example.notifications.ParallelTimerStore.exportBackup(appContext))
-        }.toString(2).replace("\\/", "/")
+        }
     }
 
     /**

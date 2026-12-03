@@ -26,12 +26,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.notifications.ParallelTimerStore
 import com.example.notifications.SeleniaAlertManager
 import com.example.notifications.RecurringAlarmStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -40,6 +46,7 @@ import java.util.Locale
 internal fun ParallelTimersPanel() {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
     val state by ParallelTimerStore.state.collectAsStateWithLifecycle()
     var label by rememberSaveable { mutableStateOf("") }
     var seconds by rememberSaveable { mutableStateOf("300") }
@@ -48,16 +55,27 @@ internal fun ParallelTimersPanel() {
     val boot = remember(context) { ParallelTimerStore.bootCount(context) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun act(block: () -> Unit) { scope.launch { withContext(Dispatchers.IO) { block() } } }
-    LaunchedEffect(context) { withContext(Dispatchers.IO) { ParallelTimerStore.reconcile(context) } }
-    val running = state.rows.any { it.running }
-    LaunchedEffect(running) {
-        while (running) {
-            elapsed = SystemClock.elapsedRealtime()
-            wall = System.currentTimeMillis()
-            if (state.rows.any { it.running && it.remaining(elapsed, wall, boot) == 0L }) {
-                withContext(Dispatchers.IO) { ParallelTimerStore.reconcile(context) }
-            }
-            delay(1000L)
+    LaunchedEffect(context, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            withContext(Dispatchers.IO) { ParallelTimerStore.reconcile(context) }
+            ParallelTimerStore.state.map { snapshot -> snapshot.rows.any { it.running } }
+                .distinctUntilChanged().collectLatest { running ->
+                    // Refresh once on resume even if every timer is paused.
+                    elapsed = SystemClock.elapsedRealtime()
+                    wall = System.currentTimeMillis()
+                    if (running) {
+                        while (true) {
+                            elapsed = SystemClock.elapsedRealtime()
+                            wall = System.currentTimeMillis()
+                            if (ParallelTimerStore.state.value.rows.any {
+                                    it.running && it.remaining(elapsed, wall, boot) == 0L
+                                }) {
+                                withContext(Dispatchers.IO) { ParallelTimerStore.reconcile(context) }
+                            }
+                            delay(1000L)
+                        }
+                    }
+                }
         }
     }
     CosmicReferenceCard(Modifier.fillMaxWidth().testTag("parallel_timers")) {

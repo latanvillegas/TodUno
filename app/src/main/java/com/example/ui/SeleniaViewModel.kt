@@ -1012,18 +1012,23 @@ class SeleniaViewModel(
         val repo = repository
         if (repo != null) {
             viewModelScope.launch {
-                runCatching { repo.exportBackupJson() }
-                    .onSuccess { json ->
-                        onReady(json)
-                        _uiState.update {
-                            it.copy(backupStatusMessage = "Respaldo JSON exportado correctamente.")
-                        }
+                try {
+                    val json = repo.exportBackupJson()
+                    onReady(json)
+                    _uiState.update {
+                        it.copy(backupStatusMessage = "Respaldo JSON preparado. Selecciona dónde guardarlo.")
                     }
-                    .onFailure {
-                        _uiState.update {
-                            it.copy(backupStatusMessage = "No se pudo generar el respaldo JSON.")
-                        }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: com.example.data.BackupRequiresPartsException) {
+                    _uiState.update {
+                        it.copy(backupStatusMessage = "Respaldo grande. Usa Ajustes > Exportar JSON por partes.")
                     }
+                } catch (_: Exception) {
+                    _uiState.update {
+                        it.copy(backupStatusMessage = "No se pudo generar un respaldo JSON válido.")
+                    }
+                }
             }
         } else {
             _uiState.update {
@@ -1031,6 +1036,9 @@ class SeleniaViewModel(
             }
         }
     }
+
+    suspend fun exportBackupJsonParts(onPart: suspend (Int, String) -> Unit): Int =
+        requireNotNull(repository) { "Local storage unavailable" }.exportBackupJsonParts(onPart)
 
     fun changeAgendaSeries(seriesId: String, title: String?, onComplete: (String) -> Unit) {
         val repo = repository ?: return onComplete("Almacenamiento local no disponible.")

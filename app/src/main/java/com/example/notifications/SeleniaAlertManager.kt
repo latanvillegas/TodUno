@@ -48,6 +48,10 @@ object SeleniaAlertManager {
     private const val NOTE_BASE_ID = 8000
     private const val ACTION_NOTE_REMINDER = "com.example.action.NOTE_REMINDER"
 
+    /** Android 12+ clamps inexact windows shorter than ten minutes. */
+    internal fun noteReminderWindowMs(sdk: Int): Long =
+        if (sdk >= 31) 10 * 60 * 1000L else 5 * 60 * 1000L
+
     internal fun noteReminderIntent(context: Context, noteId: Long): Intent =
         Intent(context, LunarNotificationReceiver::class.java).apply {
             action = ACTION_NOTE_REMINDER
@@ -285,7 +289,7 @@ object SeleniaAlertManager {
             appCtx, NOTE_BASE_ID, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        alarmManager.setWindow(AlarmManager.RTC_WAKEUP, triggerMs, 5 * 60 * 1000L, pi)
+        alarmManager.setWindow(AlarmManager.RTC_WAKEUP, triggerMs, noteReminderWindowMs(Build.VERSION.SDK_INT), pi)
     }
 
     fun cancelNoteReminder(context: Context, noteId: Long) {
