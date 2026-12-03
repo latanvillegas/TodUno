@@ -275,6 +275,64 @@ class BackupPersistenceRegressionTest {
     }
 
     @Test
+    fun syntheticVersionFiveMigrationPreservesTimedEventsSeriesAndHistory() = runBlocking {
+        // Fresh v5 and upgraded v3/v4 databases can differ in SQL column defaults.
+        // Both fixtures use the reviewed v5 table/indices; no historical identity hash is fabricated.
+        for (upgraded in listOf(false, true)) {
+            val name = "migration-v5-${UUID.randomUUID()}.db"
+            val path = context.getDatabasePath(name)
+            check(path.parentFile?.mkdirs() == true || path.parentFile?.isDirectory == true)
+            val hourDefault = if (upgraded) " DEFAULT 9" else ""
+            val minuteDefault = if (upgraded) " DEFAULT 0" else ""
+            val series = "d5d80d18-8f03-4bdc-9a0a-68ce48ec5374"
+            val expected = CalendarNoteEntity(id = 41L, dateKey = "2026-08-12",
+                year = 2026, month = 8, day = 12, title = "Existing timed event",
+                category = "Calendario", reminderEnabled = true, reminderHour = 19,
+                reminderMinute = 45, createdAt = 123L, eventStart = "190000",
+                eventEnd = "200000", eventZone = "America/Lima", seriesId = series)
+            val calculation = CalculationHistoryEntity(id = 11L, expression = "5!",
+                result = "120", badgeLabel = "Exact", createdAt = 456L)
+            try {
+                SQLiteDatabase.openOrCreateDatabase(path, null).use { legacy ->
+                    legacy.execSQL("CREATE TABLE calendar_notes (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, dateKey TEXT NOT NULL, year INTEGER NOT NULL, month INTEGER NOT NULL, day INTEGER NOT NULL, title TEXT NOT NULL, category TEXT NOT NULL, reminderEnabled INTEGER NOT NULL, reminderHour INTEGER NOT NULL$hourDefault, reminderMinute INTEGER NOT NULL$minuteDefault, createdAt INTEGER NOT NULL, eventStart TEXT, eventEnd TEXT, eventZone TEXT, seriesId TEXT)")
+                    legacy.execSQL("CREATE INDEX index_calendar_notes_dateKey ON calendar_notes(dateKey)")
+                    legacy.execSQL("CREATE INDEX index_calendar_notes_createdAt ON calendar_notes(createdAt)")
+                    legacy.execSQL("CREATE INDEX index_calendar_notes_seriesId ON calendar_notes(seriesId)")
+                    legacy.execSQL("CREATE TABLE calculation_history (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, expression TEXT NOT NULL, result TEXT NOT NULL, badgeLabel TEXT, createdAt INTEGER NOT NULL)")
+                    legacy.execSQL("CREATE INDEX index_calculation_history_createdAt ON calculation_history(createdAt)")
+                    legacy.execSQL("INSERT INTO calendar_notes (id,dateKey,year,month,day,title,category,reminderEnabled,reminderHour,reminderMinute,createdAt,eventStart,eventEnd,eventZone,seriesId) VALUES (41,'2026-08-12',2026,8,12,'Existing timed event','Calendario',1,19,45,123,'190000','200000','America/Lima',?)",
+                        arrayOf<Any>(series))
+                    legacy.execSQL("INSERT INTO calculation_history VALUES (11,'5!','120','Exact',456)")
+                    legacy.version = 5
+                }
+                val db = Room.databaseBuilder(context, SeleniaDatabase::class.java, name)
+                    .addMigrations(SeleniaDatabase.MIGRATION_5_6).build()
+                try {
+                    val dao = db.seleniaDao()
+                    assertEquals(expected, dao.getAllNotesSnapshot().single())
+                    assertEquals(expected, dao.getSeries(series).single())
+                    assertEquals(expected, dao.getNotesWithReminders().single())
+                    assertEquals(calculation, dao.getAllHistorySnapshot().single())
+                    assertNull(dao.getAllNotesSnapshot().single().externalUid)
+                    val newId = dao.insertNote(expected.copy(id = 0L, externalUid = "source@example"))
+                    assertTrue(newId > expected.id)
+                    assertEquals(listOf("source@example"),
+                        dao.getAllNotesSnapshot().mapNotNull { it.externalUid })
+                } finally { db.close() }
+                val reopened = Room.databaseBuilder(context, SeleniaDatabase::class.java, name)
+                    .addMigrations(SeleniaDatabase.MIGRATION_5_6).build()
+                try {
+                    val notes = reopened.seleniaDao().getAllNotesSnapshot()
+                    assertEquals(2, notes.size)
+                    assertEquals(expected, notes.single { it.id == expected.id })
+                    assertEquals("source@example", notes.single { it.id != expected.id }.externalUid)
+                    assertEquals(calculation, reopened.seleniaDao().getAllHistorySnapshot().single())
+                } finally { reopened.close() }
+            } finally { context.deleteDatabase(name) }
+        }
+    }
+
+    @Test
     fun recurringAlarmBackupRoundTripAndLegacyImportPreserveLocalEdits() = runBlocking {
         val prefs = context.getSharedPreferences("toduno_recurring_alarms", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
