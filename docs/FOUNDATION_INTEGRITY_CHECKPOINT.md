@@ -26,4 +26,12 @@ Third source slice:
 
 References: https://developer.android.com/guide/topics/manifest/receiver-element ; https://developer.android.com/develop/ui/compose/glance/create-app-widget ; https://developer.android.com/training/data-storage/room/migrating-db-versions .
 
-Open: remaining TD-003 identity model, TD-006 calendar scheduling, TD-007 exactness/delivery checks, TD-009 generated schema history, UI range navigation verification, runtime/performance review, complete Release tests/lint and physical-device upgrade checks. Do not use this document as reservation evidence.
+Fourth source slice:
+- TD-006 (partial): calendar selection and month navigation now calculate on Dispatchers.Default in the persistent app. Cancel obsolete requests and publish the date, grid, phases and events together; preserve unrelated UI state. Preview/host mode retains synchronous default, with an injected dispatcher for coroutine regression tests. Initial ViewModel construction and midnight/resume computation remain synchronous; profile before expanding this change.
+- TD-001: navigation and month/year dialog now share the portable 1800–2200 agenda bounds, with saturating month navigation. No layout or theme change.
+- TD-013 (partial): extract calendar navigation calculation into a small independent source component without changing modules or dependencies.
+- TD-008: isolated JVM widget ID filtering passed 6/6; the tested source Git blob e6d214865f4031294761c3fd47144e92927cfbd7 matches the committed file. Not a launcher/device test.
+
+Added coroutine/navigation regression tests, not yet run. The visible date stays at the last coherent snapshot until the newest calculation finishes. No measurements of latency or battery impact are claimed.
+
+Open: external UID persistence (TD-003), remaining TD-006 startup/resume, TD-007 exactness/delivery checks, TD-009 generated schema history, runtime/performance review, complete Release tests/lint and physical-device upgrade checks. Do not use this document as reservation evidence.

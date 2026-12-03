@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.domain.LunarAstronomer
+import com.example.domain.AgendaPolicy
 
 private val MONTH_ROWS_CHUNKED = LunarAstronomer.SPANISH_MONTHS.chunked(3)
 
@@ -46,7 +47,7 @@ fun MonthYearPickerDialog(
     onDismiss: () -> Unit,
     onConfirmYearMonth: (year: Int, month: Int) -> Unit
 ) {
-    var draftYear by rememberSaveable { mutableIntStateOf(initialYear) }
+    var draftYear by rememberSaveable { mutableIntStateOf(initialYear.coerceIn(AgendaPolicy.MIN_YEAR, AgendaPolicy.MAX_YEAR)) }
     var draftMonth by rememberSaveable { mutableIntStateOf(initialMonth.coerceIn(1, 12)) }
 
     AlertDialog(
@@ -76,11 +77,11 @@ fun MonthYearPickerDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(onClick = { draftYear = (draftYear - 10).coerceIn(1900, 2150) }) {
+                        TextButton(onClick = { draftYear = (draftYear - 10).coerceIn(AgendaPolicy.MIN_YEAR, AgendaPolicy.MAX_YEAR) }) {
                             Text("-10")
                         }
                         FilledTonalIconButton(
-                            onClick = { draftYear = (draftYear - 1).coerceIn(1900, 2150) },
+                            onClick = { draftYear = (draftYear - 1).coerceIn(AgendaPolicy.MIN_YEAR, AgendaPolicy.MAX_YEAR) },
                             modifier = Modifier.testTag("picker_prev_year")
                         ) {
                             Icon(
@@ -96,7 +97,7 @@ fun MonthYearPickerDialog(
                             modifier = Modifier.testTag("picker_year_label")
                         )
                         FilledTonalIconButton(
-                            onClick = { draftYear = (draftYear + 1).coerceIn(1900, 2150) },
+                            onClick = { draftYear = (draftYear + 1).coerceIn(AgendaPolicy.MIN_YEAR, AgendaPolicy.MAX_YEAR) },
                             modifier = Modifier.testTag("picker_next_year")
                         ) {
                             Icon(
@@ -104,7 +105,7 @@ fun MonthYearPickerDialog(
                                 contentDescription = "Año siguiente"
                             )
                         }
-                        TextButton(onClick = { draftYear = (draftYear + 10).coerceIn(1900, 2150) }) {
+                        TextButton(onClick = { draftYear = (draftYear + 10).coerceIn(AgendaPolicy.MIN_YEAR, AgendaPolicy.MAX_YEAR) }) {
                             Text("+10")
                         }
                     }

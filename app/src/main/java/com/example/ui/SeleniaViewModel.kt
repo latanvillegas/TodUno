@@ -20,6 +20,9 @@ import com.example.domain.SimpleDate
 import com.example.notifications.SeleniaAlertManager
 import com.example.widget.SeleniaMoonWidgetProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -147,7 +150,9 @@ data class SeleniaUiState(
 
 class SeleniaViewModel(
     private val repository: SeleniaRepository? = null,
-    appContext: Context? = null
+    appContext: Context? = null,
+    // In-memory preview/host tests may run synchronously; the real app uses Default.
+    private val calendarDispatcher: CoroutineDispatcher? = if (repository == null) null else Dispatchers.Default
 ) : ViewModel() {
 
     private val appContext: Context? = appContext?.applicationContext
@@ -155,6 +160,8 @@ class SeleniaViewModel(
     private var hasHydratedClockState = false
     private val _uiState = MutableStateFlow(createInitialState())
     val uiState: StateFlow<SeleniaUiState> = _uiState.asStateFlow()
+    private var calendarNavigationJob: Job? = null
+    private var requestedCalendarTarget: CalendarNavigationTarget? = null
 
     init {
         if (repository != null) {
@@ -705,90 +712,63 @@ class SeleniaViewModel(
 
     // --- Calendar, Notes & JSON Backup/Restore ---
 
-    fun selectDate(date: SimpleDate) {
-        _uiState.update { current ->
-            if (date == current.selectedDate &&
-                date.year == current.displayYear &&
-                date.month == current.displayMonth
-            ) {
-                return@update current
-            }
-            val needMonthRefresh = date.year != current.displayYear || date.month != current.displayMonth
-            val newCells = if (needMonthRefresh) {
-                LunarAstronomer.getMonthGrid(date.year, date.month, current.today)
-            } else {
-                current.calendarCells
-            }
-            val newMilestones = if (needMonthRefresh) {
-                LunarAstronomer.getMonthMajorMilestones(date.year, date.month)
-            } else {
-                current.monthMilestones
-            }
-            val firstCachedEventDate = current.upcomingCelestialEvents.firstOrNull()?.date
-            val newCelestialEvents = if (
-                !needMonthRefresh &&
-                firstCachedEventDate != null &&
-                date <= firstCachedEventDate &&
-                date >= current.selectedDate
-            ) {
-                current.upcomingCelestialEvents
-            } else {
-                LunarAstronomer.getUpcomingCelestialEvents(date, count = 6)
-            }
+    private fun calendarTarget(): CalendarNavigationTarget =
+        requestedCalendarTarget ?: CalendarNavigationTarget.from(_uiState.value)
 
-            current.copy(
-                selectedDate = date,
-                displayYear = date.year,
-                displayMonth = date.month,
-                calendarCells = newCells,
-                monthMilestones = newMilestones,
-                selectedDayLunarInfo = LunarAstronomer.getLunarInfo(date),
-                upcomingMajorPhases = LunarAstronomer.getUpcomingMajorPhases(date, count = 4),
-                upcomingCelestialEvents = newCelestialEvents
-            )
+    /**
+     * Called on Main from UI. Cancel obsolete navigation, compute outside the
+     * atomic update and publish a coherent date/month/ephemeris snapshot.
+     */
+    private fun requestCalendar(target: CalendarNavigationTarget) {
+        calendarNavigationJob?.cancel()
+        requestedCalendarTarget = null
+        val current = _uiState.value
+        if (target == CalendarNavigationTarget.from(current)) return
+        val dispatcher = calendarDispatcher
+        if (dispatcher == null) {
+            val result = calculateCalendarNavigation(current, target)
+            _uiState.update { result.applyTo(it) }
+            return
+        }
+        requestedCalendarTarget = target
+        calendarNavigationJob = viewModelScope.launch {
+            try {
+                while (requestedCalendarTarget === target) {
+                    val base = _uiState.value
+                    val result = withContext(dispatcher) {
+                        val work = currentCoroutineContext()
+                        calculateCalendarNavigation(base, target) { work.ensureActive() }
+                    }
+                    ensureActive()
+                    if (requestedCalendarTarget !== target) return@launch
+                    // onAppResumed may have refreshed today's markers during computation.
+                    if (_uiState.value.today != base.today) continue
+                    _uiState.update { result.applyTo(it) }
+                    return@launch
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                android.util.Log.w("TodUnoCalendar", "Calendar navigation failed", failure)
+            } finally {
+                if (requestedCalendarTarget === target) requestedCalendarTarget = null
+            }
         }
     }
+
+    fun selectDate(date: SimpleDate) = requestCalendar(calendarTarget().select(date))
 
     fun stepSelectedDay(deltaDays: Int) {
-        val nextDate = LunarAstronomer.addDays(_uiState.value.selectedDate, deltaDays)
-        selectDate(nextDate)
+        val target = calendarTarget()
+        requestCalendar(target.select(LunarAstronomer.addDays(target.date, deltaDays)))
     }
 
-    fun jumpToToday() {
-        selectDate(LunarAstronomer.today())
-    }
+    fun jumpToToday() = selectDate(LunarAstronomer.today())
 
-    fun jumpToYearMonth(year: Int, month: Int) {
-        val safeYear = year.coerceIn(1900, 2150)
-        val safeMonth = month.coerceIn(1, 12)
-        val currentDay = _uiState.value.selectedDate.day
-        val clampedDay = currentDay.coerceAtMost(LunarAstronomer.daysInMonth(safeYear, safeMonth))
-        selectDate(SimpleDate(safeYear, safeMonth, clampedDay))
-    }
+    fun jumpToYearMonth(year: Int, month: Int) =
+        requestCalendar(calendarTarget().jump(year, month))
 
-    fun changeMonth(deltaMonths: Int) {
-        _uiState.update { current ->
-            var targetMonth = current.displayMonth + deltaMonths
-            var targetYear = current.displayYear
-            while (targetMonth > 12) {
-                targetMonth -= 12
-                targetYear += 1
-            }
-            while (targetMonth < 1) {
-                targetMonth += 12
-                targetYear -= 1
-            }
-            targetYear = targetYear.coerceIn(1900, 2150)
-            val newCells = LunarAstronomer.getMonthGrid(targetYear, targetMonth, current.today)
-            val newMilestones = LunarAstronomer.getMonthMajorMilestones(targetYear, targetMonth)
-            current.copy(
-                displayYear = targetYear,
-                displayMonth = targetMonth,
-                calendarCells = newCells,
-                monthMilestones = newMilestones
-            )
-        }
-    }
+    fun changeMonth(deltaMonths: Int) = requestCalendar(calendarTarget().moveMonth(deltaMonths))
 
     // With a repository, the persisted settings flow publishes the new value.
     /** The caller awaits a successful persistence transaction before showing confirmation. */
