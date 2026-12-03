@@ -162,7 +162,8 @@ class SeleniaViewModel(
     private val _uiState = MutableStateFlow(createInitialState())
     val uiState: StateFlow<SeleniaUiState> = _uiState.asStateFlow()
     private var calendarNavigationJob: Job? = null
-    private var requestedCalendarTarget: CalendarNavigationTarget? = null
+    private data class CalendarRequest(val target: CalendarNavigationTarget, val today: SimpleDate)
+    private var requestedCalendar: CalendarRequest? = null
 
     init {
         if (repository != null) {
@@ -319,25 +320,12 @@ class SeleniaViewModel(
     fun onAppResumed() {
         val currentToday = LunarAstronomer.today()
         val nowMono = currentMonotonicMs()
-        var dayChanged = false
+        val dayChanged = refreshCalendarDate(currentToday)
         var timerCompletedWhileStopped = false
         var completedTimerSec = 300
 
         _uiState.update { current ->
             var next = current
-            if (current.today != currentToday) {
-                dayChanged = true
-                val wasSelectedOnOldToday = current.selectedDate == current.today
-                val nextSelected = if (wasSelectedOnOldToday) currentToday else current.selectedDate
-                next = next.copy(
-                    today = currentToday,
-                    selectedDate = nextSelected,
-                    calendarCells = LunarAstronomer.getMonthGrid(next.displayYear, next.displayMonth, currentToday),
-                    selectedDayLunarInfo = LunarAstronomer.getLunarInfo(nextSelected),
-                    upcomingMajorPhases = LunarAstronomer.getUpcomingMajorPhases(nextSelected, count = 4),
-                    upcomingCelestialEvents = LunarAstronomer.getUpcomingCelestialEvents(nextSelected, count = 6)
-                )
-            }
             if (next.timerRunning && nowMono >= next.timerEndTargetMonoMs) {
                 timerCompletedWhileStopped = true
                 completedTimerSec = next.timerTotalSeconds
@@ -351,11 +339,13 @@ class SeleniaViewModel(
         }
 
         if (dayChanged) {
-            appContext?.let {
-                SeleniaMoonWidgetProvider.refreshAllWidgets(
-                    context = it,
-                    isNorthernHemisphereOverride = _uiState.value.isNorthernHemisphere
-                )
+            appContext?.let { ctx ->
+                viewModelScope.launch(Dispatchers.Default) {
+                    SeleniaMoonWidgetProvider.refreshAllWidgets(
+                        context = ctx,
+                        isNorthernHemisphereOverride = _uiState.value.isNorthernHemisphere
+                    )
+                }
             }
         }
         if (timerCompletedWhileStopped && repository != null) {
@@ -714,45 +704,60 @@ class SeleniaViewModel(
     // --- Calendar, Notes & JSON Backup/Restore ---
 
     private fun calendarTarget(): CalendarNavigationTarget =
-        requestedCalendarTarget ?: CalendarNavigationTarget.from(_uiState.value)
+        requestedCalendar?.target ?: CalendarNavigationTarget.from(_uiState.value)
+
+    /** Reconcile midnight or timezone changes through the same latest-wins pipeline. */
+    internal fun refreshCalendarDate(today: SimpleDate): Boolean {
+        val base = _uiState.value
+        val previousToday = requestedCalendar?.today ?: base.today
+        if (today == previousToday) return false
+        val target = calendarTarget()
+        val next = if (target.date == previousToday) {
+            val selected = target.select(today)
+            if (target.year == previousToday.year && target.month == previousToday.month) selected
+            else target.copy(date = selected.date)
+        } else target
+        requestCalendar(next, today)
+        return true
+    }
 
     /**
      * Called on Main from UI. Cancel obsolete navigation, compute outside the
      * atomic update and publish a coherent date/month/ephemeris snapshot.
      */
-    private fun requestCalendar(target: CalendarNavigationTarget) {
+    private fun requestCalendar(
+        target: CalendarNavigationTarget,
+        today: SimpleDate = requestedCalendar?.today ?: _uiState.value.today
+    ) {
         calendarNavigationJob?.cancel()
-        requestedCalendarTarget = null
+        requestedCalendar = null
         val current = _uiState.value
-        if (target == CalendarNavigationTarget.from(current)) return
+        if (target == CalendarNavigationTarget.from(current) && today == current.today) return
         val dispatcher = calendarDispatcher
         if (dispatcher == null) {
-            val result = calculateCalendarNavigation(current, target)
+            val result = calculateCalendarNavigation(current, target, today)
             _uiState.update { result.applyTo(it) }
             return
         }
-        requestedCalendarTarget = target
+        // A fresh request object prevents an old cancelled job from clearing a new
+        // request even when the target itself is reused by a midnight refresh.
+        val request = CalendarRequest(target, today)
+        requestedCalendar = request
         calendarNavigationJob = viewModelScope.launch {
             try {
-                while (requestedCalendarTarget === target) {
-                    val base = _uiState.value
-                    val result = withContext(dispatcher) {
-                        val work = currentCoroutineContext()
-                        calculateCalendarNavigation(base, target) { work.ensureActive() }
-                    }
-                    ensureActive()
-                    if (requestedCalendarTarget !== target) return@launch
-                    // onAppResumed may have refreshed today's markers during computation.
-                    if (_uiState.value.today != base.today) continue
-                    _uiState.update { result.applyTo(it) }
-                    return@launch
+                val base = _uiState.value
+                val result = withContext(dispatcher) {
+                    val work = currentCoroutineContext()
+                    calculateCalendarNavigation(base, request.target, request.today) { work.ensureActive() }
                 }
+                ensureActive()
+                if (requestedCalendar === request) _uiState.update { result.applyTo(it) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 android.util.Log.w("TodUnoCalendar", "Calendar navigation failed", failure)
             } finally {
-                if (requestedCalendarTarget === target) requestedCalendarTarget = null
+                if (requestedCalendar === request) requestedCalendar = null
             }
         }
     }

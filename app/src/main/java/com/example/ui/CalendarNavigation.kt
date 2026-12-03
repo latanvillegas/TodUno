@@ -46,6 +46,7 @@ internal data class CalendarNavigationTarget(
 
 internal data class CalendarNavigationResult(
     val target: CalendarNavigationTarget,
+    val today: SimpleDate,
     val cells: List<CalendarDayCell>,
     val milestones: List<MajorPhaseMilestone>,
     val info: LunarDayInfo,
@@ -54,6 +55,7 @@ internal data class CalendarNavigationResult(
 ) {
     /** Merge only calendar fields into the latest state; never overwrite concurrent edits. */
     fun applyTo(state: SeleniaUiState) = state.copy(
+        today = today,
         selectedDate = target.date,
         displayYear = target.year,
         displayMonth = target.month,
@@ -68,12 +70,14 @@ internal data class CalendarNavigationResult(
 internal fun calculateCalendarNavigation(
     base: SeleniaUiState,
     target: CalendarNavigationTarget,
+    today: SimpleDate = base.today,
     checkCancelled: () -> Unit = {}
 ): CalendarNavigationResult {
     val refreshMonth = target.year != base.displayYear || target.month != base.displayMonth
     val refreshDate = target.date != base.selectedDate
     checkCancelled()
-    val cells = if (refreshMonth) LunarAstronomer.getMonthGrid(target.year, target.month, base.today)
+    val cells = if (refreshMonth || today != base.today)
+        LunarAstronomer.getMonthGrid(target.year, target.month, today)
         else base.calendarCells
     checkCancelled()
     val milestones = if (refreshMonth) LunarAstronomer.getMonthMajorMilestones(target.year, target.month)
@@ -91,5 +95,5 @@ internal fun calculateCalendarNavigation(
         LunarAstronomer.getUpcomingCelestialEvents(target.date, count = 6)
     }
     checkCancelled()
-    return CalendarNavigationResult(target, cells, milestones, info, phases, events)
+    return CalendarNavigationResult(target, today, cells, milestones, info, phases, events)
 }

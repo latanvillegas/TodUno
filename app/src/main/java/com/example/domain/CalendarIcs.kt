@@ -156,8 +156,8 @@ object CalendarIcs {
             require(external == null || validExternalUid(external))
             val uid = UUID.nameUUIDFromBytes((event.date.storageKey + "\u0000" + event.title + "\u0000" +
                 event.startTime.orEmpty() + "\u0000" + event.endTime.orEmpty() + "\u0000" +
-                event.zone.orEmpty() + "\u0000" + event.seriesId.orEmpty() + "\u0000" +
-                external.orEmpty()).toByteArray(Charsets.UTF_8))
+                event.zone.orEmpty() + "\u0000" + event.seriesId.orEmpty() +
+                (external?.let { "\u0000" + it } ?: "")).toByteArray(Charsets.UTF_8))
             // Preserve foreign UIDs for a single VEVENT or one complete compressed series.
             // Materialized variants get separate interoperable IDs, with the source UID
             // retained in the TodUno extension for lossless reimport.

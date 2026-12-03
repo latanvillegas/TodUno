@@ -57,4 +57,25 @@ class CalendarNavigationRegressionTest {
             Dispatchers.resetMain()
         }
     }
+    @Test fun midnightRefreshAndRapidNavigationPublishOneCoherentSnapshot() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val vm = SeleniaViewModel(calendarDispatcher = dispatcher)
+        try {
+            val today = vm.uiState.value.today
+            val tomorrow = com.example.domain.LunarAstronomer.addDays(today, 1)
+            assertTrue(vm.refreshCalendarDate(tomorrow))
+            vm.stepSelectedDay(1)
+            advanceUntilIdle()
+            val next = vm.uiState.value
+            assertEquals(tomorrow, next.today)
+            assertEquals(com.example.domain.LunarAstronomer.addDays(tomorrow, 1), next.selectedDate)
+            assertEquals(next.selectedDate, next.selectedDayLunarInfo.date)
+            assertTrue(next.calendarCells.filter { it.isToday }.all { it.date == tomorrow })
+            assertFalse(vm.refreshCalendarDate(tomorrow))
+        } finally {
+            vm.viewModelScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
 }
