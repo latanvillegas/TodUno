@@ -43,3 +43,10 @@ TD-003: add optional externalUid to the ICS model, Room and JSON v1. Distinct so
 TD-009: proposed non-destructive migration 5→6 adds a single nullable TEXT column; existing migrations, row IDs and signer unchanged. Synthetic 3→6 and round-trip regression tests added; actual Room schema generation, historical database and physical upgrade checks remain release gates. No migration is deployed by this branch.
 
 ICS line unfolding now accumulates in StringBuilder instead of repeated concatenation. No dependency change. No Android compilation, signing, dispatch or publication. The existing reservation preparation document is unchanged.
+
+## Sixth source slice: stale note alerts and verification
+
+- TD-007: check the current reminder row and payload in an IO coroutine before showing a note notification, and reject deliveries before the current local scheduled time. Delete from Room before cancelling the corresponding alarm. Add an explicit approximation notice to note and traditional timer UI. Legacy pending intents with matching existing payloads still work. Database read failures fail closed (no stale notification, but delivery can be missed); an edit after the read remains a possible race. Traditional timer foreground/background exactly-once coordination and Doze verification remain open. No exact-alarm policy change.
+- TD-009: the committed 5→6 SQL (single nullable TEXT addition) passed 8/8 checks against a synthetic SQLite 3.46.1 fixture created from the reviewed v3 SQL and existing migrations. Original note values/IDs, history, indices, default reminder values, nullable UID, writes and integrity verified. This is not Android/Room migration verification.
+
+References: https://developer.android.com/develop/background-work/services/alarms ; https://developer.android.com/training/data-storage/room/migrating-db-versions .

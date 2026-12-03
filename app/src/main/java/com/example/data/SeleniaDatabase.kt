@@ -102,6 +102,9 @@ interface SeleniaDao {
     @Query("SELECT * FROM calendar_notes WHERE reminderEnabled = 1 ORDER BY createdAt ASC")
     suspend fun getNotesWithReminders(): List<CalendarNoteEntity>
 
+    @Query("SELECT * FROM calendar_notes WHERE id = :id AND reminderEnabled = 1 LIMIT 1")
+    suspend fun getActiveReminderById(id: Long): CalendarNoteEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertNote(note: CalendarNoteEntity): Long
 

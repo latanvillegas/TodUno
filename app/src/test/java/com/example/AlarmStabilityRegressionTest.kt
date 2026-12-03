@@ -81,4 +81,24 @@ class AlarmStabilityRegressionTest {
         assertEquals(600_000L, SeleniaAlertManager.noteReminderWindowMs(31))
         assertEquals(600_000L, SeleniaAlertManager.noteReminderWindowMs(36))
     }
+    @Test
+    fun staleDisabledAndEarlyNoteDeliveriesAreRejected() {
+        val date = SimpleDate(2026, 11, 29)
+        val row = com.example.data.CalendarNoteEntity(id = 71L, dateKey = date.storageKey,
+            year = date.year, month = date.month, day = date.day, title = "Meeting",
+            category = "Personal", reminderEnabled = true, reminderHour = 9)
+        val text = SeleniaAlertManager.noteReminderText(date, row.title, row.category, 9, 0)
+        val intent = SeleniaAlertManager.noteReminderIntent(context, row.id)
+            .putExtra(SeleniaAlertManager.EXTRA_NOTIFICATION_ID, 8000)
+            .putExtra(SeleniaAlertManager.EXTRA_TITLE, text.title)
+            .putExtra(SeleniaAlertManager.EXTRA_BODY, text.body)
+        fun matches(note: com.example.data.CalendarNoteEntity, now: Long = time(29, 9, 15)) =
+            SeleniaAlertManager.isCurrentNoteReminder(intent, note, now, zone)
+        assertTrue(matches(row))
+        assertFalse(matches(row, time(29, 8, 59)))
+        assertFalse(matches(row.copy(reminderEnabled = false)))
+        assertFalse(matches(row.copy(title = "Edited")))
+        assertFalse(matches(row.copy(reminderHour = 10)))
+        assertFalse(matches(row.copy(id = 72L)))
+    }
 }

@@ -971,10 +971,13 @@ class SeleniaViewModel(
     }
 
     fun deleteNote(date: SimpleDate, noteId: Long) {
-        appContext?.let { SeleniaAlertManager.cancelNoteReminder(it, noteId) }
         if (repository != null) {
-            viewModelScope.launch { repository.deleteNote(noteId) }
+            viewModelScope.launch {
+                repository.deleteNote(noteId)
+                appContext?.let { SeleniaAlertManager.cancelNoteReminder(it, noteId) }
+            }
         } else {
+            appContext?.let { SeleniaAlertManager.cancelNoteReminder(it, noteId) }
             _uiState.update { current ->
                 val key = date.toStorageKey()
                 val updated = current.notesByDate[key].orEmpty().filterNot { it.id == noteId }

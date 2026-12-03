@@ -1775,6 +1775,9 @@ private fun TimerContent(
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    Text("La cuenta regresiva es precisa en pantalla; el aviso en segundo plano puede retrasarse.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Isolated leaf countdown dial: preset chips & buttons never recompose during ticks!
                     LiveTimerCountdownDial(
                         isPowerSaveMode = isPowerSaveMode,

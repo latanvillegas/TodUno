@@ -23,6 +23,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.data.CalendarNoteEntity
+import com.example.data.SeleniaDatabase
 import com.example.domain.LunarAstronomer
 import com.example.domain.MoonPhaseType
 import com.example.domain.SimpleDate
@@ -71,6 +73,29 @@ object SeleniaAlertManager {
             intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1) in NOTE_BASE_ID until (NOTE_BASE_ID + 10_000)
 
     internal fun noteNotificationTag(noteId: Long): String = "note:$noteId"
+
+    internal data class NoteReminderText(val title: String, val body: String)
+
+    internal fun noteReminderText(date: SimpleDate, title: String, category: String,
+        hour: Int, minute: Int): NoteReminderText {
+        val formattedTime = "%02d:%02d".format(Locale.US, hour.coerceIn(0, 23), minute.coerceIn(0, 59))
+        return NoteReminderText("Recordatorio TodUno • ${category.take(36)} ($formattedTime)",
+            "${title.take(160)} (${date.formatSpanishShort()})")
+    }
+
+    /** Ignore stale or early deliveries after edits, deletion or timezone changes. */
+    internal fun isCurrentNoteReminder(intent: Intent, note: CalendarNoteEntity,
+        nowMs: Long, zone: java.util.TimeZone): Boolean {
+        if (!note.reminderEnabled || noteIdFromIntent(intent) != note.id ||
+            intent.getBooleanExtra(EXTRA_IS_TIMER, false) ||
+            intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1) != NOTE_BASE_ID) return false
+        val date = SimpleDate(note.year, note.month, note.day)
+        val expected = noteReminderText(date, note.title, note.category, note.reminderHour, note.reminderMinute)
+        val due = reminderTriggerMs(date, note.reminderHour, note.reminderMinute,
+            Long.MIN_VALUE, zone, false) ?: return false
+        return nowMs >= due && intent.getStringExtra(EXTRA_TITLE) == expected.title &&
+            intent.getStringExtra(EXTRA_BODY) == expected.body
+    }
 
     internal fun reminderTriggerMs(
         date: SimpleDate, hour: Int, minute: Int, nowMs: Long,
@@ -276,13 +301,11 @@ object SeleniaAlertManager {
         val safeMinute = reminderMinute.coerceIn(0, 59)
         val triggerMs = reminderTriggerMs(date, safeHour, safeMinute, System.currentTimeMillis(),
             java.util.TimeZone.getDefault(), allowMissedToday) ?: return
-        val safeTitle = title.take(160)
-        val safeCategory = category.take(36)
-        val formattedTime = "%02d:%02d".format(Locale.US, safeHour, safeMinute)
+        val text = noteReminderText(date, title, category, safeHour, safeMinute)
         val intent = noteReminderIntent(appCtx, noteId).apply {
             putExtra(EXTRA_NOTIFICATION_ID, NOTE_BASE_ID)
-            putExtra(EXTRA_TITLE, "Recordatorio TodUno • $safeCategory ($formattedTime)")
-            putExtra(EXTRA_BODY, "$safeTitle (${date.formatSpanishShort()})")
+            putExtra(EXTRA_TITLE, text.title)
+            putExtra(EXTRA_BODY, text.body)
             putExtra(EXTRA_IS_TIMER, false)
         }
         val pi = PendingIntent.getBroadcast(
@@ -429,6 +452,28 @@ class LunarNotificationReceiver : BroadcastReceiver() {
         if (SeleniaAlertManager.isLegacyNoteAlarm(intent)) return
         val noteId = SeleniaAlertManager.noteIdFromIntent(intent)
         if (intent.data != null && noteId == null) return
+        if (noteId != null) {
+            val pending = goAsync()
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                try {
+                    val note = SeleniaDatabase.getInstance(appCtx).seleniaDao()
+                        .getActiveReminderById(noteId)
+                    if (note != null && SeleniaAlertManager.isCurrentNoteReminder(intent, note,
+                            System.currentTimeMillis(), java.util.TimeZone.getDefault())) {
+                        SeleniaAlertManager.vibrateAlertPattern(appCtx, longAlert = false)
+                        SeleniaAlertManager.postNotification(appCtx, id, title, body, false,
+                            SeleniaAlertManager.noteNotificationTag(noteId))
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Log.w("TodUnoAlerts", "Note reminder verification failed: ${failure.javaClass.simpleName}")
+                } finally {
+                    pending.finish()
+                }
+            }
+            return
+        }
 
         if (isTimer) {
             SeleniaAlertManager.vibrateAlertPattern(appCtx, longAlert = true)

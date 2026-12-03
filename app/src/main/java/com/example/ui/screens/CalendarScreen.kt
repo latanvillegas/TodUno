@@ -679,6 +679,11 @@ fun CalendarScreen(
                                         )
                                     }
                                 }
+                                if (noteReminder) {
+                                    Text("Aviso aproximado: Android puede retrasarlo según el ahorro de energía.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
