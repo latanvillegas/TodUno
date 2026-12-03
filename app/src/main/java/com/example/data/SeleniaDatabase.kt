@@ -209,7 +209,7 @@ interface SeleniaDao {
         CalculationHistoryEntity::class
     ],
     version = 5,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class SeleniaDatabase : RoomDatabase() {
     abstract fun seleniaDao(): SeleniaDao

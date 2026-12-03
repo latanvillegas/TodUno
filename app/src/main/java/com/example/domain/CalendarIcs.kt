@@ -147,7 +147,8 @@ object CalendarIcs {
             require(validDate(dateString(event.date)) != null && AgendaPolicy.validTitle(event.title))
             require(validMetadata(event.startTime, event.endTime, event.zone, event.seriesId))
             val uid = UUID.nameUUIDFromBytes((event.date.storageKey + "\u0000" + event.title + "\u0000" +
-                event.startTime.orEmpty() + "\u0000" + event.zone.orEmpty() + "\u0000" + event.seriesId.orEmpty()).toByteArray(Charsets.UTF_8))
+                event.startTime.orEmpty() + "\u0000" + event.endTime.orEmpty() + "\u0000" +
+                event.zone.orEmpty() + "\u0000" + event.seriesId.orEmpty()).toByteArray(Charsets.UTF_8))
             lines += listOf("BEGIN:VEVENT", "UID:$uid@toduno.local", "DTSTAMP:$stamp",
                 stampLine("DTSTART", event.date, event.startTime, event.zone), "SUMMARY:" + encode(event.title))
             event.endTime?.let { lines += stampLine("DTEND", event.date, it, event.zone) }

@@ -44,4 +44,12 @@ class CalendarIcsTest {
             CalendarIcs.Event(SimpleDate(2200, 12, 30), "Final"))
         assertEquals(events, CalendarIcs.parse(CalendarIcs.export(events, 0L)).events)
     }
+    @Test fun eventsWithDifferentEndTimesGetDifferentExportedUids() {
+        val base = CalendarIcs.Event(SimpleDate(2026,12,1), "Meeting", "090000", "100000", "UTC")
+        val events = listOf(base, base.copy(endTime = "110000"))
+        val raw = CalendarIcs.export(events, 0L)
+        val uids = raw.lineSequence().filter { it.startsWith("UID:") }.toList()
+        assertEquals(2, uids.distinct().size)
+        assertEquals(events, CalendarIcs.parse(raw).events)
+    }
 }

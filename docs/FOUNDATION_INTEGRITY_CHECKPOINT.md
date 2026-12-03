@@ -18,4 +18,12 @@ Second source slice:
 
 Added regression cases for count/byte partitioning, sequential v1 restores and reminder-window policy. They require the original Android Release CI. No Android build or tests executed in this session.
 
-Open: remaining TD-003 identity model, TD-007 exactness/delivery checks, UI range navigation verification, runtime/performance/security review, complete Release tests/lint and physical-device upgrade checks. Do not use this document as reservation evidence.
+Third source slice:
+- TD-008: both widget receivers are non-exported; the update callbacks filter IDs against the registered instances of their exact provider. System delivery is allowed for non-exported receivers. Added manifest and ID-filter regression tests. Launcher/device verification remains pending.
+- TD-009 (partial): enable Room schema export via existing KSP, retain schema v5 and the two reviewed migrations. The compiler-generated v5 JSON and historical v3/v4 schema provenance are pending an authorized build; no fabricated schema or migration change.
+- TD-003 (partial): deterministic ICS export UIDs now include the event end time, preventing a collision between events differing only in that field. External UID persistence would require an explicit schema evolution; do not conflate a content fingerprint with an externally persistent identity.
+- TD-015: README now describes the PR #38 design, current Room version, and stabilization checkpoint. Historical release preparation/reservation document remains byte-for-byte unchanged.
+
+References: https://developer.android.com/guide/topics/manifest/receiver-element ; https://developer.android.com/develop/ui/compose/glance/create-app-widget ; https://developer.android.com/training/data-storage/room/migrating-db-versions .
+
+Open: remaining TD-003 identity model, TD-006 calendar scheduling, TD-007 exactness/delivery checks, TD-009 generated schema history, UI range navigation verification, runtime/performance review, complete Release tests/lint and physical-device upgrade checks. Do not use this document as reservation evidence.
