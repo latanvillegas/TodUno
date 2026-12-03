@@ -10,10 +10,14 @@ class BackupRequiresPartsException : IOException("Backup exceeds the single-docu
 internal object BackupJsonParts {
     private fun bytes(value: String): Int = value.toByteArray(Charsets.UTF_8).size
 
+    // Preserve the original portable JSON v1 representation of forward slashes.
+    // Use the same rendering for both output and byte accounting.
+    private fun render(value: JSONObject): String = value.toString().replace("\\/", "/")
+
     fun single(root: JSONObject): String {
         if (root.getJSONArray("notes").length() > BackupImportValidator.MAX_NOTES)
             throw BackupRequiresPartsException()
-        val json = root.toString()
+        val json = render(root)
         if (bytes(json) > BackupImportValidator.MAX_BACKUP_BYTES) throw BackupRequiresPartsException()
         BackupImportValidator.validate(json)
         return json
@@ -51,7 +55,7 @@ internal object BackupJsonParts {
         }
 
         fun checked(document: JSONObject): String {
-            val json = document.toString()
+            val json = render(document)
             require(bytes(json) <= maxBytes && document.getJSONArray("notes").length() <= maxNotes)
             BackupImportValidator.validate(json)
             return json
@@ -59,18 +63,18 @@ internal object BackupJsonParts {
 
         var document = envelope(true)
         var notes = document.getJSONArray("notes")
-        var used = bytes(document.toString())
+        var used = bytes(render(document))
         require(used <= maxBytes) { "Backup metadata exceeds the document limit" }
 
         for (i in 0 until originalNotes.length()) {
             val note = originalNotes.getJSONObject(i)
-            val noteBytes = bytes(note.toString())
+            val noteBytes = bytes(render(note))
             var additional = noteBytes + if (notes.length() == 0) 0 else 1
             if (notes.length() >= maxNotes || additional > maxBytes - used) {
                 yield(checked(document))
                 document = envelope(false)
                 notes = document.getJSONArray("notes")
-                used = bytes(document.toString())
+                used = bytes(render(document))
                 additional = noteBytes
             }
             require(additional <= maxBytes - used) { "One note exceeds the document limit" }

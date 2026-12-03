@@ -468,4 +468,21 @@ class BackupPersistenceRegressionTest {
             assertTrue(db.seleniaDao().getAllNotesSnapshot().isEmpty())
         } finally { db.close() }
     }
+    @Test
+    fun jsonExportsPreserveUnescapedSlashesAndLiteralBackslashes() {
+        val titles = listOf("Europe/Madrid", "Literal \\/ and \\\\/; \"quote\"; 漢")
+        val root = JSONObject(backup(*titles.map { note(it, "Personal") }.toTypedArray()))
+        root.getJSONObject("settings").put("worldCityIds", JSONArray().put("Europe/Madrid"))
+        val single = com.example.data.BackupJsonParts.single(root)
+        val parts = com.example.data.BackupJsonParts.split(root, maxNotes = 1).toList()
+        assertTrue(single.contains("Europe/Madrid"))
+        assertTrue(parts.first().contains("Europe/Madrid"))
+        assertEquals(titles, (0 until 2).map {
+            BackupImportValidator.validate(single).getJSONArray("notes").getJSONObject(it).getString("title")
+        })
+        assertEquals(titles, parts.map {
+            BackupImportValidator.validate(it).getJSONArray("notes").getJSONObject(0).getString("title")
+        })
+        assertEquals(2, parts.size)
+    }
 }
