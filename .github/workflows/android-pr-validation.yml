@@ -37,8 +37,54 @@ jobs:
       - name: Verify release tests and lint without signing or publication
         env:
           TODUNO_CI_UNSIGNED_RELEASE: 'true'
+          BRANCH_PREVIEW: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
         run: |
           set -euo pipefail
           cp .env.example .env
           chmod +x ./gradlew
-          ./gradlew --no-daemon --no-configuration-cache --continue --init-script .github/release-tools/release-only.init.gradle :app:testReleaseUnitTest :app:lintRelease
+          tasks=(:app:testReleaseUnitTest :app:lintRelease)
+          if [[ "$BRANCH_PREVIEW" == "true" ]]; then
+            tasks+=(:app:assembleRelease)
+          fi
+          ./gradlew --no-daemon --no-configuration-cache --continue --init-script .github/release-tools/release-only.init.gradle "${tasks[@]}"
+
+      # TEMPORARY branch-only exception explicitly requested for review.
+      # Remove this commit before merging the stabilization PR. No release credentials.
+      - name: Verify unsigned branch APK
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+        env:
+          REVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$apk"
+          test "$(find app/build/outputs/apk/release -type f -name '*.apk' | wc -l)" -eq 1
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          export PATH="$tools:$PATH"
+          python3 scripts/verify_release.py --apk "$apk" --expected-package com.aistudio.selenialunar.kxmpzq --expected-version "$(python3 scripts/release_identity.py versionName)" --expected-version-code "$(python3 scripts/release_identity.py versionCode)" --manifest-only
+          if apksigner verify "$apk" > "$RUNNER_TEMP/preview-signature.txt" 2>&1; then
+            echo "Unexpected signed APK; refusing preview upload"
+            exit 1
+          fi
+          python3 -c 'import sys, zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; assert not any(n.upper().startswith("META-INF/") and n.upper().endswith((".RSA", ".DSA", ".EC", ".SF")) for n in z.namelist())' "$apk"
+          printf 'Unsigned preview only; Android cannot install it without a signature.\n' >> "$GITHUB_STEP_SUMMARY"
+          printf 'PR head: %s\nBuild commit: %s\n' "$REVIEW_HEAD" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "$apk" | tee -a "$GITHUB_STEP_SUMMARY"
+          wc -c "$apk"
+      - name: Upload unsigned branch APK
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TodUno-0.0.4-unsigned-preview
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload generated Room v6 schema
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TodUno-Room-v6-schema
+          path: app/schemas/com.example.data.SeleniaDatabase/6.json
+          if-no-files-found: error
+          retention-days: 7
