@@ -61,11 +61,17 @@ data class BackupRowsMergeResult(
     val calculationsImported: Int
 )
 
-private data class BackupNoteKey(val dateKey: String, val title: String, val category: String, val start: String?, val zone: String?, val seriesId: String?)
+private data class BackupNoteKey(
+    val dateKey: String, val title: String, val category: String,
+    val start: String?, val end: String?, val zone: String?, val seriesId: String?,
+    val reminderEnabled: Boolean, val reminderHour: Int?, val reminderMinute: Int?
+)
 private data class BackupCalculationKey(val expression: String, val result: String)
 
 private fun CalendarNoteEntity.backupKey() =
-    BackupNoteKey(dateKey, title.trim().lowercase(), category.trim().lowercase(), eventStart, eventZone, seriesId)
+    BackupNoteKey(dateKey, title.trim().lowercase(), category.trim().lowercase(), eventStart, eventEnd,
+        eventZone, seriesId, reminderEnabled, reminderHour.takeIf { reminderEnabled },
+        reminderMinute.takeIf { reminderEnabled })
 
 private fun CalculationHistoryEntity.backupKey() =
     BackupCalculationKey(expression.trim(), result.trim())
@@ -77,6 +83,19 @@ interface SeleniaDao {
 
     @Query("SELECT * FROM calendar_notes ORDER BY year ASC, month ASC, day ASC, reminderHour ASC, reminderMinute ASC, createdAt ASC")
     suspend fun getAllNotesSnapshot(): List<CalendarNoteEntity>
+
+    @Query("SELECT * FROM calendar_notes WHERE dateKey = :dateKey")
+    suspend fun getNotesOnDate(dateKey: String): List<CalendarNoteEntity>
+
+    /** Preserve the manual-entry duplicate policy inside a Room transaction. */
+    @Transaction
+    suspend fun insertManualNoteIfAbsent(note: CalendarNoteEntity): Long {
+        if (getNotesOnDate(note.dateKey).any {
+                it.title.equals(note.title, ignoreCase = true) &&
+                    it.category.equals(note.category, ignoreCase = true)
+            }) return 0L
+        return insertNote(note)
+    }
 
     @Query("SELECT * FROM calendar_notes WHERE reminderEnabled = 1 ORDER BY createdAt ASC")
     suspend fun getNotesWithReminders(): List<CalendarNoteEntity>

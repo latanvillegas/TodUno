@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.domain.AppearanceMode
+import com.example.domain.AgendaPolicy
 import com.example.notifications.RecurringAlarmStore
 import android.content.Context
 import androidx.compose.runtime.Immutable
@@ -201,7 +202,7 @@ class SeleniaRepository(
     }
 
     suspend fun createAgendaRepetitions(dates: List<SimpleDate>, title: String, category: String): Int {
-        require(dates.size in 1..366 && title.isNotBlank() && title.length <= 240 && category.length in 1..48)
+        require(dates.size in 1..366 && AgendaPolicy.validTitle(title) && category.length in 1..48)
         val series = java.util.UUID.nameUUIDFromBytes((dates.joinToString(",") { it.storageKey } + "|" + title + "|" + category).toByteArray(Charsets.UTF_8)).toString()
         val rows = dates.map { date ->
             CalendarNoteEntity(dateKey = date.storageKey, year = date.year, month = date.month,
@@ -223,7 +224,7 @@ class SeleniaRepository(
 
     suspend fun changeAgendaSeries(seriesId: String, title: String?): List<CalendarNoteEntity> {
         require(java.util.UUID.fromString(seriesId).toString() == seriesId)
-        require(title == null || (title.isNotBlank() && title.length <= 240))
+        require(title == null || AgendaPolicy.validTitle(title))
         return dao.changeSeries(seriesId, title)
     }
 
@@ -235,7 +236,8 @@ class SeleniaRepository(
         reminderHour: Int = 9,
         reminderMinute: Int = 0
     ): Long {
-        return dao.insertNote(
+        require(AgendaPolicy.validTitle(title.take(240)))
+        return dao.insertManualNoteIfAbsent(
             CalendarNoteEntity(
                 dateKey = date.storageKey,
                 year = date.year,
@@ -258,6 +260,7 @@ class SeleniaRepository(
         reminderHour: Int,
         reminderMinute: Int
     ) {
+        require(AgendaPolicy.validTitle(title.take(240)))
         dao.updateNoteFields(
             noteId = noteId,
             title = title.take(240),

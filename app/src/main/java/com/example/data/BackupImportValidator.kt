@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.domain.AppearanceMode
+import com.example.domain.AgendaPolicy
 import com.example.notifications.RecurringAlarmStore
 import java.util.UUID
 import com.example.domain.LunarAstronomer
@@ -97,10 +98,11 @@ internal object BackupImportValidator {
         val notes = requireArray(root, "notes", MAX_NOTES)
         for (i in 0 until notes.length()) {
             val note = requireObject(notes, i)
-            val year = intInRange(note, "year", 1900, 2150)
+            val year = intInRange(note, "year", AgendaPolicy.MIN_YEAR, AgendaPolicy.MAX_YEAR)
             val month = intInRange(note, "month", 1, 12)
             intInRange(note, "day", 1, LunarAstronomer.daysInMonth(year, month))
-            boundedString(note, "title", 1, 240)
+            val title = note.opt("title")
+            require(title is String && AgendaPolicy.validTitle(title)) { "Campo de texto inválido: title" }
             boundedString(note, "category", 1, 48)
             if (note.has("reminderEnabled")) {
                 require(note.opt("reminderEnabled") is Boolean) { "Recordatorio inválido" }

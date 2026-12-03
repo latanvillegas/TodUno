@@ -4,12 +4,12 @@ package com.example.domain
 object AgendaRecurrence {
     enum class Frequency { DAILY, WEEKLY, MONTHLY }
     fun dates(start: SimpleDate, frequency: Frequency, count: Int, interval: Int = 1): List<SimpleDate> {
-        require(interval in 1..366 && count in 1..366 && start.year in 1800..2200 && start.month in 1..12 &&
+        require(interval in 1..366 && count in 1..366 && start.year in AgendaPolicy.MIN_YEAR..AgendaPolicy.MAX_YEAR && start.month in 1..12 &&
             start.day in 1..LunarAstronomer.daysInMonth(start.year, start.month))
         if (frequency != Frequency.MONTHLY) {
             val step = if (frequency == Frequency.DAILY) 1 else 7
             return List(count) { LunarAstronomer.addDays(start, it * step * interval) }.also { result ->
-                require(result.last().year <= 2200)
+                require(result.last().year <= AgendaPolicy.MAX_YEAR)
             }
         }
         val result = ArrayList<SimpleDate>(count)
@@ -17,7 +17,7 @@ object AgendaRecurrence {
         while (result.size < count) {
             val year = monthIndex / 12
             val month = monthIndex % 12 + 1
-            require(year <= 2200)
+            require(year <= AgendaPolicy.MAX_YEAR)
             if (start.day <= LunarAstronomer.daysInMonth(year, month)) result += SimpleDate(year, month, start.day)
             monthIndex += interval
         }

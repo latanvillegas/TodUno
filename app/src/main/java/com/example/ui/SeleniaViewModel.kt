@@ -871,18 +871,12 @@ class SeleniaViewModel(
         reminderMinute: Int = 0
     ) {
         val cleanTitle = title.trim().take(240)
-        if (cleanTitle.isEmpty()) return
+        if (!com.example.domain.AgendaPolicy.validTitle(cleanTitle)) return
         val cleanCategory = category.trim().ifBlank { "Nota" }.take(48)
         val safeHour = reminderHour.coerceIn(0, 23)
         val safeMinute = reminderMinute.coerceIn(0, 59)
         val targetDate = _uiState.value.selectedDate
         val key = targetDate.toStorageKey()
-        val alreadyExists = _uiState.value.notesByDate[key].orEmpty().any {
-            it.title.equals(cleanTitle, ignoreCase = true) &&
-                it.category.equals(cleanCategory, ignoreCase = true)
-        }
-        if (alreadyExists) return
-
         if (repository != null) {
             viewModelScope.launch {
                 val insertedId = repository.insertNote(
@@ -893,7 +887,7 @@ class SeleniaViewModel(
                     reminderHour = safeHour,
                     reminderMinute = safeMinute
                 )
-                if (reminderEnabled && appContext != null) {
+                if (insertedId > 0L && reminderEnabled && appContext != null) {
                     SeleniaAlertManager.scheduleNoteReminder(
                         context = appContext,
                         noteId = insertedId,
@@ -942,7 +936,7 @@ class SeleniaViewModel(
         reminderMinute: Int = 0
     ) {
         val cleanTitle = title.trim().take(240)
-        if (cleanTitle.isEmpty()) return
+        if (!com.example.domain.AgendaPolicy.validTitle(cleanTitle)) return
         val cleanCategory = category.trim().ifBlank { "Nota" }.take(48)
         val safeHour = reminderHour.coerceIn(0, 23)
         val safeMinute = reminderMinute.coerceIn(0, 59)

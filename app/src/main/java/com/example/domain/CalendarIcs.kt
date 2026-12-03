@@ -31,7 +31,7 @@ object CalendarIcs {
         val y = s.substring(0, 4).toInt()
         val m = s.substring(4, 6).toInt()
         val d = s.substring(6, 8).toInt()
-        if (y !in 1900..2150 || m !in 1..12 || d !in 1..LunarAstronomer.daysInMonth(y, m)) return null
+        if (y !in AgendaPolicy.MIN_YEAR..AgendaPolicy.MAX_YEAR || m !in 1..12 || d !in 1..LunarAstronomer.daysInMonth(y, m)) return null
         return SimpleDate(y, m, d)
     }
     private val zones = TimeZone.getAvailableIDs().toHashSet()
@@ -88,7 +88,7 @@ object CalendarIcs {
         val count = fields["COUNT"]?.toIntOrNull()?.takeIf { it in 1..366 } ?: return null
         val interval = (fields["INTERVAL"] ?: "1").toIntOrNull()?.takeIf { it in 1..366 } ?: return null
         return runCatching { AgendaRecurrence.dates(start, frequency, count, interval) }.getOrNull()
-            ?.takeIf { dates -> dates.all { it.year in 1900..2150 } }
+            ?.takeIf { dates -> dates.all { it.year in AgendaPolicy.MIN_YEAR..AgendaPolicy.MAX_YEAR } }
     }
     private fun dateString(date: SimpleDate) = date.storageKey.replace("-", "")
     /** Fold without splitting a UTF-8 code point. */
@@ -144,7 +144,7 @@ object CalendarIcs {
             val rule = original.seriesId?.let { rules[it] }
             if (rule != null && !emitted.add(requireNotNull(original.seriesId))) return@forEach
             val event = if (rule == null) original else rows.minBy { it.date.storageKey }
-            require(validDate(dateString(event.date)) != null && event.title.isNotBlank() && event.title.length <= 240)
+            require(validDate(dateString(event.date)) != null && AgendaPolicy.validTitle(event.title))
             require(validMetadata(event.startTime, event.endTime, event.zone, event.seriesId))
             val uid = UUID.nameUUIDFromBytes((event.date.storageKey + "\u0000" + event.title + "\u0000" +
                 event.startTime.orEmpty() + "\u0000" + event.zone.orEmpty() + "\u0000" + event.seriesId.orEmpty()).toByteArray(Charsets.UTF_8))
@@ -230,8 +230,7 @@ object CalendarIcs {
                     else finish.date == first.date && finish.clock != null && finish.zone == first.zone && finish.clock > first.clock)
                 val seriesId = series ?: if (rule != null && !uid.isNullOrBlank())
                     UUID.nameUUIDFromBytes(uid!!.toByteArray(Charsets.UTF_8)).toString() else null
-                if (!unsupported && timingOk && first != null && !summary.isNullOrBlank() &&
-                    summary.length <= 240 && dates != null && (rule == null || seriesId != null) &&
+                if (!unsupported && timingOk && first != null && summary != null && AgendaPolicy.validTitle(summary) && dates != null && (rule == null || seriesId != null) &&
                     validMetadata(first.clock, finish?.clock, first.zone, seriesId) &&
                     dates.all { day -> first.zone == null || first.clock == null ||
                         runCatching {

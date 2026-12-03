@@ -325,4 +325,58 @@ class BackupPersistenceRegressionTest {
             }
         } finally { db.close() }
     }
+
+    @Test
+    fun legacyRecurrenceDatesAndMultilineIcsTitlesSurviveJsonRoundTrip() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        val restored = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            val target = SeleniaRepository(context, restored.seleniaDao(), TestPreferences())
+            val dates = com.example.domain.AgendaRecurrence.dates(
+                com.example.domain.SimpleDate(2150, 12, 31),
+                com.example.domain.AgendaRecurrence.Frequency.DAILY, 2)
+            assertEquals(2, repo.createAgendaRepetitions(dates, "Serie", "Personal"))
+            val ics = "BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:multiline@example\nDTSTART;VALUE=DATE:20261201\nSUMMARY:Primera\\nSegunda\nEND:VEVENT\nEND:VCALENDAR"
+            val parsed = com.example.domain.CalendarIcs.parse(ics)
+            assertEquals(1, repo.importCalendarEvents(parsed.events))
+            val json = repo.exportBackupJson()
+            assertEquals(3, target.importBackupJson(json).notesImported)
+            assertEquals(0, target.importBackupJson(json).notesImported)
+            val rows = restored.seleniaDao().getAllNotesSnapshot()
+            assertTrue(rows.any { it.year == 2151 })
+            assertTrue(rows.any { it.title == "Primera\nSegunda" })
+        } finally { db.close(); restored.close() }
+    }
+
+    @Test
+    fun distinctEventEndsAndActiveReminderTimesSurviveBackupMerge() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val dao = db.seleniaDao()
+            val base = note("Reunion", "Calendario").copy(eventStart = "090000", eventEnd = "100000", eventZone = "UTC")
+            val rows = listOf(base, base.copy(eventEnd = "110000"),
+                base.copy(reminderEnabled = true, reminderHour = 8),
+                base.copy(reminderEnabled = true, reminderHour = 7))
+            assertEquals(4, dao.mergeBackupRecords(rows, emptyList()).notesImported)
+            assertEquals(0, dao.mergeBackupRecords(rows, emptyList()).notesImported)
+            assertEquals(4, dao.getAllNotesSnapshot().size)
+        } finally { db.close() }
+    }
+
+    @Test
+    fun concurrentManualNoteInsertionIsIdempotent() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            val ids = List(12) { i ->
+                async(kotlinx.coroutines.Dispatchers.IO) {
+                    repo.insertNote(com.example.domain.SimpleDate(2026, 12, 1),
+                        if (i % 2 == 0) "Unique" else "UNIQUE", "Personal", false)
+                }
+            }.awaitAll()
+            assertEquals(1, ids.count { it > 0L })
+            assertEquals(1, db.seleniaDao().getAllNotesSnapshot().size)
+        } finally { db.close() }
+    }
 }

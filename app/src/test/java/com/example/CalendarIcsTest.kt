@@ -38,4 +38,10 @@ class CalendarIcsTest {
         assertEquals("UTC", parsed.events.single().zone)
         assertEquals(1, parsed.skipped)
     }
+    @Test fun legacyAgendaYearsAndMultilineSummaryRoundTrip() {
+        val events = listOf(
+            CalendarIcs.Event(SimpleDate(1800, 1, 1), "Primera\nSegunda"),
+            CalendarIcs.Event(SimpleDate(2200, 12, 30), "Final"))
+        assertEquals(events, CalendarIcs.parse(CalendarIcs.export(events, 0L)).events)
+    }
 }
