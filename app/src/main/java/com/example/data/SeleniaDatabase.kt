@@ -39,7 +39,8 @@ data class CalendarNoteEntity(
     val eventStart: String? = null,
     val eventEnd: String? = null,
     val eventZone: String? = null,
-    val seriesId: String? = null
+    val seriesId: String? = null,
+    val externalUid: String? = null
 )
 
 @Entity(
@@ -64,14 +65,15 @@ data class BackupRowsMergeResult(
 private data class BackupNoteKey(
     val dateKey: String, val title: String, val category: String,
     val start: String?, val end: String?, val zone: String?, val seriesId: String?,
-    val reminderEnabled: Boolean, val reminderHour: Int?, val reminderMinute: Int?
+    val reminderEnabled: Boolean, val reminderHour: Int?, val reminderMinute: Int?,
+    val externalUid: String?
 )
 private data class BackupCalculationKey(val expression: String, val result: String)
 
 private fun CalendarNoteEntity.backupKey() =
     BackupNoteKey(dateKey, title.trim().lowercase(), category.trim().lowercase(), eventStart, eventEnd,
         eventZone, seriesId, reminderEnabled, reminderHour.takeIf { reminderEnabled },
-        reminderMinute.takeIf { reminderEnabled })
+        reminderMinute.takeIf { reminderEnabled }, externalUid)
 
 private fun CalculationHistoryEntity.backupKey() =
     BackupCalculationKey(expression.trim(), result.trim())
@@ -208,7 +210,7 @@ interface SeleniaDao {
         CalendarNoteEntity::class,
         CalculationHistoryEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class SeleniaDatabase : RoomDatabase() {
@@ -232,6 +234,13 @@ abstract class SeleniaDatabase : RoomDatabase() {
             }
         }
 
+        // Preserve all v5 rows and IDs. Existing events have unknown external identity.
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE calendar_notes ADD COLUMN externalUid TEXT")
+            }
+        }
+
         @Volatile
         private var INSTANCE: SeleniaDatabase? = null
 
@@ -242,7 +251,7 @@ abstract class SeleniaDatabase : RoomDatabase() {
                     SeleniaDatabase::class.java,
                     "selenia_lunar_calc.db"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { INSTANCE = it }
             }

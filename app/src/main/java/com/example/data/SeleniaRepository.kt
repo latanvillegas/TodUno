@@ -118,7 +118,8 @@ class SeleniaRepository(
                     reminderEnabled = entity.reminderEnabled,
                     reminderHour = entity.reminderHour.coerceIn(0, 23),
                     reminderMinute = entity.reminderMinute.coerceIn(0, 59),
-                    eventStart = entity.eventStart, eventEnd = entity.eventEnd, eventZone = entity.eventZone, seriesId = entity.seriesId
+                    eventStart = entity.eventStart, eventEnd = entity.eventEnd, eventZone = entity.eventZone, seriesId = entity.seriesId,
+                    externalUid = entity.externalUid
                 )
             }.groupBy { it.date.storageKey }
         }
@@ -213,12 +214,15 @@ class SeleniaRepository(
     }
 
     suspend fun importCalendarEvents(events: List<com.example.domain.CalendarIcs.Event>): Int {
-        require(events.size <= 2000)
+        require(events.size <= 2000 && events.all {
+            it.externalUid == null || com.example.domain.CalendarIcs.validExternalUid(it.externalUid)
+        })
         val rows = events.map { event ->
             CalendarNoteEntity(dateKey = event.date.storageKey, year = event.date.year,
                 month = event.date.month, day = event.date.day, title = event.title,
                 category = "Calendario", reminderEnabled = false, eventStart = event.startTime,
-                eventEnd = event.endTime, eventZone = event.zone, seriesId = event.seriesId)
+                eventEnd = event.endTime, eventZone = event.zone, seriesId = event.seriesId,
+                externalUid = event.externalUid)
         }
         return dao.mergeBackupRecords(rows, emptyList()).notesImported
     }
@@ -441,6 +445,7 @@ class SeleniaRepository(
                     n.eventEnd?.let { put("eventEnd", it) }
                     n.eventZone?.let { put("eventZone", it) }
                     n.seriesId?.let { put("seriesId", it) }
+                    n.externalUid?.let { put("externalUid", it) }
                 }
             )
         }
@@ -527,7 +532,8 @@ class SeleniaRepository(
                     eventStart = if (obj.has("eventStart")) obj.getString("eventStart") else null,
                     eventEnd = if (obj.has("eventEnd")) obj.getString("eventEnd") else null,
                     eventZone = if (obj.has("eventZone")) obj.getString("eventZone") else null,
-                    seriesId = if (obj.has("seriesId")) obj.getString("seriesId") else null
+                    seriesId = if (obj.has("seriesId")) obj.getString("seriesId") else null,
+                    externalUid = if (obj.has("externalUid")) obj.getString("externalUid") else null
                 )
             )
         }

@@ -254,7 +254,8 @@ class BackupPersistenceRegressionTest {
                 legacy.version = 3
             }
             val db = Room.databaseBuilder(context, SeleniaDatabase::class.java, name)
-                .addMigrations(SeleniaDatabase.MIGRATION_3_4, SeleniaDatabase.MIGRATION_4_5).build()
+                .addMigrations(SeleniaDatabase.MIGRATION_3_4, SeleniaDatabase.MIGRATION_4_5,
+                    SeleniaDatabase.MIGRATION_5_6).build()
             try {
                 val saved = db.seleniaDao().getAllNotesSnapshot().single()
                 assertEquals(7L, saved.id)
@@ -263,6 +264,7 @@ class BackupPersistenceRegressionTest {
                 assertTrue(saved.reminderEnabled)
                 assertEquals(null, saved.seriesId)
                 assertEquals(null, saved.eventStart)
+                assertNull(saved.externalUid)
                 assertEquals(9, saved.reminderHour)
                 assertEquals(0, saved.reminderMinute)
                 val calculation = db.seleniaDao().getAllHistorySnapshot().single()
@@ -433,6 +435,37 @@ class BackupPersistenceRegressionTest {
             assertEquals(false, repo.getPersistedSettingsSnapshot().isNorthernHemisphere)
             assertEquals(1, db.seleniaDao().getAllHistorySnapshot().size)
             for (part in parts) assertEquals(0, repo.importBackupJson(part).notesImported)
+        } finally { db.close() }
+    }
+    @Test
+    fun externalUidsDistinguishEventsAndSurviveBackup() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        val restored = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            val target = SeleniaRepository(context, restored.seleniaDao(), TestPreferences())
+            val base = com.example.domain.CalendarIcs.Event(com.example.domain.SimpleDate(2026,12,1),
+                "Meeting", "090000", "100000", "UTC", externalUid = "alpha@example")
+            val events = listOf(base, base.copy(externalUid = "beta@example"), base.copy(endTime = "110000"))
+            assertEquals(3, repo.importCalendarEvents(events))
+            assertEquals(0, repo.importCalendarEvents(events))
+            val json = repo.exportBackupJson()
+            assertEquals(3, target.importBackupJson(json).notesImported)
+            assertEquals(0, target.importBackupJson(json).notesImported)
+            assertEquals(listOf("alpha@example", "alpha@example", "beta@example"),
+                restored.seleniaDao().getAllNotesSnapshot().mapNotNull { it.externalUid }.sorted())
+        } finally { db.close(); restored.close() }
+    }
+
+    @Test
+    fun invalidExternalUidIsRejectedBeforeRestore() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            val root = JSONObject(backup(note("Meeting", "Personal")))
+            root.getJSONArray("notes").getJSONObject(0).put("externalUid", "a".repeat(513))
+            assertTrue(runCatching { repo.importBackupJson(root.toString()) }.isFailure)
+            assertTrue(db.seleniaDao().getAllNotesSnapshot().isEmpty())
         } finally { db.close() }
     }
 }

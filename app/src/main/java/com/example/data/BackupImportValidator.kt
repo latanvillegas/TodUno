@@ -113,6 +113,12 @@ internal object BackupImportValidator {
             fun optional(key: String): String? = if (note.has(key)) boundedString(note, key, 1, 128) else null
             require(com.example.domain.CalendarIcs.validMetadata(optional("eventStart"), optional("eventEnd"),
                 optional("eventZone"), optional("seriesId"))) { "Horario o serie inválidos" }
+            if (note.has("externalUid")) {
+                val uid = note.opt("externalUid")
+                require(uid is String && com.example.domain.CalendarIcs.validExternalUid(uid)) {
+                    "UID externo inválido"
+                }
+            }
         }
 
         val history = requireArray(root, "calculationHistory", MAX_HISTORY)

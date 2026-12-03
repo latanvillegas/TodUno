@@ -9,7 +9,8 @@ import java.util.UUID
 /** Bounded RFC 5545 subset; unsupported events are reported, never silently shifted. */
 object CalendarIcs {
     data class Event(val date: SimpleDate, val title: String, val startTime: String? = null,
-        val endTime: String? = null, val zone: String? = null, val seriesId: String? = null)
+        val endTime: String? = null, val zone: String? = null, val seriesId: String? = null,
+        val externalUid: String? = null)
     data class Import(val events: List<Event>, val skipped: Int)
     private const val MAX_CHARS = 2 * 1024 * 1024
     private const val MAX_EVENTS = 2000
@@ -35,6 +36,10 @@ object CalendarIcs {
         return SimpleDate(y, m, d)
     }
     private val zones = TimeZone.getAvailableIDs().toHashSet()
+    private val generatedUid = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@toduno\\.local")
+
+    fun validExternalUid(uid: String): Boolean =
+        uid.length in 1..512 && uid.isNotBlank() && uid.none(Char::isISOControl)
     fun validClock(clock: String): Boolean = Regex("[0-9]{6}").matches(clock) &&
         clock.substring(0,2).toInt() in 0..23 && clock.substring(2,4).toInt() in 0..59 &&
         clock.substring(4,6).toInt() in 0..59
@@ -139,6 +144,7 @@ object CalendarIcs {
         val grouped = events.filter { it.seriesId != null }.groupBy { it.seriesId }
         val rules = grouped.mapValues { (_, rows) -> inferredRule(rows) }
         val emitted = HashSet<String>()
+        val uidCounts = events.mapNotNull { it.externalUid }.groupingBy { it }.eachCount()
         events.forEach { original ->
             val rows = original.seriesId?.let { grouped[it] }.orEmpty()
             val rule = original.seriesId?.let { rules[it] }
@@ -146,11 +152,22 @@ object CalendarIcs {
             val event = if (rule == null) original else rows.minBy { it.date.storageKey }
             require(validDate(dateString(event.date)) != null && AgendaPolicy.validTitle(event.title))
             require(validMetadata(event.startTime, event.endTime, event.zone, event.seriesId))
+            val external = event.externalUid
+            require(external == null || validExternalUid(external))
             val uid = UUID.nameUUIDFromBytes((event.date.storageKey + "\u0000" + event.title + "\u0000" +
                 event.startTime.orEmpty() + "\u0000" + event.endTime.orEmpty() + "\u0000" +
-                event.zone.orEmpty() + "\u0000" + event.seriesId.orEmpty()).toByteArray(Charsets.UTF_8))
-            lines += listOf("BEGIN:VEVENT", "UID:$uid@toduno.local", "DTSTAMP:$stamp",
+                event.zone.orEmpty() + "\u0000" + event.seriesId.orEmpty() + "\u0000" +
+                external.orEmpty()).toByteArray(Charsets.UTF_8))
+            // Preserve foreign UIDs for a single VEVENT or one complete compressed series.
+            // Materialized variants get separate interoperable IDs, with the source UID
+            // retained in the TodUno extension for lossless reimport.
+            val sourceCount = external?.let { uidCounts[it] } ?: 0
+            val useExternal = external != null && (sourceCount == 1 ||
+                (rule != null && sourceCount == rows.size))
+            val wireUid = if (useExternal) requireNotNull(external) else "$uid@toduno.local"
+            lines += listOf("BEGIN:VEVENT", "UID:" + encode(wireUid), "DTSTAMP:$stamp",
                 stampLine("DTSTART", event.date, event.startTime, event.zone), "SUMMARY:" + encode(event.title))
+            external?.let { lines += "X-TODUNO-EXTERNAL-UID:" + encode(it) }
             event.endTime?.let { lines += stampLine("DTEND", event.date, it, event.zone) }
             event.seriesId?.let { lines += "X-TODUNO-SERIES:$it" }
             if (rule != null) lines += "RRULE:$rule"
@@ -168,12 +185,16 @@ object CalendarIcs {
     fun parse(raw: String): Import {
         require(raw.length <= MAX_CHARS) { "Archivo ICS demasiado grande" }
         val lines = mutableListOf<String>()
+        var logical: StringBuilder? = null
         for (line in raw.removePrefix("\uFEFF").lineSequence()) {
             if (line.startsWith(" ") || line.startsWith("\t")) {
-                require(lines.isNotEmpty())
-                lines[lines.lastIndex] = lines.last() + line.drop(1)
-            } else lines += line
+                requireNotNull(logical).append(line, 1, line.length)
+            } else {
+                logical?.let { lines += it.toString() }
+                logical = StringBuilder(line)
+            }
         }
+        logical?.let { lines += it.toString() }
         val nonblank = lines.filter { it.isNotBlank() }
         require(nonblank.firstOrNull()?.equals("BEGIN:VCALENDAR", true) == true &&
             nonblank.lastOrNull()?.equals("END:VCALENDAR", true) == true) { "Calendario ICS inválido" }
@@ -186,6 +207,7 @@ object CalendarIcs {
         var end: Stamp? = null
         var rule: String? = null
         var uid: String? = null
+        var sourceUid: String? = null
         var series: String? = null
         var originalZone: String? = null
         var originalStart: String? = null
@@ -200,7 +222,7 @@ object CalendarIcs {
             val property = key.substringBefore(';')
             if (key == "BEGIN" && value.equals("VEVENT", true)) {
                 require(!inEvent)
-                inEvent = true; nested = 0; unsupported = false; start = null; end = null; title = null; rule = null; uid = null; series = null; originalZone = null; originalStart = null; originalEnd = null
+                inEvent = true; nested = 0; unsupported = false; start = null; end = null; title = null; rule = null; uid = null; sourceUid = null; series = null; originalZone = null; originalStart = null; originalEnd = null
                 continue
             }
             if (!inEvent) continue
@@ -229,6 +251,7 @@ object CalendarIcs {
                 val timingOk = first != null && (finish == null ||
                     if (first.clock == null) finish.clock == null && finish.date == LunarAstronomer.addDays(first.date,1)
                     else finish.date == first.date && finish.clock != null && finish.zone == first.zone && finish.clock > first.clock)
+                val externalUid = sourceUid ?: uid?.takeUnless { generatedUid.matches(it) }
                 val seriesId = series ?: if (rule != null && !uid.isNullOrBlank())
                     UUID.nameUUIDFromBytes(uid!!.toByteArray(Charsets.UTF_8)).toString() else null
                 if (!unsupported && timingOk && first != null && summary != null && AgendaPolicy.validTitle(summary) && dates != null && (rule == null || seriesId != null) &&
@@ -239,7 +262,7 @@ object CalendarIcs {
                             finish?.clock?.let { require(instant(day, it, first.zone) > begin) }
                         }.isSuccess }) {
                     require(events.size + dates.size <= MAX_EVENTS) { "Demasiadas ocurrencias" }
-                    events += dates.map { Event(it, summary, first.clock, finish?.clock, first.zone, seriesId) }
+                    events += dates.map { Event(it, summary, first.clock, finish?.clock, first.zone, seriesId, externalUid) }
                 } else skipped++
                 require(events.size + skipped <= MAX_EVENTS) { "Demasiados eventos" }
                 inEvent = false
@@ -253,7 +276,16 @@ object CalendarIcs {
                 "DTEND" -> { end = stamp(key, value); if (end == null) unsupported = true }
                 "SUMMARY" -> title = decode(value)
                 "RRULE" -> { if (rule != null) unsupported = true; rule = value }
-                "UID" -> uid = value.takeIf { it.length in 1..512 }
+                "UID" -> {
+                    val decoded = decode(value)
+                    if (uid != null || !validExternalUid(decoded)) unsupported = true
+                    else uid = decoded
+                }
+                "X-TODUNO-EXTERNAL-UID" -> {
+                    val decoded = decode(value)
+                    if (sourceUid != null || !validExternalUid(decoded)) unsupported = true
+                    else sourceUid = decoded
+                }
                 "X-TODUNO-SERIES" -> series = value
                 "X-TODUNO-ZONE" -> originalZone = value
                 "X-TODUNO-START" -> originalStart = value

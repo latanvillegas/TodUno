@@ -129,7 +129,7 @@ internal fun LocalTransferPanel(state: SeleniaUiState, viewModel: SeleniaViewMod
                 busy = true
                 try {
                     payload = withContext(Dispatchers.Default) {
-                        CalendarIcs.export(state.notesByDate.values.flatten().map { CalendarIcs.Event(it.date, it.title, it.eventStart, it.eventEnd, it.eventZone, it.seriesId) })
+                        CalendarIcs.export(state.notesByDate.values.flatten().map { CalendarIcs.Event(it.date, it.title, it.eventStart, it.eventEnd, it.eventZone, it.seriesId, it.externalUid) })
                     }
                     icsSave.launch("TodUno-agenda.ics")
                 } catch (cancelled: CancellationException) { busy = false; throw cancelled }

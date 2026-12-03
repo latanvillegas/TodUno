@@ -94,7 +94,7 @@ Consulta el [registro de estabilización](docs/FOUNDATION_INTEGRITY_CHECKPOINT.m
 | Datos y respaldo | Deduplicación transaccional de notas e historial al restaurar JSON, validación de datos y avisos cuando una restauración de preferencias es parcial. |
 | Rendimiento | Cachés astronómicas acotadas, reutilización de mapas de bits del widget y actualizaciones del reloj más localizadas. |
 
-Se conserva el identificador de aplicación, la firma original, la base Room v5 con migraciones 3→4→5 y el formato de respaldo JSON v1. Esto mantiene las condiciones de compatibilidad de la actualización; no sustituye una prueba real de instalación sobre 0.0.1.
+Se conserva el identificador de aplicación, la firma original, la base Room v6 candidata con migraciones 3→4→5→6 (pendiente de validación Release) y el formato de respaldo JSON v1. Esto mantiene las condiciones de compatibilidad de la actualización; no sustituye una prueba real de instalación sobre 0.0.1.
 
 **Límites conocidos:** las predicciones astronómicas son estimaciones y no determinan la visibilidad local de eclipses. Android puede diferir alarmas durante Doze. No se afirman mejoras porcentuales de rendimiento o batería sin mediciones físicas. Consulta el [registro de cambios](CHANGELOG.md) y los documentos de [ciencia](docs/STABILITY_SCIENCE.md), [alarmas](docs/STABILITY_ALARMS.md) y [rendimiento](docs/STABILITY_PERFORMANCE.md).
 

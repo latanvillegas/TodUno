@@ -59,7 +59,8 @@ data class CalendarNote(
     val eventStart: String? = null,
     val eventEnd: String? = null,
     val eventZone: String? = null,
-    val seriesId: String? = null
+    val seriesId: String? = null,
+    val externalUid: String? = null
 ) {
     fun formattedReminderTime(): String =
         "%02d:%02d".format(Locale.US, reminderHour.coerceIn(0, 23), reminderMinute.coerceIn(0, 59))
