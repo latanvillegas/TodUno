@@ -219,6 +219,38 @@ class BackupPersistenceRegressionTest {
     }
 
     @Test
+    fun calculatorExperienceAndLongExactResultsSurviveBackupAndReset() = runBlocking {
+        val store = com.example.ui.screens.CalculatorExperienceStore
+        val prefs = store.preferences(context)
+        val previous = store.read(prefs)
+        val selected = com.example.ui.screens.CalculatorExperience(
+            finish = com.example.ui.screens.CalculatorFinish.SAPPHIRE,
+            sound = com.example.ui.screens.CalculatorSound.GLASS,
+            haptics = com.example.ui.screens.CalculatorHaptics.SOFT, tilt = true, lite = false
+        )
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            store.saveChecked(context, selected)
+            val longResult = "9".repeat(120)
+            repo.insertCalculation(longResult, longResult, null)
+            val exported = JSONObject(repo.exportBackupJson())
+            assertEquals(longResult, exported.getJSONArray("calculationHistory").getJSONObject(0).getString("result"))
+            repo.resetGeneralPreferences()
+            assertEquals(com.example.ui.screens.CalculatorExperience(), store.read(prefs))
+            repo.clearCalculations()
+            repo.importBackupJson(exported.toString())
+            assertEquals(selected, store.read(prefs))
+            assertEquals(longResult, db.seleniaDao().getAllHistorySnapshot().single().result)
+            repo.importBackupJson(backup())
+            assertEquals(selected, store.read(prefs))
+            val malformed = JSONObject(exported.toString())
+            malformed.getJSONObject("settings").getJSONObject("calculatorExperience").put("tilt", "true")
+            assertTrue(runCatching { BackupImportValidator.validate(malformed.toString()) }.isFailure)
+        } finally { store.saveChecked(context, previous); db.close() }
+    }
+
+    @Test
     fun malformedAppearancePreferencesAreRejectedBeforeAnyWrite() {
         for ((key, value) in listOf(
             "appearanceMode" to "INVALID",

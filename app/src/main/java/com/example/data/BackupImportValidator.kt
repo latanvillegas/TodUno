@@ -1,5 +1,8 @@
 package com.example.data
 
+import com.example.ui.screens.CalculatorExperienceStore
+import com.example.domain.ScientificCalculatorEngine
+
 import com.example.domain.AppearanceMode
 import com.example.domain.AgendaPolicy
 import com.example.notifications.RecurringAlarmStore
@@ -65,6 +68,11 @@ internal object BackupImportValidator {
                 require(settings.opt(name) is Boolean) { "Preferencia booleana inválida: $name" }
             }
         }
+        if (settings.has("calculatorExperience")) {
+            val experience = settings.optJSONObject("calculatorExperience")
+                ?: throw IllegalArgumentException("Preferencias de calculadora inválidas")
+            CalculatorExperienceStore.decode(experience)
+        }
         if (settings.has("scientificMemory")) {
             val memory = settings.opt("scientificMemory")
             require(memory is Number && memory.toDouble().isFinite()) { "Memoria científica inválida" }
@@ -125,7 +133,7 @@ internal object BackupImportValidator {
         for (i in 0 until history.length()) {
             val row = requireObject(history, i)
             boundedString(row, "expression", 1, 256)
-            boundedString(row, "result", 1, 64)
+            boundedString(row, "result", 1, ScientificCalculatorEngine.MAX_EXPRESSION_LENGTH)
             if (row.has("badgeLabel") && row.opt("badgeLabel") != JSONObject.NULL) {
                 boundedString(row, "badgeLabel", 1, 64)
             }

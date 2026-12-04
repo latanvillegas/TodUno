@@ -1,5 +1,9 @@
 package com.example.data
 
+import com.example.ui.screens.CalculatorExperience
+import com.example.ui.screens.CalculatorExperienceStore
+import com.example.domain.ScientificCalculatorEngine
+
 import com.example.domain.AppearanceMode
 import com.example.domain.AgendaPolicy
 import com.example.notifications.RecurringAlarmStore
@@ -284,7 +288,7 @@ class SeleniaRepository(
         dao.insertAndPruneHistoryRecord(
             CalculationHistoryEntity(
                 expression = expression.take(256),
-                result = result.take(64),
+                result = result.take(ScientificCalculatorEngine.MAX_EXPRESSION_LENGTH),
                 badgeLabel = badgeLabel?.take(64)
             )
         )
@@ -308,6 +312,7 @@ class SeleniaRepository(
             prefs[Keys.IS_RADIANS_MODE] = defaults.isRadiansMode
             prefs[Keys.LUNAR_ALERTS_ENABLED] = defaults.lunarAlertsEnabled
         }
+        withContext(Dispatchers.IO) { CalculatorExperienceStore.saveChecked(appContext, CalculatorExperience()) }
         syncWidgetHemispherePref(appContext, defaults.isNorthernHemisphere)
     }
 
@@ -419,6 +424,8 @@ class SeleniaRepository(
             put("animationsEnabled", settings.animationsEnabled)
             put("hapticsEnabled", settings.hapticsEnabled)
             put("scientificMemory", settings.scientificMemory)
+            put("calculatorExperience", CalculatorExperienceStore.encode(
+                CalculatorExperienceStore.read(CalculatorExperienceStore.preferences(appContext))))
             put("isNorthernHemisphere", settings.isNorthernHemisphere)
             put("is24HourFormat", settings.is24HourFormat)
             put("isRadiansMode", settings.isRadiansMode)
@@ -489,6 +496,7 @@ class SeleniaRepository(
         if (importedAlarms != null) RecurringAlarmStore.preflightBackup(appContext, importedAlarms)
         val currentSettings = getPersistedSettingsSnapshot()
         val settingsObj = root.getJSONObject("settings")
+        val importedExperience = settingsObj.optJSONObject("calculatorExperience")?.let(CalculatorExperienceStore::decode)
         var mergedWorldCities = currentSettings.selectedWorldCityIds
 
         val isNorthern = settingsObj.optBoolean("isNorthernHemisphere", currentSettings.isNorthernHemisphere)
@@ -588,6 +596,7 @@ class SeleniaRepository(
                     prefs[Keys.TIMER_REMAINING_PAUSED_MS] = timerSec * 1000L
                 }
             }
+            if (importedExperience != null) CalculatorExperienceStore.saveChecked(appContext, importedExperience)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {

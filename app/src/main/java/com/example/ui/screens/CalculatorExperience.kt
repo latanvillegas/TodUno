@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.json.JSONObject
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -65,10 +66,43 @@ internal object CalculatorExperienceStore {
         )
     }
 
-    fun save(prefs: SharedPreferences, value: CalculatorExperience) {
+    private fun edit(prefs: SharedPreferences, value: CalculatorExperience): SharedPreferences.Editor =
         prefs.edit().putString("finish", value.finish.name).putString("sound", value.sound.name)
             .putString("haptics", value.haptics.name).putBoolean("tilt", value.tilt)
-            .putBoolean("lite", value.lite).apply()
+            .putBoolean("lite", value.lite)
+
+    fun save(prefs: SharedPreferences, value: CalculatorExperience) {
+        edit(prefs, value).apply()
+    }
+
+    /** Repository calls this on Dispatchers.IO and reports a failed disk write. */
+    fun saveChecked(context: Context, value: CalculatorExperience) {
+        check(edit(preferences(context), value).commit()) { "No se guardaron los efectos de calculadora" }
+    }
+
+    fun encode(value: CalculatorExperience): JSONObject = JSONObject()
+        .put("finish", value.finish.name).put("sound", value.sound.name)
+        .put("haptics", value.haptics.name).put("tilt", value.tilt).put("lite", value.lite)
+
+    /** A present object must be complete and well typed. An absent object is a legacy backup. */
+    fun decode(json: JSONObject): CalculatorExperience {
+        fun <T : Enum<T>> enumValue(key: String, values: Array<T>): T {
+            val name = json.opt(key)
+            require(name is String) { "Preferencia de calculadora inválida: $key" }
+            return values.firstOrNull { it.name == name }
+                ?: throw IllegalArgumentException("Preferencia de calculadora inválida: $key")
+        }
+        fun bool(key: String): Boolean {
+            val value = json.opt(key)
+            require(value is Boolean) { "Preferencia de calculadora inválida: $key" }
+            return value
+        }
+        return CalculatorExperience(
+            finish = enumValue("finish", CalculatorFinish.entries.toTypedArray()),
+            sound = enumValue("sound", CalculatorSound.entries.toTypedArray()),
+            haptics = enumValue("haptics", CalculatorHaptics.entries.toTypedArray()),
+            tilt = bool("tilt"), lite = bool("lite")
+        )
     }
 }
 

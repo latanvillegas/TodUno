@@ -52,6 +52,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import android.content.SharedPreferences
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,6 +106,14 @@ fun CalculatorScreen(
     val context = LocalContext.current
     val preferences = remember(context) { CalculatorExperienceStore.preferences(context) }
     var experience by remember(preferences) { mutableStateOf(CalculatorExperienceStore.read(preferences)) }
+    DisposableEffect(preferences) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            experience = CalculatorExperienceStore.read(preferences)
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        experience = CalculatorExperienceStore.read(preferences)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     val sound = rememberCalculatorSound(experience.sound)
     CalculatorTheme {
       CompositionLocalProvider(
