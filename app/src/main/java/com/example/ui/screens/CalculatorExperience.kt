@@ -115,7 +115,7 @@ internal fun CalculatorExperienceDialog(onDismiss: () -> Unit) {
                 FilterChip(selected = experience.tilt && !experience.lite, enabled = !experience.lite,
                     onClick = { update(experience.copy(tilt = !experience.tilt)) },
                     label = { Text("Inclinación e iluminación") }, modifier = Modifier.testTag("calc_effects_tilt"))
-                Text("Las preferencias son exclusivas de la calculadora. El sonido está desactivado inicialmente; el modo Lite y los ajustes generales limitan los efectos.",
+                Text("Las preferencias son exclusivas de la calculadora. El sonido está desactivado inicialmente; el modo Lite y los ajustes generales limitan los efectos. La aritmética racional conserva resultados decimales exactos cuando caben en el límite; las divisiones periódicas usan hasta 34 cifras significativas. Las funciones científicas y la memoria conservan la precisión anterior.",
                     style = MaterialTheme.typography.bodySmall)
             }
         },

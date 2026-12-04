@@ -63,7 +63,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -159,6 +158,7 @@ private fun ScientificCalculatorContent(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val hapticsEnabled = LocalAppHaptics.current
+    val tactileProfile = LocalCalculatorExperience.current.haptics
     val dark = LocalAppDarkTheme.current
     val displayBorder = remember(dark) { calculatorDisplayBorder(dark) }
     var copiedFeedback by remember { mutableStateOf(false) }
@@ -175,7 +175,7 @@ private fun ScientificCalculatorContent(
         if (valueToCopy.isBlank() || valueToCopy == "Error") return
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("TodUno Resultado", valueToCopy))
-        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (hapticsEnabled) performCalculatorHaptic(context, haptic, tactileProfile, CalculatorKeyKind.EQUAL)
         copiedFeedback = true
     }
 
@@ -205,8 +205,9 @@ private fun ScientificCalculatorContent(
     }
     fun updateEditor(next: TextFieldValue) {
         if (next.text.length > ScientificCalculatorEngine.MAX_EXPRESSION_LENGTH) return
+        val changed = next.text != editor.text
         editor = next
-        if (next.text != uiState.expression) onExpressionChanged?.invoke(next.text)
+        if (changed) onExpressionChanged?.invoke(next.text)
     }
     fun inputToken(token: String) {
         if (editing && onExpressionChanged != null) updateEditor(insertCalculatorToken(editor, token))
@@ -314,7 +315,7 @@ private fun ScientificCalculatorContent(
                 FilterChip(
                     selected = uiState.isRadiansMode,
                     onClick = {
-                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (hapticsEnabled) performCalculatorHaptic(context, haptic, tactileProfile, CalculatorKeyKind.OPERATOR)
                         onToggleRadiansMode()
                     },
                     label = {
@@ -328,7 +329,7 @@ private fun ScientificCalculatorContent(
                 FilterChip(
                     selected = isInv,
                     onClick = {
-                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (hapticsEnabled) performCalculatorHaptic(context, haptic, tactileProfile, CalculatorKeyKind.OPERATOR)
                         onToggleInverseTrigMode()
                     },
                     label = {
@@ -341,7 +342,7 @@ private fun ScientificCalculatorContent(
                 )
                 AssistChip(
                     onClick = {
-                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (hapticsEnabled) performCalculatorHaptic(context, haptic, tactileProfile, CalculatorKeyKind.OPERATOR)
                         if (editing && onExpressionChanged != null) {
                             uiState.lastAnswer.takeIf { it.isNotBlank() && it != "Error" }?.let(::inputToken)
                         } else onInsertLastAnswer()
@@ -627,7 +628,7 @@ private fun ScientificCalculatorContent(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    Column(horizontalAlignment = Alignment.End) {
+                                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                                         Text(
                                             text = "= ${item.result}",
                                             style = MaterialTheme.typography.titleMedium,
