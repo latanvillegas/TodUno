@@ -199,6 +199,7 @@ private fun ScientificCalculatorContent(
     }
     var showMemory by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
+    var resultConfirmation by remember { mutableStateOf(0L) }
     var editor by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(uiState.expression, TextRange(uiState.expression.length)))
     }
@@ -312,6 +313,7 @@ private fun ScientificCalculatorContent(
                     Spacer(modifier = Modifier.height(6.dp))
                     CosmicExtrudedNumber(
                         value = uiState.liveResultPreview,
+                        confirmation = resultConfirmation,
                         onCopy = { copyResultToClipboard() }
                     )
                 }
@@ -528,6 +530,7 @@ private fun ScientificCalculatorContent(
                     CalcKeyButton("2", Modifier.weight(1f), tag = "key_2") { inputToken("2") }
                     CalcKeyButton("3", Modifier.weight(1f), tag = "key_3") { inputToken("3") }
                     CalcKeyButton("=", Modifier.weight(1f), isPrimaryEqual = true, tag = "key_equals") {
+                        if (uiState.expression.isNotBlank()) resultConfirmation++
                         onEvaluate(null)
                     }
                 }

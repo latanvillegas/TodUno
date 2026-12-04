@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -75,18 +82,35 @@ internal fun fittedResultFontSp(availablePx: Float, naturalWidthPx: Float): Floa
 }
 
 /** Original 2.5D renderer. Uses the existing result string, not the evaluator.
- *  One fitted layout is reused for every paint pass. No infinite animation or sensor. */
+ *  One fitted layout is reused for every paint pass. Motion is finite and optional. */
 @OptIn(ExperimentalTextApi::class)
 @Composable
 internal fun CosmicExtrudedNumber(
     value: String,
     onCopy: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    confirmation: Long = 0L
 ) {
     val dark = LocalAppDarkTheme.current
     val experience = LocalCalculatorExperience.current
     val material = cosmicNumeralMaterial(dark, experience.finish)
-    val tilt = rememberCosmicTilt(experience.tilt && !experience.lite && LocalAppAnimations.current)
+    val animations = LocalAppAnimations.current && !experience.lite
+    val tilt = rememberCosmicTilt(experience.tilt && animations)
+    val event = ResultMotionEvent(value, confirmation)
+    var previousEvent by remember { mutableStateOf(event) }
+    var motionKind by remember { mutableStateOf(ResultMotionKind.UPDATE) }
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(event, animations) {
+        val nextMotion = resultMotionFor(previousEvent, event, animations)
+        previousEvent = event
+        if (nextMotion == null) {
+            progress.snapTo(1f)
+        } else {
+            motionKind = nextMotion
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(nextMotion.durationMs, easing = LinearEasing))
+        }
+    }
     val isError = value == "Error"
     val error = MaterialTheme.colorScheme.error
     val style = MaterialTheme.typography.displayLarge.copy(
@@ -113,6 +137,7 @@ internal fun CosmicExtrudedNumber(
         )
         val width = with(density) { layout.size.width.toDp() } + 12.dp
         val height = with(density) { layout.size.height.toDp() } + 12.dp
+        val canExpand = width + 8.dp <= maxWidth
 
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -125,7 +150,14 @@ internal fun CosmicExtrudedNumber(
                     .semantics { text = display }
                     .testTag("calc_result_display")
                     .graphicsLayer {
-                        rotationX = tilt.value.y * 5f
+                        val frame = if (animations) resultMotionFrame(motionKind, progress.value)
+                            else ResultMotionFrame()
+                        val factor = if (canExpand) frame.scale else frame.scale.coerceAtMost(1f)
+                        scaleX = factor
+                        scaleY = factor
+                        translationX = frame.xDp.dp.toPx()
+                        translationY = frame.yDp.dp.toPx()
+                        rotationX = tilt.value.y * 5f + frame.rotationX
                         rotationY = tilt.value.x * 5f
                     }
                     .drawWithCache {
@@ -165,10 +197,11 @@ internal fun CosmicExtrudedNumber(
                                 // Directional shadow, solid extruded side, bright rim,
                                 // metallic front face and specular gradient band.
                                 drawText(layout, color = material.bodyFar, topLeft = origin, shadow = shadow)
+                                val extrusion = if (animations) resultMotionFrame(motionKind, progress.value).depthFactor else 1f
                                 for (step in EXTRUSION_STEPS downTo 1) {
                                     val fraction = step.toFloat() / EXTRUSION_STEPS
                                     drawText(layout, color = sideColors[step - 1],
-                                        topLeft = origin + Offset(sideX * fraction, depth * fraction))
+                                        topLeft = origin + Offset(sideX * fraction * extrusion, depth * fraction * extrusion))
                                 }
                                 drawText(layout, color = material.rim,
                                     topLeft = origin - Offset(.6.dp.toPx(), .6.dp.toPx()))
