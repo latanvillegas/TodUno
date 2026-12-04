@@ -23,13 +23,12 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.abs
 
 /** Serialize native model allocation and release. No model remains resident between requests. */
 internal object NeuralVoiceEngine {
-    private val nativeMutex = Mutex()
+    private val nativeMutex = VoiceModelStore.access
     private const val RATE = 16000
     private const val MAX_SAMPLES = RATE * 15
 

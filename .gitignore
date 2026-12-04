@@ -23,6 +23,9 @@ debug.keystore
 *.p12
 *.pfx
 
+# Pinned neural runtime is provisioned, not committed.
+/app/libs/sherpa-onnx-1.13.8.aar
+
 # Local distribution output
 /dist/
 

@@ -67,6 +67,8 @@ jobs:
           warn-only: false
       - name: Test verification tooling
         run: python3 -m unittest discover -s scripts/tests -v
+      - name: Provision verified neural voice runtime
+        run: python3 scripts/provision_voice_runtime.py
       - name: Test, lint and assemble release
         env:
           TODUNO_CI_UNSIGNED_RELEASE: 'true'

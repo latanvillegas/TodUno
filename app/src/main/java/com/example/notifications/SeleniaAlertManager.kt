@@ -168,7 +168,7 @@ object SeleniaAlertManager {
     fun triggerTimerFinishedFeedback(context: Context) {
         val appCtx = context.applicationContext
         vibrateAlertPattern(appCtx, longAlert = true)
-        playChimeSound()
+        if (!com.example.voice.VoiceAudioStore.play(appCtx)) playChimeSound()
         cancelBackgroundTimerAlert(appCtx)
         postNotification(
             context = appCtx,

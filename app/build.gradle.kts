@@ -177,6 +177,8 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+  // Official native voice runtime; provision and verify via scripts/provision_voice_runtime.py.
+  implementation(files("libs/sherpa-onnx-1.13.8.aar"))
   // Must match Robolectric 4.16.1 and the API 24/36 host test annotations.
   add(releaseRobolectricSdk.name, "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7")
   add(releaseRobolectricLegacySdk.name, "org.robolectric:android-all-instrumented:7.0.0_r1-robolectric-r1-i7")

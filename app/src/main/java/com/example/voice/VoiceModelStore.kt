@@ -3,12 +3,12 @@ package com.example.voice
 import android.content.Context
 import android.net.Uri
 import java.io.File
-import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
 
 internal enum class NeuralPack(val folder: String, val maxBytes: Long) {
     WHISPER("whisper", 512L * 1024 * 1024),
@@ -17,10 +17,11 @@ internal enum class NeuralPack(val folder: String, val maxBytes: Long) {
 
 /** Private data only. Never extract APKs, native libraries, scripts or executable code. */
 internal object VoiceModelStore {
+    val access = Mutex()
     private fun root(context: Context) = File(context.noBackupFilesDir, "voice_models")
     fun selected(context: Context, kind: NeuralPack): File? {
         val base = File(root(context), kind.folder)
-        val id = File(base, "selected").takeIf { it.isFile }?.readText()?.trim()
+        val id = runCatching { android.util.AtomicFile(File(base, "selected")).readFully().toString(Charsets.UTF_8).trim() }.getOrNull()
             ?.takeIf { it.matches(Regex("[a-f0-9-]{36}")) } ?: return null
         return File(base, id).takeIf { it.isDirectory && File(it, "sha256.txt").isFile }
     }
@@ -34,7 +35,7 @@ internal object VoiceModelStore {
 
     internal fun modelRoot(directory: File, kind: NeuralPack): File {
         fun valid(dir: File): Boolean = when (kind) {
-            NeuralPack.WHISPER -> dir.listFiles().orEmpty().count { it.isFile && it.name.endsWith(".onnx") && it.name.contains("encoder") } == 1 &&
+            NeuralPack.WHISPER -> dir.listFiles().orEmpty().count { it.isFile && it.name.endsWith(".onnx") && it.name.contains("encoder") && !it.name.contains(".en-") } == 1 &&
                 dir.listFiles().orEmpty().count { it.isFile && it.name.endsWith(".onnx") && it.name.contains("decoder") } == 1 &&
                 dir.listFiles().orEmpty().count { it.isFile && it.name.endsWith("tokens.txt") } == 1
             NeuralPack.PIPER -> dir.listFiles().orEmpty().count { it.isFile && it.extension == "onnx" } == 1 &&
@@ -113,7 +114,8 @@ internal object VoiceModelStore {
             val stream = pointer.startWrite()
             try { stream.write(id.toByteArray(Charsets.UTF_8)); pointer.finishWrite(stream) }
             catch (e: Exception) { pointer.failWrite(stream); throw e }
-            // Previous versions remain until explicit removal, so an active inference never loses its files.
+            // Caller holds access mutex; no inference can retain a replaced pack.
+            base.listFiles().orEmpty().filter { it.isDirectory && it != staging }.forEach { it.deleteRecursively() }
             return hash
         } catch (e: Throwable) {
             staging.deleteRecursively()
