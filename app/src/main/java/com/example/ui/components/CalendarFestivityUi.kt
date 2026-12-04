@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.example.domain.CountryHolidayCatalog
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +37,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 private fun SharedPreferences.festivities() = FestivityOptions(
-    peru = getBoolean("fest_peru", true), holidays = getBoolean("fest_holidays", true),
+    countryCode = normalizeCalendarCountry(getString("fest_country", null)
+        ?: if (getBoolean("fest_peru", true)) "PE" else ""),
+    holidays = getBoolean("fest_holidays", true),
     cultural = getBoolean("fest_cultural", true), international = getBoolean("fest_international", true),
     religious = getBoolean("fest_religious", true), personal = getBoolean("fest_personal", true)
 )
@@ -51,9 +56,18 @@ internal fun rememberFestivityOptions(): Pair<FestivityOptions, (FestivityOption
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    return options to { next ->
-        options = next
-        prefs.edit().putBoolean("fest_peru",next.peru).putBoolean("fest_holidays",next.holidays)
+    val catalog = key(context, options.countryCode) {
+        val loaded by produceState<CountryHolidayCatalog?>(null) {
+            val code = options.countryCode
+            if (code.isNotEmpty() && code != "PE") {
+                value = withContext(Dispatchers.IO) { loadCountryHolidayCatalog(context, code) }
+            }
+        }
+        loaded
+    }
+    return options.copy(countryCatalog = catalog) to { next ->
+        options = next.copy(countryCatalog = null)
+        prefs.edit().putString("fest_country",next.countryCode).putBoolean("fest_holidays",next.holidays)
             .putBoolean("fest_cultural",next.cultural).putBoolean("fest_international",next.international)
             .putBoolean("fest_religious",next.religious).putBoolean("fest_personal",next.personal).apply()
     }
@@ -73,7 +87,7 @@ internal fun CalendarFestivityDetails(date: SimpleDate, options: FestivityOption
                     Column(Modifier.weight(1f)) {
                         Text(event.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                         Text(event.kind.label, style = MaterialTheme.typography.bodySmall,
-                            color = if (event.kind == FestivityKind.HOLIDAY || event.kind == FestivityKind.PROJECTED_HOLIDAY)
+                            color = if (event.kind.isHoliday)
                                 MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

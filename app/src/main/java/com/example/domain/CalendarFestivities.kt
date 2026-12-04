@@ -1,14 +1,26 @@
 package com.example.domain
 
 internal enum class FestivityKind(val label: String) {
-    HOLIDAY("Feriado nacional"), PROJECTED_HOLIDAY("Feriado previsto · verificar normativa"),
+    HOLIDAY("Feriado nacional"), CATALOG_HOLIDAY("Feriado nacional · catálogo"),
+    PROJECTED_HOLIDAY("Feriado previsto · verificar normativa"),
     CULTURAL("Celebración cultural"), INTERNATIONAL("Conmemoración internacional"),
-    RELIGIOUS("Celebración religiosa")
+    RELIGIOUS("Celebración religiosa");
+
+    val isHoliday: Boolean get() = this == HOLIDAY || this == CATALOG_HOLIDAY || this == PROJECTED_HOLIDAY
 }
 internal data class CalendarFestivity(val title: String, val icon: String, val kind: FestivityKind)
 internal data class FestivityOptions(
-    val peru: Boolean = true, val holidays: Boolean = true, val cultural: Boolean = true,
-    val international: Boolean = true, val religious: Boolean = true, val personal: Boolean = true
+    val countryCode: String = "PE", val holidays: Boolean = true, val cultural: Boolean = true,
+    val international: Boolean = true, val religious: Boolean = true, val personal: Boolean = true,
+    val countryCatalog: CountryHolidayCatalog? = null
+) {
+    val peru: Boolean get() = countryCode == "PE"
+}
+
+internal data class CountryHolidayCatalog(
+    val countryCode: String,
+    val coveredYears: Set<Int>,
+    val entries: Map<String, List<CalendarFestivity>>
 )
 
 internal object CalendarFestivities {
@@ -60,6 +72,15 @@ internal object CalendarFestivities {
                 if (date == LunarAstronomer.addDays(pascha, -3)) add(CalendarFestivity("Jueves Santo","⛪",holidayKind))
                 if (date == LunarAstronomer.addDays(pascha, -2)) add(CalendarFestivity("Viernes Santo","✝️",holidayKind))
             }
+            if (!options.peru && options.countryCode.isNotEmpty()) {
+                val catalog = options.countryCatalog?.takeIf {
+                    it.countryCode == options.countryCode && date.year in it.coveredYears
+                }
+                catalog?.entries?.get(date.storageKey).orEmpty().forEach { event ->
+                    if ((event.kind.isHoliday && options.holidays) ||
+                        (event.kind == FestivityKind.CULTURAL && options.cultural)) add(event)
+                }
+            }
             if (options.cultural) {
                 addFixed(cultural, FestivityKind.CULTURAL)
                 if (options.peru) {
@@ -75,6 +96,6 @@ internal object CalendarFestivities {
                 addFixed(religious, FestivityKind.RELIGIOUS)
                 if (date == pascha) add(CalendarFestivity("Domingo de Resurrección","⛪",FestivityKind.RELIGIOUS))
             }
-        }
+        }.distinctBy { it.title.trim().lowercase(java.util.Locale.ROOT) }
     }
 }

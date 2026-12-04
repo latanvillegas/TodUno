@@ -302,8 +302,7 @@ private fun AnnualMonthTile(year: Int, month: Int, state: SeleniaUiState, option
                         val isToday = date == state.today
                         val hasNotes = options.personal && state.notesByDate[date.storageKey].orEmpty().isNotEmpty()
                         val observances = CalendarFestivities.on(date, options)
-                        val holiday = observances.any { it.kind == com.example.domain.FestivityKind.HOLIDAY ||
-                            it.kind == com.example.domain.FestivityKind.PROJECTED_HOLIDAY }
+                        val holiday = observances.any { it.kind.isHoliday }
                         withStyle(SpanStyle(color = calendarDateColor(dark, holiday, observances.isNotEmpty()),
                             fontWeight = if (isToday || hasNotes || observances.isNotEmpty()) FontWeight.Bold else FontWeight.Normal)) {
                             append(day.toString().padStart(2, ' '))

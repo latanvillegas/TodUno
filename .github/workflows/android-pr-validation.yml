@@ -34,6 +34,12 @@ jobs:
           validate-wrappers: true
           cache-read-only: true
           dependency-graph: disabled
+      - name: Generate pinned offline country calendar catalog
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/toduno-holiday-venv"
+          "$RUNNER_TEMP/toduno-holiday-venv/bin/pip" install --disable-pip-version-check --require-hashes --only-binary=:all: -r tools/holiday_catalog/requirements.txt
+          PYTHONTZPATH="" "$RUNNER_TEMP/toduno-holiday-venv/bin/python" tools/holiday_catalog/generate.py app/src/main/assets/toduno_holidays
       - name: Verify release tests and lint without signing or publication
         env:
           TODUNO_CI_UNSIGNED_RELEASE: 'true'
@@ -78,7 +84,7 @@ jobs:
           test "$expected_cert" != 8388ac50c1cfba89cff8d0df9c08f196e612d91f4836ef425ce5b14138778afe
           zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
           mkdir -p "$RUNNER_TEMP/verified-preview"
-          output="$RUNNER_TEMP/verified-preview/TodUno-0.0.4-preview-7.apk"
+          output="$RUNNER_TEMP/verified-preview/TodUno-0.0.4-preview-8.apk"
           apksigner sign --ks "$tmp/preview.p12" --ks-key-alias toduno-preview --ks-pass env:PREVIEW_PASSWORD --key-pass env:PREVIEW_PASSWORD --v4-signing-enabled false --out "$output" "$tmp/aligned.apk"
           unset PREVIEW_PASSWORD
           python3 scripts/verify_release.py --apk "$output" --expected-package "$package" --expected-version "$version" --expected-version-code "$code" --expected-cert "$expected_cert"
@@ -92,8 +98,8 @@ jobs:
         if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: TodUno-0.0.4-preview-7
-          path: ${{ runner.temp }}/verified-preview/TodUno-0.0.4-preview-7.apk
+          name: TodUno-0.0.4-preview-8
+          path: ${{ runner.temp }}/verified-preview/TodUno-0.0.4-preview-8.apk
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
@@ -103,5 +109,14 @@ jobs:
         with:
           name: TodUno-Room-v6-schema
           path: app/schemas/com.example.data.SeleniaDatabase/6.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload reproducible country calendar data
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TodUno-holiday-catalog-2026-2030
+          path: app/src/main/assets/toduno_holidays
           if-no-files-found: error
           retention-days: 7

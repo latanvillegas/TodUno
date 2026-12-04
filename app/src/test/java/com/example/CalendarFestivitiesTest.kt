@@ -28,12 +28,26 @@ class CalendarFestivitiesTest {
         val halloween = SimpleDate(2026,10,31)
         assertEquals(2,CalendarFestivities.on(halloween).size)
         assertTrue(CalendarFestivities.on(halloween).all { it.kind == FestivityKind.CULTURAL })
-        assertEquals(1,CalendarFestivities.on(halloween,FestivityOptions(peru=false)).size)
+        assertEquals(1,CalendarFestivities.on(halloween,FestivityOptions(countryCode="")).size)
         assertTrue(CalendarFestivities.on(SimpleDate(2026,5,1),FestivityOptions(holidays=false)).isEmpty())
         assertTrue(CalendarFestivities.on(SimpleDate(2025,5,1)).isEmpty())
         assertEquals(FestivityKind.INTERNATIONAL,CalendarFestivities.on(SimpleDate(2026,3,8)).single().kind)
         assertEquals("Día de la Madre",CalendarFestivities.on(SimpleDate(2026,5,10)).single().title)
     }
+    @Test fun countryCatalogCannotLeakBetweenCountriesOrYears() {
+        val date = SimpleDate(2026, 7, 4)
+        val holiday = com.example.domain.CalendarFestivity("Independence Day", "🇺🇸", FestivityKind.CATALOG_HOLIDAY)
+        val catalog = com.example.domain.CountryHolidayCatalog("US", setOf(2026), mapOf(date.storageKey to listOf(holiday)))
+        val us = FestivityOptions(countryCode = "US", countryCatalog = catalog)
+        assertEquals(listOf(holiday), CalendarFestivities.on(date, us))
+        assertTrue(CalendarFestivities.on(date, us.copy(countryCode = "MX")).isEmpty())
+        assertTrue(CalendarFestivities.on(date, us.copy(holidays = false)).isEmpty())
+        assertTrue(CalendarFestivities.on(date, us.copy(countryCode = "")).isEmpty())
+        assertTrue(CalendarFestivities.on(SimpleDate(2027, 7, 4), us).isEmpty())
+        assertTrue(CalendarFestivities.on(SimpleDate(2026, 7, 28), us).isEmpty())
+        assertTrue(CalendarFestivities.on(SimpleDate(2026, 7, 28)).any { it.kind.isHoliday })
+    }
+
     @Test fun dateColorsRemainDistinctAndReadableInBothThemes() {
         for (dark in listOf(true, false)) {
             val backgrounds = if (dark) listOf(Color(0xFF11151E), Color(0xFF103B50), Color(0xFF29404A))

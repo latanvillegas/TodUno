@@ -219,13 +219,15 @@ internal fun TodUnoSettingsDialog(
                             }
                             SettingsSection("Calendario y festividades", MaterialTheme.colorScheme.secondary) {
                                 val (options, changeOptions) = rememberFestivityOptions()
-                                SettingsToggle("Calendario nacional: Perú", options.peru, "fest_peru") { changeOptions(options.copy(peru = it)) }
+                                CalendarCountrySelector(options.countryCode) { code ->
+                                    changeOptions(options.copy(countryCode = code, countryCatalog = null))
+                                }
                                 SettingsToggle("Feriados nacionales", options.holidays, "fest_holidays") { changeOptions(options.copy(holidays = it)) }
                                 SettingsToggle("Celebraciones culturales", options.cultural, "fest_cultural") { changeOptions(options.copy(cultural = it)) }
                                 SettingsToggle("Fechas internacionales", options.international, "fest_international") { changeOptions(options.copy(international = it)) }
                                 SettingsToggle("Celebraciones religiosas", options.religious, "fest_religious") { changeOptions(options.copy(religious = it)) }
                                 SettingsToggle("Indicadores de notas personales", options.personal, "fest_personal") { changeOptions(options.copy(personal = it)) }
-                                Text("Catálogo nacional 2026. Años posteriores: proyección de fechas recurrentes, sujeta a cambios legales. No incluye días extraordinarios ni regionales.",
+                                Text(calendarCatalogStatus(options, state.selectedDate.year),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             SettingsSection(stringResource(R.string.premium_settings_information), MaterialTheme.colorScheme.tertiary) {

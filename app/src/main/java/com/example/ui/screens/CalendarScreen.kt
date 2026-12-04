@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.calendarCatalogStatus
+import com.example.ui.components.calendarCountryName
 import com.example.ui.components.CalendarUpcomingPhases
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.ImageBitmap
@@ -329,6 +331,12 @@ fun CalendarScreen(
                     PremiumSectionHeader(stringResource(R.string.premium_calendar_title), "")
                     ReferenceTabs(listOf("Calendario", "Notas"),
                         referenceTab, "calendar_reference_tab") { calendarSection = it }
+                    if (referenceTab == 0) {
+                        Text(calendarCountryName(festivityOptions.countryCode) + " · " +
+                            calendarCatalogStatus(festivityOptions, uiState.displayYear),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("calendar_country_status"))
+                    }
                     if (referenceTab == 0) CalendarModeSelector(calendarMode) { next ->
                         if ((next == CalendarViewMode.DAY || next == CalendarViewMode.WEEK) &&
                             (uiState.selectedDate.year != uiState.displayYear ||
@@ -1114,7 +1122,7 @@ private fun CalendarDayCellItem(
     val hasPhenomenon = hasEclipse || info.isSupermoon
     val scheme = MaterialTheme.colorScheme
     val dark = LocalAppDarkTheme.current
-    val holiday = celebrations.any { it.kind == FestivityKind.HOLIDAY || it.kind == FestivityKind.PROJECTED_HOLIDAY }
+    val holiday = celebrations.any { it.kind.isHoliday }
     val numberColor = com.example.ui.components.calendarDateColor(dark, holiday, celebrations.isNotEmpty())
     val container = if (isSelected) scheme.primaryContainer else Color.Transparent
     val edge = when {

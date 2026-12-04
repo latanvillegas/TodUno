@@ -231,6 +231,40 @@ class UiAccessibilityRegressionTest {
     }
 
     @Test
+    fun countrySelectorSearchPersistsChoiceWithoutChangingOtherPreferences() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("toduno_calendar_ui", android.content.Context.MODE_PRIVATE)
+        val previous = prefs.getString("fest_country", null)
+        val previousHoliday = prefs.getBoolean("fest_holidays", true)
+        prefs.edit().putString("fest_country", "PE").commit()
+        try {
+            host.setContent {
+                ApplicationTheme {
+                    val (options, update) = com.example.ui.components.rememberFestivityOptions()
+                    com.example.ui.components.CalendarCountrySelector(options.countryCode) { code ->
+                        update(options.copy(countryCode = code, countryCatalog = null))
+                    }
+                }
+            }
+            compose.onNodeWithTag("calendar_country_selector").performClick()
+            compose.onNodeWithTag("calendar_country_search").performTextReplacement("Mexico")
+            compose.onNodeWithTag("calendar_country_MX").performClick()
+            compose.waitForIdle()
+            assertEquals("MX", prefs.getString("fest_country", null))
+            assertEquals(previousHoliday, prefs.getBoolean("fest_holidays", true))
+            compose.onNodeWithTag("calendar_country_selector").performClick()
+            compose.onNodeWithTag("calendar_country_search").performTextReplacement("España")
+            compose.onNodeWithTag("calendar_country_ES").performClick()
+            compose.waitForIdle()
+            assertEquals("ES", prefs.getString("fest_country", null))
+        } finally {
+            val edit = prefs.edit()
+            if (previous == null) edit.remove("fest_country") else edit.putString("fest_country", previous)
+            edit.commit()
+        }
+    }
+
+    @Test
     fun upcomingPhaseDatesAreOwnedByCalendarNotMoon() {
         val vm = SeleniaViewModel()
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
