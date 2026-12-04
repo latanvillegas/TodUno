@@ -23,16 +23,20 @@ class LauncherIconResourcesTest {
             assertEquals(48, bitmap.height)
             var cyan = 0
             var gold = 0
+            var pureBlack = 0
             for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
                 val pixel = bitmap.getPixel(x, y)
                 if (android.graphics.Color.alpha(pixel) < 240) continue
                 val r = android.graphics.Color.red(pixel)
                 val g = android.graphics.Color.green(pixel)
                 val b = android.graphics.Color.blue(pixel)
+                if (r == 0 && g == 0 && b == 0) pureBlack++
                 if (r < 160 && g > 160 && b > 190) cyan++
                 if (r > 220 && g > 165 && b < 130) gold++
             }
             assertTrue("Cyan must dominate the small gold accent", cyan > gold && gold > 0)
+            assertTrue("Opaque pure black background", pureBlack > bitmap.width * bitmap.height / 4)
+            assertEquals(android.graphics.Color.BLACK, bitmap.getPixel(bitmap.width / 2, 2))
         }
     }
 

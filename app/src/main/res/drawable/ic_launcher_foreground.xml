@@ -8,10 +8,10 @@
 
     <!-- Outer Astrolabe Dial Bezel Ring inside 66dp safe zone (R=29 around 54,54) -->
     <path
-        android:fillColor="#160B1026"
+        android:fillColor="#00000000"
         android:pathData="M54,54m-29,0a29,29 0,1 1,58 0a29,29 0,1 1,-58 0"
         android:strokeWidth="1.6"
-        android:strokeColor="#A600E5FF" />
+        android:strokeColor="#FF00E5FF" />
 
     <!-- 4 Cardinal Watch / Compass Ticks (12h, 3h, 6h, 9h) -->
     <path
@@ -28,10 +28,21 @@
                 android:endX="68"
                 android:endY="76"
                 android:type="linear">
-                <item android:offset="0.0" android:color="#B0FBFF" />
+                <item android:offset="0.0" android:color="#65F5FF" />
                 <item android:offset="0.36" android:color="#00E5FF" />
-                <item android:offset="0.72" android:color="#2979FF" />
-                <item android:offset="1.0" android:color="#8B5CF6" />
+                <item android:offset="0.72" android:color="#168BFF" />
+                <item android:offset="1.0" android:color="#A855F7" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Restrained optical reflection confined to the original crescent silhouette. -->
+    <path android:pathData="M53.5,28.5 C39.7,28.5 28.5,39.7 28.5,53.5 C28.5,67.3 39.7,78.5 53.5,78.5 C60.4,78.5 66.6,75.7 71.1,71.2 C60.2,72.6 50.6,64.4 50.6,53.5 C50.6,42.6 60.2,34.4 71.1,35.8 C66.6,31.3 60.4,28.5 53.5,28.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="30" android:startY="30"
+                android:endX="53" android:endY="54" android:type="linear">
+                <item android:offset="0.0" android:color="#40FFFFFF" />
+                <item android:offset="1.0" android:color="#00FFFFFF" />
             </gradient>
         </aapt:attr>
     </path>
