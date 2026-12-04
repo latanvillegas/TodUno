@@ -57,9 +57,23 @@ jobs:
           fi
           ./gradlew --no-daemon --no-configuration-cache --continue --init-script .github/release-tools/release-only.init.gradle "${tasks[@]}"
 
-      # TEMPORARY preview only. Revert before merging. No production credentials.
-      - name: Sign and verify isolated preview APK
+      - name: Verify unsigned integrated preview and native ZIP contents
         if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          python3 scripts/verify_release.py --apk "$apk" --expected-package com.aistudio.selenialunar.kxmpzq.preview --expected-version "$(python3 scripts/release_identity.py versionName)" --expected-version-code "$(python3 scripts/release_identity.py versionCode)" --manifest-only
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
+          zipalign -c -P 16 -v 4 "$tmp/aligned.apk"
+          echo "Technical verification only: ONNX Runtime 1.28.2 notices unresolved; no APK distribution." >> "$GITHUB_STEP_SUMMARY"
+
+      # TEMPORARY preview only. Revert before merging. No production credentials.
+      # Native redistribution gate: retain signing code, but block distribution pending exact notices.
+      - name: Sign and verify isolated preview APK
+        if: ${{ false }} # Native notice provenance unresolved; see docs/VOICE_NATIVE_REDISTRIBUTION.md
         env:
           REVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -97,7 +111,7 @@ jobs:
           printf 'Preview certificate SHA-256: %s\n' "$expected_cert" >> "$GITHUB_STEP_SUMMARY"
           wc -c "$output"
       - name: Upload installable preview APK
-        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+        if: ${{ false }} # Do not distribute until native notice provenance is reviewed
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: TodUno-0.0.4-preview-33

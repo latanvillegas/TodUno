@@ -77,26 +77,58 @@ internal object VoiceAudioStore {
 
     fun remove(context: Context) { selected(context)?.delete() }
 
-    /** Optional foreground timer alert. Always release on completion, error or safety timeout. */
-    fun play(context: Context): Boolean {
+    /** Optional timer alert. MediaPlayer ownership and callbacks are confined to the main looper. */
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var player: MediaPlayer? = null
+    private var isPreview = false
+    private var timeout: Runnable? = null
+
+    private fun release() {
+        timeout?.let(main::removeCallbacks)
+        timeout = null
+        val old = player
+        player = null
+        isPreview = false
+        runCatching { old?.release() }
+    }
+
+    fun stopPreview() {
+        main.post { if (isPreview) release() }
+    }
+
+    fun play(context: Context, preview: Boolean = false, onFailure: () -> Unit = {}): Boolean {
         val file = selected(context) ?: return false
-        val player = MediaPlayer()
-        val handler = android.os.Handler(android.os.Looper.getMainLooper())
-        var released = false
-        fun release() {
-            if (!released) { released = true; runCatching { player.release() } }
+        main.post {
+            // A test sound must never interrupt a real timer alarm.
+            if (preview && player != null && !isPreview) return@post
+            release()
+            try {
+                val next = MediaPlayer()
+                player = next
+                isPreview = preview
+                fun fail() {
+                    if (player === next) {
+                        release()
+                        onFailure()
+                    }
+                }
+                next.setAudioAttributes(AudioAttributes.Builder()
+                    .setUsage(if (preview) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                next.setDataSource(file.absolutePath)
+                next.setOnCompletionListener { if (player === next) release() }
+                next.setOnErrorListener { _, _, _ -> fail(); true }
+                next.setOnPreparedListener { if (player === next) runCatching { it.start() }.onFailure { fail() } }
+                next.prepareAsync()
+                val safety = Runnable { if (player === next) release() }
+                timeout = safety
+                main.postDelayed(safety, 32_000)
+            } catch (_: Exception) {
+                release()
+                onFailure()
+            }
         }
-        return try {
-            player.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-            player.setDataSource(file.absolutePath)
-            player.setOnCompletionListener { release() }
-            player.setOnErrorListener { _, _, _ -> release(); true }
-            player.setOnPreparedListener { if (!released) runCatching { it.start() }.onFailure { release() } }
-            player.prepareAsync()
-            handler.postDelayed({ release() }, 32_000)
-            true
-        } catch (_: Exception) { release(); false }
+        return true
     }
 }
 
@@ -108,6 +140,7 @@ internal fun VoiceModelPanel(
 ) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
+    DisposableEffect(Unit) { onDispose { VoiceAudioStore.stopPreview() } }
     var version by remember { mutableStateOf(0) }
     var importing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -117,6 +150,7 @@ internal fun VoiceModelPanel(
         if (importing || busy) return
         importing = true
         onStop()
+        VoiceAudioStore.stopPreview()
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { VoiceModelStore.access.withLock { block() } }
@@ -172,7 +206,7 @@ internal fun VoiceModelPanel(
             modifier = Modifier.testTag("voice_import_audio")) { Text("Importar audio (máx. 30 s)") }
         if (audio != null) {
             Text("Audio importado", style = MaterialTheme.typography.bodySmall)
-            TextButton(enabled = !busy && !importing, onClick = { onStop(); VoiceAudioStore.play(context) }) { Text("Probar sonido") }
+            TextButton(enabled = !busy && !importing, onClick = { onStop(); VoiceAudioStore.play(context, preview = true) { message = "No se pudo reproducir el audio." } }) { Text("Probar sonido") }
             TextButton(enabled = !busy && !importing, onClick = { operation { VoiceAudioStore.remove(context) } }) { Text("Restaurar sonido original") }
         }
         Text("Los sonidos de las alarmas recurrentes se gestionan en los canales de notificación de Android.")

@@ -104,11 +104,13 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
     var speaker by remember { mutableStateOf(prefs.getInt("neural_speaker", 0).coerceIn(0, 9)) }
     var neuralWork by remember { mutableStateOf<Job?>(null) }
     var neuralBusy by remember { mutableStateOf(false) }
+    var audioEpoch by remember { mutableStateOf(0L) }
     var pending by remember { mutableStateOf<VoiceAction?>(null) }
     var announcementInterval by remember { mutableStateOf(prefs.getInt("announcement_interval", 0)) }
     var active by remember { mutableStateOf(true) }
 
     fun stopAudio() {
+        audioEpoch++
         neuralWork?.cancel()
         neuralWork = null
         neuralBusy = false
@@ -122,16 +124,17 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
             session?.speak(text, voiceName, speed, pitch)
             return
         }
+        val epoch = audioEpoch
         neuralBusy = true
         status = "Generando voz neuronal…"
         neuralWork = scope.launch {
             try {
                 NeuralVoiceEngine.speak(context.applicationContext, text, speed, ttsPack, speaker)
-                status = "Respuesta reproducida."
+                if (audioEpoch == epoch) status = "Respuesta reproducida."
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { status = failure.message?.take(180) ?: "No se pudo generar la voz neuronal." }
-            catch (_: LinkageError) { status = "Motor neuronal no disponible en este dispositivo." }
-            finally { neuralBusy = false }
+            catch (failure: Exception) { if (audioEpoch == epoch) status = failure.message?.take(180) ?: "No se pudo generar la voz neuronal." }
+            catch (_: LinkageError) { if (audioEpoch == epoch) status = "Motor neuronal no disponible en este dispositivo." }
+            finally { if (audioEpoch == epoch) neuralBusy = false }
         }
     }
     fun submit(text: String) {
@@ -169,6 +172,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
         pending = null
         stopAudio()
         if (!neuralAsr) { session?.listen(); return }
+        val epoch = audioEpoch
         listening = true
         neuralBusy = true
         status = "Escuchando mediante Whisper…"
@@ -176,14 +180,14 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
             var transcript: String? = null
             try {
                 transcript = NeuralVoiceEngine.listen(context.applicationContext) {
-                    withContext(Dispatchers.Main) { listening = false; status = "Interpretando localmente…" }
+                    withContext(Dispatchers.Main) { if (audioEpoch == epoch) { listening = false; status = "Interpretando localmente…" } }
                 }
-                if (transcript.isNullOrBlank()) status = "No se reconoció ninguna pregunta."
+                if (audioEpoch == epoch && transcript.isNullOrBlank()) status = "No se reconoció ninguna pregunta."
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { status = failure.message?.take(180) ?: "No se pudo reconocer la voz." }
-            catch (_: LinkageError) { status = "Motor neuronal no disponible en este dispositivo." }
-            finally { listening = false; neuralBusy = false }
-            if (!transcript.isNullOrBlank() && active) {
+            catch (failure: Exception) { if (audioEpoch == epoch) status = failure.message?.take(180) ?: "No se pudo reconocer la voz." }
+            catch (_: LinkageError) { if (audioEpoch == epoch) status = "Motor neuronal no disponible en este dispositivo." }
+            finally { if (audioEpoch == epoch) { listening = false; neuralBusy = false } }
+            if (audioEpoch == epoch && !transcript.isNullOrBlank() && active) {
                 neuralWork = null
                 submit(transcript)
             }
@@ -198,10 +202,8 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
             if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
                 active = false
                 work?.cancel()
-                neuralWork?.cancel()
-                listening = false
-                neuralBusy = false
-                controller.stop()
+                stopAudio()
+                pending = null
             } else if (event == Lifecycle.Event.ON_RESUME) active = true
         }
         lifecycle.lifecycle.addObserver(observer)
@@ -226,7 +228,10 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
             Column(Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(status, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("voice_status"))
-                OutlinedTextField(value = query, onValueChange = { query = it.take(256) },
+                OutlinedTextField(value = query, onValueChange = {
+                    query = it.take(256)
+                    if (pending != null) { pending = null; response = ""; status = "Consulta modificada. Vuelve a consultar." }
+                },
                     label = { Text("Pregunta") }, modifier = Modifier.fillMaxWidth().testTag("voice_query"),
                     minLines = 1, maxLines = 3)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -247,6 +252,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                 pending?.let { action ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
+                            if (pending != action || !active) return@Button
                             pending = null
                             work?.cancel()
                             stopAudio()

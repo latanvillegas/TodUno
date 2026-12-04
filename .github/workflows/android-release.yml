@@ -31,6 +31,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Require native runtime redistribution clearance
+        run: |
+          echo "::error::ONNX Runtime 1.28.2 source and notices are not yet verified; see docs/VOICE_NATIVE_REDISTRIBUTION.md"
+          exit 1
       - name: Require a new release identity
         run: |
           set -euo pipefail

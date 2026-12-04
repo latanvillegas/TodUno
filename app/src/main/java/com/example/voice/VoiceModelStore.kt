@@ -57,7 +57,7 @@ internal object VoiceModelStore {
         val file = name.substringAfterLast('/')
         if (kind == NeuralPack.SUPERTONIC && file in listOf("voice.bin", "unicode_indexer.bin")) return true
         return file.endsWith(".onnx") || file.endsWith(".txt") || file.endsWith(".json") ||
-            file.startsWith("LICENSE") || file.startsWith("README") || file == "MODEL_CARD"
+            file in setOf("LICENSE", "README", "README.md", "MODEL_CARD", "MODEL_CARD.md")
     }
 
     suspend fun importZip(context: Context, uri: Uri, kind: NeuralPack): String {
@@ -104,7 +104,8 @@ internal object VoiceModelStore {
                     }
                 }
             }
-            modelRoot(staging, kind)
+            val model = modelRoot(staging, kind)
+            require(model.listFiles().orEmpty().filter { it.extension == "onnx" }.all { it.length() >= 16 }) { "Modelo ONNX vacío o truncado" }
             val hash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
             File(staging, "sha256.txt").writeText(hash)
             currentCoroutineContext().ensureActive()

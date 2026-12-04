@@ -47,7 +47,7 @@ internal object VoiceQueryRouter {
             .apply { timeZone = zone }.format(Date(now))
         // Avoid interpreting a request to mutate the user's data as a read-only query.
         if (Regex("^(pon|crea|programa|elimina|borra|inicia|deten|cancela|recuerdame|agrega|activa|desactiva)\\b").containsMatchIn(q))
-            return "Por ahora solo puedo realizar consultas. Usa los controles de TodUno para modificar alarmas, eventos o temporizadores."
+            return "Por ahora solo puedo realizar consultas para esa frase. Usa un horario de 24 horas, por ejemplo: pon una alarma diaria a las 07:30, o inicia un temporizador de cinco minutos. Las acciones requieren confirmación."
         if (q == "lee el resultado" || q == "resultado" || q == "ultimo resultado")
             return "El resultado de la calculadora es ${state.liveResultPreview}."
         if (q == "hora" || q == "hora actual" || q == "que hora es" || q == "dime la hora" || q == "dime que hora es")
@@ -75,6 +75,7 @@ internal object VoiceQueryRouter {
         if (q.contains("feriado") && (q.contains("proximo") || q.contains("hoy"))) {
             val options = festivities ?: return "Configura el país y los feriados en Ajustes."
             if (options.countryCode.isBlank() || !options.holidays) return "Los feriados nacionales están desactivados."
+            if (options.countryCode != "PE" && options.countryCatalog == null) return "El catálogo de ese país aún no está disponible. Vuelve a consultar cuando termine de cargar."
             val holidayKinds = setOf(FestivityKind.HOLIDAY, FestivityKind.CATALOG_HOLIDAY, FestivityKind.PROJECTED_HOLIDAY)
             for (offset in if (q.contains("hoy")) 0..0 else 1..366) {
                 val target = LunarAstronomer.addDays(date, offset)

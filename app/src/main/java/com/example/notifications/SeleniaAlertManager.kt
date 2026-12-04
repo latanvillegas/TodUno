@@ -168,7 +168,7 @@ object SeleniaAlertManager {
     fun triggerTimerFinishedFeedback(context: Context) {
         val appCtx = context.applicationContext
         vibrateAlertPattern(appCtx, longAlert = true)
-        if (!com.example.voice.VoiceAudioStore.play(appCtx)) playChimeSound()
+        if (!com.example.voice.VoiceAudioStore.play(appCtx, onFailure = { playChimeSound() })) playChimeSound()
         cancelBackgroundTimerAlert(appCtx)
         postNotification(
             context = appCtx,
@@ -477,7 +477,7 @@ class LunarNotificationReceiver : BroadcastReceiver() {
 
         if (isTimer) {
             SeleniaAlertManager.vibrateAlertPattern(appCtx, longAlert = true)
-            if (!com.example.voice.VoiceAudioStore.play(appCtx)) SeleniaAlertManager.playChimeSound()
+            if (!com.example.voice.VoiceAudioStore.play(appCtx, onFailure = { SeleniaAlertManager.playChimeSound() })) SeleniaAlertManager.playChimeSound()
         } else {
             SeleniaAlertManager.vibrateAlertPattern(appCtx, longAlert = false)
         }

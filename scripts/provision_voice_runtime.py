@@ -7,6 +7,7 @@ import tempfile
 import urllib.request
 import zipfile
 import re
+import io
 from release_archive import check_elf
 
 URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-static-link-onnxruntime-2.0.3.aar"
@@ -36,14 +37,32 @@ if not valid(target):
     finally:
         temp.unlink(missing_ok=True)
 with zipfile.ZipFile(target) as archive:
-    if "classes.jar" not in archive.namelist():
+    names = archive.namelist()
+    if len(names) != len(set(names)) or archive.testzip() is not None:
+        raise ValueError("Invalid Sherpa AAR archive")
+    if "classes.jar" not in names:
         raise ValueError("Missing Sherpa Kotlin classes")
-    natives = [name for name in archive.namelist() if name.endswith(".so")]
+    with zipfile.ZipFile(io.BytesIO(archive.read("classes.jar"))) as classes:
+        required = {
+            "com/k2fsa/sherpa/onnx/OfflineRecognizer.class",
+            "com/k2fsa/sherpa/onnx/OfflineTts.class",
+            "com/k2fsa/sherpa/onnx/OfflineStream.class",
+            "com/k2fsa/sherpa/onnx/GenerationConfig.class",
+            "com/k2fsa/sherpa/onnx/OfflineTtsSupertonicModelConfig.class",
+        }
+        if not required.issubset(classes.namelist()):
+            raise ValueError("Missing required Sherpa API classes")
+    natives = [name for name in names if name.endswith(".so")]
     if not natives:
         raise ValueError("Missing native libraries")
+    if "jni/arm64-v8a/libsherpa-onnx-jni.so" not in natives:
+        raise ValueError("Missing ARM64 Sherpa JNI runtime")
     for name in natives:
-        match = re.fullmatch(r"jni/([^/]+)/[^/]+\\.so", name)
+        match = re.fullmatch(r"jni/([^/]+)/[^/]+\.so", name)
         if not match:
             raise ValueError("Unexpected native library path: " + name)
-        check_elf(archive.read(name), match.group(1))
+        print("Native:", name, check_elf(archive.read(name), match.group(1)))
+    notices = [name for name in names if re.search(r"licen[cs]e|notice|copying", name, re.I)]
+    print("Embedded license/notice paths:", notices)
+    print("Notice inventory alone does not authorize redistribution.")
 print("Verified Sherpa AAR:", SHA)
