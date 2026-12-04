@@ -1,6 +1,6 @@
 # Voice native runtime: redistribution hold (2026-12-04)
 
-Technical validation is authorized; distribution is not cleared. Preview-28 remains the last installable validated preview. This hold is a conservative project decision, not a determination that the binary is unlawfully licensed.
+Technical validation passed for e3aa773. The private test preview may be signed only after matching embedded ORT build provenance, original notices, pinned source archive license collection and complete Release validation. Production distribution remains explicitly held for final review.
 
 ## Verified provenance
 - Sherpa-ONNX 2.0.3, official static Android AAR: https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.3
@@ -21,3 +21,8 @@ The current CI runs technical validation but intentionally skips APK signing/upl
 ## Additional provenance investigation
 - Candidate revision: https://github.com/intel/onnxruntime/commit/33ca9628233dc8f002435e868d4c2e9f82766ca1 (2026-09-02, ORT 1.28.2 cherry-pick). VERSION_NUMBER confirms 1.28.2. LICENSE blob 48bc6bb4996ac924359e8e28b9ae88970e5ed3fc and ThirdPartyNotices.txt blob fbd9f9a95f6013d8ecaef81e02b0033e5882a675 are available at that exact revision. This is candidate evidence only; Microsoft commit lookup is unavailable. The four vendor Android static library archives were uploaded 2026-09-03, consistent with but not proof of this revision.
 - The candidate source CMakeLists embeds ORT Build Info with git-commit-id. The isolated push-only audit extracts that literal and per-ABI native hashes from the exact verified AAR without executing native code or building an APK. Its output is a JSON evidence artifact only. Missing or inconsistent commit prefixes leave the hold in place; even a complete match requires review of the rest of Sherpa's native dependency notices. Existing PR technical validation is deliberately not interrupted.
+
+## Evidence and preview gate (2026-12-04)
+- Audit run https://github.com/latanvillegas/TodUno/actions/runs/47449253452 confirms commit prefixes 33ca96282 (ARM64, ARMv7, x86_64) and 33ca962 (x86 ORT library), no conflicts; candidate match for every ABI. AAR did not include standalone notice files.
+- Integrated Release run https://github.com/latanvillegas/TodUno/actions/runs/47448903180 passed test/lint/assemble and unsigned APK identity/alignment. No signed artifact in that run.
+- Exact ORT license and notices are committed at their verified Git blob IDs. The new notice collector verifies those bytes, verifies native provenance, downloads the exact source archives pinned in Sherpa CMake (including Eigen and direct/transitive speech dependencies), checks SHA-256 and includes original notice files and source references in a single offline exportable asset. Failure blocks private preview signing. This is a conservative technical preview gate, not a legal opinion or comprehensive production clearance; production remains blocked by its existing gate. Review native dependency inventory and model-specific licenses before any public distribution.

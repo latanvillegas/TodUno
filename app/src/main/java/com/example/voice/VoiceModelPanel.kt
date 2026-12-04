@@ -170,11 +170,27 @@ internal fun VoiceModelPanel(
     val supertonicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { operation { VoiceModelStore.importZip(context, it, NeuralPack.SUPERTONIC) } }
     }
+    val noticesPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    context.assets.open("licenses/voice-native-notices.txt").use { input ->
+                        val output = context.contentResolver.openOutputStream(uri, "w") ?: error("Destino no disponible")
+                        output.use { input.copyTo(it) }
+                    }
+                }
+                message = "Avisos de terceros exportados."
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { message = "No se pudieron exportar los avisos de terceros." }
+        }
+    }
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { operation { VoiceAudioStore.importAudio(context, it) } }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Motores neuronales offline", style = MaterialTheme.typography.titleMedium)
+        TextButton(onClick = { noticesPicker.launch("TodUno-licencias-voz.txt") },
+            modifier = Modifier.testTag("voice_export_notices")) { Text("Exportar licencias y avisos de voz") }
         Text("Importa únicamente modelos de fuentes confiables. Whisper necesita un encoder, un decoder y tokens; Piper requiere ONNX, tokens y léxico compatible; Supertonic 3 necesita cuatro ONNX, tts.json, unicode_indexer.bin y voice.bin. Empaqueta los archivos en ZIP, sin scripts ni APK.")
         FilterChip(selected = neuralAsr, enabled = !busy && !importing && packs[NeuralPack.WHISPER] != null,
             onClick = { onAsr(!neuralAsr) }, label = { Text("Whisper ONNX") }, modifier = Modifier.testTag("voice_neural_asr"))

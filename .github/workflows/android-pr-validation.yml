@@ -42,6 +42,8 @@ jobs:
           PYTHONTZPATH="" "$RUNNER_TEMP/toduno-holiday-venv/bin/python" tools/holiday_catalog/generate.py app/src/main/assets/toduno_holidays
       - name: Provision verified neural voice runtime
         run: python3 scripts/provision_voice_runtime.py
+      - name: Collect native source licenses and third-party notices
+        run: python3 scripts/collect_voice_native_notices.py
       - name: Verify release tests and lint without signing or publication
         env:
           TODUNO_CI_UNSIGNED_RELEASE: 'true'
@@ -68,12 +70,17 @@ jobs:
           trap 'rm -rf "$tmp"' EXIT
           zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
           zipalign -c -P 16 -v 4 "$tmp/aligned.apk"
-          echo "Technical verification only: ONNX Runtime 1.28.2 notices unresolved; no APK distribution." >> "$GITHUB_STEP_SUMMARY"
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.getinfo("assets/licenses/voice-native-notices.txt").file_size > 300000
+          PY
+          echo "Integrated preview verified with pinned native notice bundle." >> "$GITHUB_STEP_SUMMARY"
 
       # TEMPORARY preview only. Revert before merging. No production credentials.
-      # Native redistribution gate: retain signing code, but block distribution pending exact notices.
+      # Signing is reachable only after source and notice checks and Release validation pass.
       - name: Sign and verify isolated preview APK
-        if: ${{ false }} # Native notice provenance unresolved; see docs/VOICE_NATIVE_REDISTRIBUTION.md
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
         env:
           REVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -111,7 +118,7 @@ jobs:
           printf 'Preview certificate SHA-256: %s\n' "$expected_cert" >> "$GITHUB_STEP_SUMMARY"
           wc -c "$output"
       - name: Upload installable preview APK
-        if: ${{ false }} # Do not distribute until native notice provenance is reviewed
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: TodUno-0.0.4-preview-33
