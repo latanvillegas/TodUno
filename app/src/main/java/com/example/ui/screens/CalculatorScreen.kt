@@ -9,6 +9,9 @@ import com.example.ui.components.mainPanelItem
 import com.example.ui.components.sidePanelItem
 import com.example.ui.theme.CalculatorShellBackground
 import com.example.ui.theme.LocalAppHaptics
+import com.example.ui.theme.LocalAppDarkTheme
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import com.example.ui.components.PremiumDashboard
@@ -83,59 +86,6 @@ import com.example.ui.SeleniaUiState
 import com.example.ui.components.SeleniaVectorIcons
 import kotlinx.coroutines.delay
 
-@Immutable
-private data class CalcKeyStyle(
-    val bgBrush: Brush,
-    val borderBrush: Brush,
-    val contentColor: Color
-)
-
-private val KEY_SHAPE = RoundedCornerShape(16.dp)
-private val DARK_KEY_BORDER_BOTTOM = Color(0xFF0A0F1F).copy(alpha = 0.8f)
-
-private val STYLE_PRIMARY_EQUAL = CalcKeyStyle(
-    bgBrush = Brush.verticalGradient(listOf(Color(0xFFFFD54F), Color(0xFFFFA000))),
-    borderBrush = Brush.verticalGradient(listOf(Color(0xFFFFF8E1).copy(alpha = 0.85f), DARK_KEY_BORDER_BOTTOM)),
-    contentColor = Color(0xFF101626)
-)
-
-private val STYLE_DANGER = CalcKeyStyle(
-    bgBrush = Brush.verticalGradient(listOf(Color(0xFFD32F2F), Color(0xFF8E0000))),
-    borderBrush = Brush.verticalGradient(listOf(Color(0xFFFF8A80).copy(alpha = 0.70f), DARK_KEY_BORDER_BOTTOM)),
-    contentColor = Color(0xFFFFEBEE)
-)
-
-private val STYLE_OPERATOR = CalcKeyStyle(
-    bgBrush = Brush.verticalGradient(listOf(Color(0xFF00ACC1), Color(0xFF006064))),
-    borderBrush = Brush.verticalGradient(listOf(Color(0xFF84FFFF).copy(alpha = 0.70f), DARK_KEY_BORDER_BOTTOM)),
-    contentColor = Color(0xFFE0F7FA)
-)
-
-private val STYLE_SCIENTIFIC = CalcKeyStyle(
-    bgBrush = Brush.verticalGradient(listOf(Color(0xFF39237E), Color(0xFF1F1347))),
-    borderBrush = Brush.verticalGradient(listOf(Color(0xFFB388FF).copy(alpha = 0.60f), DARK_KEY_BORDER_BOTTOM)),
-    contentColor = Color(0xFFEDE7F6)
-)
-
-private val STYLE_STANDARD = CalcKeyStyle(
-    bgBrush = Brush.verticalGradient(listOf(Color(0xFF223052), Color(0xFF141C33))),
-    borderBrush = Brush.verticalGradient(listOf(Color(0xFF4DD0E1).copy(alpha = 0.35f), DARK_KEY_BORDER_BOTTOM)),
-    contentColor = Color(0xFFF4F7FF)
-)
-
-private val STYLE_BACKSPACE = CalcKeyStyle(
-    bgBrush = Brush.verticalGradient(listOf(Color(0xFF283558), Color(0xFF17203A))),
-    borderBrush = Brush.verticalGradient(listOf(Color(0xFF80DEEA).copy(alpha = 0.55f), Color(0xFF10172B))),
-    contentColor = Color(0xFF80DEEA)
-)
-
-private val DISPLAY_BORDER_BRUSH = Brush.linearGradient(
-    listOf(
-        Color(0xFFFFD54F).copy(alpha = 0.85f),
-        Color(0xFF4DD0E1).copy(alpha = 0.75f)
-    )
-)
-
 @Composable
 fun CalculatorScreen(
     uiState: SeleniaUiState,
@@ -197,6 +147,9 @@ private fun ScientificCalculatorContent(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val hapticsEnabled = LocalAppHaptics.current
+    val dark = LocalAppDarkTheme.current
+    val displayBorder = remember(dark) { calculatorDisplayBorder(dark) }
+    val resultColors = calculatorResultColors(dark)
     var copiedFeedback by remember { mutableStateOf(false) }
 
     LaunchedEffect(copiedFeedback) {
@@ -254,7 +207,7 @@ private fun ScientificCalculatorContent(
                     .fillMaxWidth()
                     .border(
                         width = 1.8.dp,
-                        brush = DISPLAY_BORDER_BRUSH,
+                        brush = displayBorder,
                         shape = MaterialTheme.shapes.large
                     )
             ) {
@@ -308,8 +261,17 @@ private fun ScientificCalculatorContent(
                     ) {
                         Text(
                             text = "= ${uiState.liveResultPreview}",
-                            style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.Bold,
+                                shadow = Shadow(
+                                    color = resultColors.last().copy(alpha = if (dark) .45f else .24f),
+                                    offset = Offset(0f, 1.5f),
+                                    blurRadius = 3f
+                                )
+                            ),
+                            color = if (uiState.liveResultPreview == "Error")
+                                MaterialTheme.colorScheme.error else resultColors.first(),
                             textAlign = TextAlign.End,
                             maxLines = 1,
                             softWrap = false,
@@ -471,32 +433,18 @@ private fun ScientificCalculatorContent(
                     CalcKeyButton("AC", Modifier.weight(1f), isDanger = true, tag = "key_clear") {
                         onClear()
                     }
-                    Surface(
-                        onClick = {
-                            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onBackspace()
-                        },
-                        shape = KEY_SHAPE,
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 54.dp)
-                            .clip(KEY_SHAPE)
-                            .background(STYLE_BACKSPACE.bgBrush)
-                            .border(
-                                width = 1.dp,
-                                brush = STYLE_BACKSPACE.borderBrush,
-                                shape = KEY_SHAPE
-                            )
-                            .testTag("key_backspace")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = SeleniaVectorIcons.Backspace,
-                                contentDescription = stringResource(R.string.calc_backspace_desc),
-                                tint = STYLE_BACKSPACE.contentColor
-                            )
-                        }
+                    PremiumCalculatorKey(
+                        kind = CalculatorKeyKind.BACKSPACE,
+                        modifier = Modifier.weight(1f),
+                        tag = "key_backspace",
+                        spokenLabel = stringResource(R.string.calc_backspace_desc),
+                        onClick = onBackspace
+                    ) { color ->
+                        Icon(
+                            imageVector = SeleniaVectorIcons.Backspace,
+                            contentDescription = null,
+                            tint = color
+                        )
                     }
                     CalcKeyButton("÷", Modifier.weight(1f), isOperator = true, tag = "key_divide") {
                         onInputToken("÷")
@@ -663,47 +611,27 @@ private fun CalcKeyButton(
     tag: String,
     onClick: () -> Unit
 ) {
-    val style = when {
-        isPrimaryEqual -> STYLE_PRIMARY_EQUAL
-        isDanger -> STYLE_DANGER
-        isOperator -> STYLE_OPERATOR
-        isScientific -> STYLE_SCIENTIFIC
-        else -> STYLE_STANDARD
+    val kind = when {
+        isPrimaryEqual -> CalculatorKeyKind.EQUAL
+        isDanger -> CalculatorKeyKind.DANGER
+        isOperator -> CalculatorKeyKind.OPERATOR
+        isScientific -> CalculatorKeyKind.SCIENTIFIC
+        else -> CalculatorKeyKind.NUMERIC
     }
-
-    val haptic = LocalHapticFeedback.current
-    val hapticsEnabled = LocalAppHaptics.current
-    val height = if (isScientific) 48.dp else 54.dp
-    val spokenLabel = calculatorSpokenLabel(label)
-
-    Surface(
-        onClick = {
-            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onClick()
-        },
-        shape = KEY_SHAPE,
-        color = Color.Transparent,
-        modifier = modifier
-            .heightIn(min = height)
-            .clip(KEY_SHAPE)
-            .background(style.bgBrush)
-            .border(
-                width = 1.dp,
-                brush = style.borderBrush,
-                shape = KEY_SHAPE
-            )
-            .semantics { contentDescription = spokenLabel }
-            .testTag(tag)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                modifier = Modifier.clearAndSetSemantics {},
-                style = if (isScientific) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = style.contentColor
-            )
-        }
+    PremiumCalculatorKey(
+        kind = kind,
+        modifier = modifier,
+        tag = tag,
+        spokenLabel = calculatorSpokenLabel(label),
+        onClick = onClick
+    ) { color ->
+        Text(
+            text = label,
+            modifier = Modifier.clearAndSetSemantics {},
+            style = if (isScientific) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = color
+        )
     }
 }
 

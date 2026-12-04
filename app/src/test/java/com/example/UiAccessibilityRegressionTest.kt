@@ -408,6 +408,19 @@ class UiAccessibilityRegressionTest {
 
     @Test
     @Config(sdk = [36], qualifiers = "w1200dp-h1000dp")
+    fun premiumCalculatorKeysPreserveArithmeticAndBackspace() {
+        val vm = SeleniaViewModel()
+        host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+        compose.onNodeWithTag("nav_tab_calculator").performClick()
+        for (tag in listOf("key_clear", "key_2", "key_plus", "key_4", "key_backspace", "key_3", "key_equals")) {
+            compose.onNodeWithTag("calculator_dashboard").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).performScrollTo().performClick()
+        }
+        compose.runOnIdle { assertEquals("5", vm.uiState.value.liveResultPreview) }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w1200dp-h1000dp")
     fun expandedCalculatorShowsKeypadAndHistory() {
         val vm = SeleniaViewModel()
         host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
