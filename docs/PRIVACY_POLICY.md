@@ -22,6 +22,7 @@ La versión Android documentada no declara el permiso `android.permission.INTERN
 - **Alarmas exactas:** acceso especial opcional para programar los avisos semanales a la hora elegida; si se deniega se usa programación aproximada.
 - **Notificaciones:** avisos de temporizador, notas, alarmas recurrentes y eventos lunares, previa autorización del usuario cuando Android lo exige.
 - **Vibración:** avisos del temporizador y notificaciones.
+- **Micrófono:** permiso opcional solicitado al iniciar una consulta hablada. La captura se limita a la sesión visible; no se conservan grabaciones ni transcripciones en almacenamiento persistente. Se utiliza exclusivamente el servicio de reconocimiento local de Android, cuando está disponible. La síntesis selecciona voces españolas que declaran no necesitar conexión. Los servicios instalados en el sistema tienen sus propias políticas.
 - **Inicio del dispositivo:** reprogramar recordatorios después de reiniciar.
 
 La aplicación no solicita permisos de ubicación ni de acceso general al almacenamiento.

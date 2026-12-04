@@ -4,6 +4,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.example.ui.AppDestination
+import com.example.voice.VoiceAssistantDialog
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +83,7 @@ internal fun TodUnoSettingsDialog(
     modifier: Modifier = Modifier
 ) {
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showVoice by rememberSaveable { mutableStateOf(false) }
     var showReset by rememberSaveable { mutableStateOf(false) }
     var resetInProgress by androidx.compose.runtime.remember { mutableStateOf(false) }
     var resetMessage by rememberSaveable { mutableStateOf(false) }
@@ -89,6 +91,7 @@ internal fun TodUnoSettingsDialog(
     val resetScope = rememberCoroutineScope()
     val body: @Composable () -> Unit = {
         BackHandler(enabled = inline && showAbout) { showAbout = false }
+        if (showVoice) VoiceAssistantDialog(state) { showVoice = false }
         if (showReset) {
             AlertDialog(
                 onDismissRequest = { if (!resetInProgress) showReset = false },
@@ -229,6 +232,12 @@ internal fun TodUnoSettingsDialog(
                                     "settings_format_24h") { if (it != state.is24HourFormat) viewModel.toggle24HourFormat() }
                                 SettingsToggle(stringResource(R.string.settings_radians), state.isRadiansMode,
                                     "settings_radians") { if (it != state.isRadiansMode) viewModel.toggleRadiansMode() }
+                            }
+                            SettingsSection("Voz y asistente", MaterialTheme.colorScheme.secondary) {
+                                Text("Consulta la hora, fecha, Luna y cálculos mediante voz o texto. Solo reconocimiento local; respuestas con voces instaladas.",
+                                    style = MaterialTheme.typography.bodySmall)
+                                FilledTonalButton(onClick = { showVoice = true },
+                                    modifier = Modifier.fillMaxWidth().testTag("settings_voice_assistant")) { Text("Abrir asistente y ajustes de voz") }
                             }
                             SettingsSection("Calendario y festividades", MaterialTheme.colorScheme.secondary) {
                                 val (options, changeOptions) = rememberFestivityOptions()

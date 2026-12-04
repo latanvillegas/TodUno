@@ -103,6 +103,8 @@ import com.example.ui.SeleniaUiState
 import com.example.ui.SeleniaViewModel
 import com.example.ui.components.SeleniaModule3DIcon
 import com.example.ui.components.TodUnoSettingsDialog
+import com.example.voice.VoiceAssistantDialog
+import com.example.voice.VoiceAssistantEntry
 import com.example.ui.screens.CalculatorScreen
 import com.example.ui.screens.CalendarScreen
 import com.example.ui.screens.ClockScreen
@@ -239,6 +241,8 @@ internal val NavigationRailBackgroundKey = SemanticsPropertyKey<Color>("Navigati
 @Composable
 private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewModel) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showVoice by rememberSaveable { mutableStateOf(false) }
+    if (showVoice) VoiceAssistantDialog(uiState) { showVoice = false }
     BackHandler(enabled = showSettings || uiState.currentDestination != AppDestination.CALENDAR) {
         if (showSettings) showSettings = false else viewModel.navigateTo(AppDestination.CALENDAR)
     }
@@ -288,6 +292,7 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleSmall,
                                     color = if (railDark) railColors.onBackground else MaterialTheme.colorScheme.primary)
                                 SettingsEntry { showSettings = true }
+                                VoiceAssistantEntry { showVoice = true }
                             }
                         }
                     ) {
@@ -341,7 +346,7 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                 topBar = {
                     TopAppBar(
                         title = { Text(stringResource(R.string.app_name)) },
-                        actions = { SettingsEntry { showSettings = true } }
+                        actions = { VoiceAssistantEntry { showVoice = true }; SettingsEntry { showSettings = true } }
                     )
                 },
                 bottomBar = {
