@@ -17,3 +17,7 @@ Technical validation is authorized; distribution is not cleared. Preview-28 rema
 4. Only then restore the preview signing/upload and release gates in a reviewed commit. Do not merge main or publish a production release in this phase.
 
 The current CI runs technical validation but intentionally skips APK signing/upload. The production workflow has a fail-closed hold. No signing credentials or verification checks are weakened.
+
+## Additional provenance investigation
+- Candidate revision: https://github.com/intel/onnxruntime/commit/33ca9628233dc8f002435e868d4c2e9f82766ca1 (2026-09-02, ORT 1.28.2 cherry-pick). VERSION_NUMBER confirms 1.28.2. LICENSE blob 48bc6bb4996ac924359e8e28b9ae88970e5ed3fc and ThirdPartyNotices.txt blob fbd9f9a95f6013d8ecaef81e02b0033e5882a675 are available at that exact revision. This is candidate evidence only; Microsoft commit lookup is unavailable. The four vendor Android static library archives were uploaded 2026-09-03, consistent with but not proof of this revision.
+- The candidate source CMakeLists embeds ORT Build Info with git-commit-id. The isolated push-only audit extracts that literal and per-ABI native hashes from the exact verified AAR without executing native code or building an APK. Its output is a JSON evidence artifact only. Missing or inconsistent commit prefixes leave the hold in place; even a complete match requires review of the rest of Sherpa's native dependency notices. Existing PR technical validation is deliberately not interrupted.

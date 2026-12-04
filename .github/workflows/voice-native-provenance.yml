@@ -1,0 +1,30 @@
+name: Voice native provenance
+on:
+  push:
+    branches: [feature/toduno-voice-integration]
+    paths:
+      - 'scripts/audit_voice_native_provenance.py'
+      - '.github/workflows/voice-native-provenance.yml'
+permissions:
+  contents: read
+jobs:
+  provenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify pinned AAR
+        run: python3 scripts/provision_voice_runtime.py
+      - name: Inspect native build provenance without compilation
+        run: |
+          set -euo pipefail
+          python3 scripts/audit_voice_native_provenance.py | tee "$RUNNER_TEMP/voice-provenance.json"
+          cat "$RUNNER_TEMP/voice-provenance.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: voice-native-provenance
+          path: ${{ runner.temp }}/voice-provenance.json
+          if-no-files-found: error
+          retention-days: 7
