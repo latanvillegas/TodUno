@@ -1,7 +1,12 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.material3.ButtonColors
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.SelectableChipColors
+import androidx.compose.material3.AssistChipColors
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonDefaults
 import com.example.ui.theme.CosmicActionCobalt
 import com.example.ui.theme.CosmicActionViolet
@@ -153,15 +158,14 @@ internal fun CosmicReferenceCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val instrument = LocalInstrumentDepth.current && !LocalCalculatorTheme.current
-    // AMOLED cards use restrained static optical depth; light cards retain
-    // the original emphasis-only treatment.
-    val panelModifier = if (instrument && (rgbHighlight || LocalAppDarkTheme.current)) Modifier.fillMaxWidth().background(
+    // Both reference themes use subtle depth; the calculator remains isolated.
+    val panelModifier = if (instrument) Modifier.fillMaxWidth().background(
         instrumentSurfaceBrush(base = colors.containerColor, emphasized = rgbHighlight)
     ) else Modifier.fillMaxWidth()
     val edge = if (instrument) instrumentSurfaceBorder(emphasized = rgbHighlight) else null
     Card(modifier = modifier, shape = shape, colors = colors, border = edge,
         elevation = CardDefaults.cardElevation(defaultElevation =
-            if (!instrument) 0.dp else if (rgbHighlight) 6.dp else 3.dp)) {
+            if (!instrument || LocalAppDarkTheme.current) 0.dp else if (rgbHighlight) 5.dp else 3.dp)) {
         Column(panelModifier, content = content)
     }
 }
@@ -186,15 +190,63 @@ internal fun AdaptiveHeroPair(first: @Composable () -> Unit, second: @Composable
     }
 }
 
-/** Accent actions are specific to the AMOLED instruments; retain the light and calculator defaults. */
+/** Static optical gradients keep the text contrast stable at every stop. */
+internal fun referenceActionStops(dark: Boolean, violet: Boolean): List<Color> =
+    if (violet) listOf(Color(0xFF5638D6), CosmicActionViolet, Color(0xFF30209F))
+    else if (dark) listOf(Color(0xFF145CCB), CosmicActionCobalt, Color(0xFF0032B8))
+    else listOf(Color(0xFF1646C6), Color(0xFF0034CA), Color(0xFF0031B6))
+
 @Composable
-internal fun referenceActionColors(violet: Boolean = false): ButtonColors =
-    if (LocalAppDarkTheme.current && !LocalCalculatorTheme.current) {
-        ButtonDefaults.filledTonalButtonColors(
-            containerColor = if (violet) CosmicActionViolet else CosmicActionCobalt,
-            contentColor = Color.White
-        )
-    } else ButtonDefaults.filledTonalButtonColors()
+internal fun ReferenceActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    violet: Boolean = false,
+    content: @Composable RowScope.() -> Unit
+) {
+    val dark = LocalAppDarkTheme.current
+    val shape = RoundedCornerShape(24.dp)
+    val stops = referenceActionStops(dark, violet)
+    val background = Brush.verticalGradient(stops)
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp).clip(shape)
+            .background(background)
+            .border(1.dp, if (dark) Color(0xFF5989C6) else stops.first(), shape),
+        shape = shape,
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = Color.Transparent, contentColor = Color.White
+        ),
+        content = content
+    )
+}
+
+/** Outlined selected tabs, with no accent fill across the AMOLED canvas. */
+@Composable
+internal fun referenceTabColors(): SelectableChipColors {
+    val colors = MaterialTheme.colorScheme
+    return FilterChipDefaults.filterChipColors(
+        containerColor = colors.surface,
+        labelColor = colors.onSurface,
+        selectedContainerColor = colors.surface,
+        selectedLabelColor = colors.primary,
+        selectedLeadingIconColor = colors.primary
+    )
+}
+
+@Composable
+internal fun referenceControlBorder(selected: Boolean): BorderStroke =
+    BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.outlineVariant)
+
+@Composable
+internal fun referenceAssistColors(accent: Boolean = false): AssistChipColors {
+    val colors = MaterialTheme.colorScheme
+    return AssistChipDefaults.assistChipColors(
+        containerColor = colors.surface,
+        labelColor = if (accent) colors.primary else colors.onSurface,
+        leadingIconContentColor = colors.primary
+    )
+}
 
 /** Progress is derived from the selected date, not the reference image. */
 @Composable
@@ -215,16 +267,18 @@ internal fun ReferenceTabs(labels: List<String>, selected: Int, tag: String, onS
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         labels.forEachIndexed { index, label ->
-            FilterChip(selected = selected == index, onClick = { onSelect(index) },
+            val calculator = LocalCalculatorTheme.current
+            val active = selected == index
+            FilterChip(selected = active, onClick = { onSelect(index) },
                 label = { Text(label) },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                    if (LocalInstrumentDepth.current && !LocalCalculatorTheme.current) 12.dp else 22.dp),
-                colors = FilterChipDefaults.filterChipColors(
+                shape = RoundedCornerShape(22.dp),
+                colors = if (calculator) FilterChipDefaults.filterChipColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                     labelColor = MaterialTheme.colorScheme.onSurface,
-                    selectedContainerColor = if (LocalAppDarkTheme.current && !LocalCalculatorTheme.current)
-                        CosmicActionCobalt else Color(0xFF1646C6),
-                    selectedLabelColor = Color.White),
+                    selectedContainerColor = Color(0xFF1646C6), selectedLabelColor = Color.White
+                ) else referenceTabColors(),
+                border = if (calculator) FilterChipDefaults.filterChipBorder(enabled = true, selected = active)
+                    else referenceControlBorder(active),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("${tag}_$index"))
         }
     }

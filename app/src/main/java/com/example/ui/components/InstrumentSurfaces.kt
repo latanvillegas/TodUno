@@ -41,8 +41,8 @@ internal fun instrumentSurfaceBorder(
     return remember(dark, outline, accent, emphasized) {
         BorderStroke(if (emphasized) 1.25.dp else 1.dp, Brush.verticalGradient(listOf(
             if (emphasized) accent.copy(alpha = if (dark) .88f else .72f)
-            else lerp(outline, accent, if (dark) .25f else .08f),
-            outline.copy(alpha = if (dark) .65f else .85f)
+            else if (dark) Color(0xFF34404B) else Color(0xFFFFFCF7),
+            if (dark) outline.copy(alpha = .85f) else Color(0xFFD6C8B5)
         )))
     }
 }

@@ -3,7 +3,10 @@ package com.example.ui.screens
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.FilterChipDefaults
 import com.example.ui.theme.CosmicActionCobalt
-import com.example.ui.components.referenceActionColors
+import com.example.ui.components.ReferenceActionButton
+import com.example.ui.components.referenceTabColors
+import com.example.ui.components.referenceControlBorder
+import com.example.ui.components.referenceAssistColors
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalDensity
@@ -411,14 +414,9 @@ fun ClockScreen(
                     }, label = { Text(label, style = MaterialTheme.typography.labelLarge) },
                         leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         shape = RoundedCornerShape(24.dp),
-                        colors = if (LocalAppDarkTheme.current) FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = CosmicActionCobalt,
-                            selectedLabelColor = Color.White,
-                            selectedLeadingIconColor = Color.White
-                        ) else FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ), modifier = Modifier.heightIn(min = 48.dp).testTag("clock_subtab_$id"))
+                        colors = referenceTabColors(),
+                        border = referenceControlBorder(selectedPage == id),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("clock_subtab_$id"))
                 }
             }
 
@@ -769,8 +767,7 @@ private fun AstronomicalAndWorldClockContent(
                         Text(todayMoon.phaseType.spanishName, modifier = Modifier.testTag("clock_today_moon_phase"),
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    FilledTonalButton(onClick = { showAnalog = !showAnalog },
-                        colors = referenceActionColors(),
+                    ReferenceActionButton(onClick = { showAnalog = !showAnalog },
                         modifier = Modifier.heightIn(min = 48.dp).testTag("toggle_analog_clock")) {
                         Text(if (showAnalog) "Ocultar esfera" else "Mostrar esfera")
                     }
@@ -819,6 +816,9 @@ private fun AstronomicalAndWorldClockContent(
                                 )
                             },
                             label = { Text(stringResource(R.string.manage_cities_button)) },
+                            colors = referenceAssistColors(accent = true),
+                            border = referenceControlBorder(true),
+                            shape = RoundedCornerShape(24.dp),
                             modifier = Modifier.testTag("manage_world_cities_button")
                         )
                     }

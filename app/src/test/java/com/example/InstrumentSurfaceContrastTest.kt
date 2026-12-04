@@ -3,6 +3,7 @@ package com.example
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.example.ui.components.instrumentSurfaceStops
+import com.example.ui.components.referenceActionStops
 import com.example.ui.theme.InstrumentDarkColorScheme
 import com.example.ui.theme.CosmicActionCobalt
 import com.example.ui.theme.CalculatorDarkColorScheme
@@ -72,6 +73,15 @@ class InstrumentSurfaceContrastTest {
                     assertEquals(color.green, color.blue, .001f)
                     assertTrue(color.red <= .1f)
                 }
+            }
+        }
+    }
+
+    @Test fun opticalActionGradientsHaveReadableWhiteLabels() {
+        for (dark in listOf(false, true)) for (violet in listOf(false, true)) {
+            for (stop in referenceActionStops(dark, violet)) {
+                assertEquals(1f, stop.alpha, .001f)
+                assertTrue(ratio(Color.White, stop) >= 4.5)
             }
         }
     }
