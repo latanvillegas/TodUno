@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.SelectableChipColors
-import androidx.compose.material3.AssistChipColors
+import androidx.compose.material3.ChipColors
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonDefaults
 import com.example.ui.theme.CosmicActionCobalt
@@ -239,7 +239,7 @@ internal fun referenceControlBorder(selected: Boolean): BorderStroke =
         else MaterialTheme.colorScheme.outlineVariant)
 
 @Composable
-internal fun referenceAssistColors(accent: Boolean = false): AssistChipColors {
+internal fun referenceAssistColors(accent: Boolean = false): ChipColors {
     val colors = MaterialTheme.colorScheme
     return AssistChipDefaults.assistChipColors(
         containerColor = colors.surface,
