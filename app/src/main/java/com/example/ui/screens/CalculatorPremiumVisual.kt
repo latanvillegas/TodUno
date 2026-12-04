@@ -109,7 +109,7 @@ internal fun PremiumCalculatorKey(
     val pressDepth by animateFloatAsState(
         targetValue = if (animations && pressed) 1f else 0f,
         animationSpec = if (!animations) snap() else if (pressed) tween(65)
-            else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumHigh),
+            else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "calculator-key-press"
     )
     val face = remember(material) {
