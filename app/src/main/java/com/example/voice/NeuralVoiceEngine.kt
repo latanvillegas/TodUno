@@ -18,13 +18,14 @@ import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
+import com.k2fsa.sherpa.onnx.GenerationConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
-import kotlin.math.abs
 
 /** Serialize native model allocation and release. No model remains resident between requests. */
 internal object NeuralVoiceEngine {
@@ -96,19 +97,34 @@ internal object NeuralVoiceEngine {
         }
     }
 
-    suspend fun speak(context: Context, text: String, speed: Float) = nativeMutex.withLock {
+    suspend fun speak(context: Context, text: String, speed: Float,
+        kind: NeuralPack = NeuralPack.SUPERTONIC, speaker: Int = 0) = nativeMutex.withLock {
         withContext(Dispatchers.IO) {
-            val pack = VoiceModelStore.selected(context, NeuralPack.PIPER) ?: error("Importa una voz Piper primero")
-            val dir = VoiceModelStore.modelRoot(pack, NeuralPack.PIPER)
-            val tts = OfflineTts(config = OfflineTtsConfig(
-                model = OfflineTtsModelConfig(vits = OfflineTtsVitsModelConfig(
+            require(kind == NeuralPack.PIPER || kind == NeuralPack.SUPERTONIC)
+            val pack = VoiceModelStore.selected(context, kind) ?: error("Importa una voz neuronal primero")
+            val dir = VoiceModelStore.modelRoot(pack, kind)
+            fun path(name: String) = java.io.File(dir, name).absolutePath
+            val config = if (kind == NeuralPack.PIPER) OfflineTtsModelConfig(
+                vits = OfflineTtsVitsModelConfig(
                     model = VoiceModelStore.file(dir) { it.extension == "onnx" }.absolutePath,
-                    tokens = java.io.File(dir, "tokens.txt").absolutePath,
-                    dataDir = java.io.File(dir, "espeak-ng-data").absolutePath
-                ), numThreads = 2, provider = "cpu")
-            ))
+                    tokens = path("tokens.txt"), lexicon = path("lexicon.txt")
+                ), numThreads = 2, provider = "cpu"
+            ) else OfflineTtsModelConfig(
+                supertonic = OfflineTtsSupertonicModelConfig(
+                    durationPredictor = path("duration_predictor.int8.onnx"),
+                    textEncoder = path("text_encoder.int8.onnx"),
+                    vectorEstimator = path("vector_estimator.int8.onnx"),
+                    vocoder = path("vocoder.int8.onnx"), ttsJson = path("tts.json"),
+                    unicodeIndexer = path("unicode_indexer.bin"), voiceStyle = path("voice.bin")
+                ), numThreads = 2, provider = "cpu"
+            )
+            val tts = OfflineTts(config = OfflineTtsConfig(model = config))
             val audio = try {
-                tts.generate(text.take(400), sid = 0, speed = speed.coerceIn(.5f, 2f))
+                val sid = speaker.coerceIn(0, (tts.numSpeakers() - 1).coerceAtLeast(0))
+                if (kind == NeuralPack.SUPERTONIC) tts.generateWithConfig(text.take(400),
+                    GenerationConfig(sid = sid, speed = speed.coerceIn(.5f, 2f), numSteps = 8,
+                        extra = mapOf("lang" to "es")))
+                else tts.generate(text.take(400), sid = sid, speed = speed.coerceIn(.5f, 2f))
             } finally { tts.release() }
             currentCoroutineContext().ensureActive()
             require(audio.sampleRate in 8000..48000 && audio.samples.isNotEmpty() &&

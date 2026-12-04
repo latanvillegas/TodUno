@@ -5,11 +5,14 @@ import os
 from pathlib import Path
 import tempfile
 import urllib.request
+import zipfile
+import re
+from release_archive import check_elf
 
-URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-static-link-onnxruntime-1.13.8.aar"
-SHA = "b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471"
-SIZE = 38691998
-target = Path(__file__).resolve().parents[1] / "app/libs/sherpa-onnx-1.13.8.aar"
+URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-static-link-onnxruntime-2.0.3.aar"
+SHA = "7744a3a8f08f017d59c2d8ed8d9b700345561f5abe9f4e06dc6eaef3a0b977b4"
+SIZE = 39999115
+target = Path(__file__).resolve().parents[1] / "app/libs/sherpa-onnx-2.0.3.aar"
 target.parent.mkdir(parents=True, exist_ok=True)
 def valid(path):
     if not path.is_file() or path.stat().st_size != SIZE:
@@ -32,4 +35,15 @@ if not valid(target):
         os.replace(temp, target)
     finally:
         temp.unlink(missing_ok=True)
+with zipfile.ZipFile(target) as archive:
+    if "classes.jar" not in archive.namelist():
+        raise ValueError("Missing Sherpa Kotlin classes")
+    natives = [name for name in archive.namelist() if name.endswith(".so")]
+    if not natives:
+        raise ValueError("Missing native libraries")
+    for name in natives:
+        match = re.fullmatch(r"jni/([^/]+)/[^/]+\\.so", name)
+        if not match:
+            raise ValueError("Unexpected native library path: " + name)
+        check_elf(archive.read(name), match.group(1))
 print("Verified Sherpa AAR:", SHA)

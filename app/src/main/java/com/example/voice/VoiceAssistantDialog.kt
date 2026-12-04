@@ -96,6 +96,8 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
     var showPreferences by remember { mutableStateOf(startInSettings) }
     var neuralAsr by remember { mutableStateOf(prefs.getBoolean("neural_asr", false)) }
     var neuralTts by remember { mutableStateOf(prefs.getBoolean("neural_tts", false)) }
+    var ttsPack by remember { mutableStateOf(if (prefs.getString("neural_tts_pack", null) == "PIPER") NeuralPack.PIPER else NeuralPack.SUPERTONIC) }
+    var speaker by remember { mutableStateOf(prefs.getInt("neural_speaker", 0).coerceIn(0, 9)) }
     var neuralWork by remember { mutableStateOf<Job?>(null) }
     var neuralBusy by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<VoiceAction?>(null) }
@@ -120,7 +122,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
         status = "Generando voz neuronal…"
         neuralWork = scope.launch {
             try {
-                NeuralVoiceEngine.speak(context.applicationContext, text, speed)
+                NeuralVoiceEngine.speak(context.applicationContext, text, speed, ttsPack, speaker)
                 status = "Respuesta reproducida."
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: Exception) { status = failure.message?.take(180) ?: "No se pudo generar la voz neuronal." }
@@ -286,10 +288,17 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                     }
                     TextButton(onClick = { speak("Hola. Soy el asistente de voz de TodUno.") }) { Text("Probar voz") }
                     TextButton(onClick = { stopAudio() }) { Text("Detener audio") }
-                    VoiceModelPanel(neuralAsr, neuralTts,
+                    VoiceModelPanel(neuralAsr, neuralTts, ttsPack,
                         onAsr = { neuralAsr = it; prefs.edit().putBoolean("neural_asr", it).apply() },
                         onTts = { neuralTts = it; prefs.edit().putBoolean("neural_tts", it).apply() },
+                        onTtsPack = { ttsPack = it; prefs.edit().putString("neural_tts_pack", it.name).apply() },
                         busy = neuralBusy || listening, onStop = { stopAudio() })
+                    if (neuralTts && ttsPack == NeuralPack.SUPERTONIC) {
+                        Text("Voz neuronal ${speaker + 1}")
+                        Slider(value = speaker.toFloat(), onValueChange = { speaker = it.toInt() },
+                            valueRange = 0f..9f, steps = 8,
+                            onValueChangeFinished = { prefs.edit().putInt("neural_speaker", speaker).apply() })
+                    }
                     Text("Anunciar la hora con TodUno abierto", style = MaterialTheme.typography.titleSmall)
                     for ((minutes, title) in listOf(0 to "Desactivado", 30 to "Cada media hora", 60 to "Cada hora")) {
                         FilterChip(selected = announcementInterval == minutes, onClick = {

@@ -55,7 +55,9 @@ internal fun VoiceAnnouncements(state: SeleniaUiState, suspended: Boolean) {
                     val answer = VoiceQueryRouter.answer("hora", latest)
                     val rate = prefs.getFloat("speed", 1f)
                     if (prefs.getBoolean("neural_tts", false)) {
-                        try { NeuralVoiceEngine.speak(context, answer, rate) }
+                        try { NeuralVoiceEngine.speak(context, answer, rate,
+                            if (prefs.getString("neural_tts_pack", null) == "PIPER") NeuralPack.PIPER else NeuralPack.SUPERTONIC,
+                            prefs.getInt("neural_speaker", 0)) }
                         catch (cancelled: CancellationException) { throw cancelled }
                         catch (_: Exception) { }
                         catch (_: LinkageError) { }

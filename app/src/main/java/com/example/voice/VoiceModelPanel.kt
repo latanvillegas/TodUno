@@ -102,8 +102,8 @@ internal object VoiceAudioStore {
 
 @Composable
 internal fun VoiceModelPanel(
-    neuralAsr: Boolean, neuralTts: Boolean,
-    onAsr: (Boolean) -> Unit, onTts: (Boolean) -> Unit,
+    neuralAsr: Boolean, neuralTts: Boolean, ttsPack: NeuralPack,
+    onAsr: (Boolean) -> Unit, onTts: (Boolean) -> Unit, onTtsPack: (NeuralPack) -> Unit,
     busy: Boolean, onStop: () -> Unit
 ) {
     val context = LocalContext.current.applicationContext
@@ -133,26 +133,37 @@ internal fun VoiceModelPanel(
     val piperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { operation { VoiceModelStore.importZip(context, it, NeuralPack.PIPER) } }
     }
+    val supertonicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { operation { VoiceModelStore.importZip(context, it, NeuralPack.SUPERTONIC) } }
+    }
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { operation { VoiceAudioStore.importAudio(context, it) } }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Motores neuronales offline", style = MaterialTheme.typography.titleMedium)
-        Text("Importa únicamente modelos de fuentes confiables. Whisper necesita un encoder, un decoder y tokens; Piper necesita ONNX adaptado a Sherpa, tokens y espeak-ng-data. Empaqueta los archivos en ZIP, sin scripts ni APK.")
+        Text("Importa únicamente modelos de fuentes confiables. Whisper necesita un encoder, un decoder y tokens; Piper requiere ONNX, tokens y léxico compatible; Supertonic 3 necesita cuatro ONNX, tts.json, unicode_indexer.bin y voice.bin. Empaqueta los archivos en ZIP, sin scripts ni APK.")
         FilterChip(selected = neuralAsr, enabled = !busy && !importing && packs[NeuralPack.WHISPER] != null,
             onClick = { onAsr(!neuralAsr) }, label = { Text("Whisper ONNX") }, modifier = Modifier.testTag("voice_neural_asr"))
-        FilterChip(selected = neuralTts, enabled = !busy && !importing && packs[NeuralPack.PIPER] != null,
-            onClick = { onTts(!neuralTts) }, label = { Text("Piper ONNX") }, modifier = Modifier.testTag("voice_neural_tts"))
+        FilterChip(selected = neuralTts, enabled = !busy && !importing && packs[ttsPack] != null,
+            onClick = { onTts(!neuralTts) }, label = { Text("Síntesis neuronal") }, modifier = Modifier.testTag("voice_neural_tts"))
+        for (kind in listOf(NeuralPack.SUPERTONIC, NeuralPack.PIPER)) {
+            FilterChip(selected = ttsPack == kind, enabled = !busy && !importing && packs[kind] != null,
+                onClick = { onTtsPack(kind) }, label = { Text(if (kind == NeuralPack.SUPERTONIC) "Supertonic 3" else "Piper con léxico") })
+        }
         for (kind in NeuralPack.entries) {
             val pack = packs[kind]
             Text(if (pack == null) "${kind.name}: sin modelo" else "${kind.name}: modelo instalado · " +
                 File(pack, "sha256.txt").readText().take(12), style = MaterialTheme.typography.bodySmall)
             Button(enabled = !busy && !importing, onClick = {
                 val types = arrayOf("application/zip", "application/octet-stream")
-                if (kind == NeuralPack.WHISPER) whisperPicker.launch(types) else piperPicker.launch(types)
+                when (kind) {
+                    NeuralPack.WHISPER -> whisperPicker.launch(types)
+                    NeuralPack.PIPER -> piperPicker.launch(types)
+                    NeuralPack.SUPERTONIC -> supertonicPicker.launch(types)
+                }
             }, modifier = Modifier.testTag("voice_import_${kind.folder}")) { Text("Importar / reemplazar ${kind.name}") }
             if (pack != null) TextButton(enabled = !busy && !importing, onClick = {
-                if (kind == NeuralPack.WHISPER) onAsr(false) else onTts(false)
+                if (kind == NeuralPack.WHISPER) onAsr(false) else if (kind == ttsPack) onTts(false)
                 operation { VoiceModelStore.remove(context, kind) }
             }) { Text("Eliminar ${kind.name}") }
         }

@@ -12,7 +12,8 @@ import kotlinx.coroutines.sync.Mutex
 
 internal enum class NeuralPack(val folder: String, val maxBytes: Long) {
     WHISPER("whisper", 512L * 1024 * 1024),
-    PIPER("piper", 256L * 1024 * 1024)
+    PIPER("piper", 256L * 1024 * 1024),
+    SUPERTONIC("supertonic", 256L * 1024 * 1024)
 }
 
 /** Private data only. Never extract APKs, native libraries, scripts or executable code. */
@@ -33,31 +34,28 @@ internal object VoiceModelStore {
         return parts.all { it.isNotBlank() && it != "." && it != ".." }
     }
 
+    val supertonicFiles = listOf("duration_predictor.int8.onnx", "text_encoder.int8.onnx",
+        "vector_estimator.int8.onnx", "vocoder.int8.onnx", "tts.json", "unicode_indexer.bin", "voice.bin")
+
     internal fun modelRoot(directory: File, kind: NeuralPack): File {
         fun valid(dir: File): Boolean = when (kind) {
             NeuralPack.WHISPER -> dir.listFiles().orEmpty().count { it.isFile && it.name.endsWith(".onnx") && it.name.contains("encoder") && !it.name.contains(".en-") } == 1 &&
                 dir.listFiles().orEmpty().count { it.isFile && it.name.endsWith(".onnx") && it.name.contains("decoder") } == 1 &&
                 dir.listFiles().orEmpty().count { it.isFile && it.name.endsWith("tokens.txt") } == 1
             NeuralPack.PIPER -> dir.listFiles().orEmpty().count { it.isFile && it.extension == "onnx" } == 1 &&
-                File(dir, "tokens.txt").isFile && File(dir, "espeak-ng-data").isDirectory &&
-                File(dir, "espeak-ng-data").listFiles().orEmpty().isNotEmpty()
+                File(dir, "tokens.txt").isFile && File(dir, "lexicon.txt").isFile
+            NeuralPack.SUPERTONIC -> supertonicFiles.all { File(dir, it).let { f -> f.isFile && f.length() > 0 } }
         }
         return (listOf(directory) + directory.listFiles().orEmpty().filter { it.isDirectory })
-            .singleOrNull(::valid) ?: throw IllegalArgumentException("Paquete incompatible. Se necesitan los archivos ONNX y tokens del modelo; Piper requiere espeak-ng-data.")
+            .singleOrNull(::valid) ?: throw IllegalArgumentException("Paquete incompatible. Revisa los archivos requeridos para Whisper, Piper con léxico o Supertonic.")
     }
 
     internal fun file(dir: File, predicate: (File) -> Boolean): File =
         dir.listFiles().orEmpty().single { it.isFile && predicate(it) }
 
     private fun allowed(name: String, kind: NeuralPack): Boolean {
-        val parts = name.split('/')
-        val file = parts.last()
-        if (kind == NeuralPack.PIPER && parts.dropLast(1).contains("espeak-ng-data")) {
-            // eSpeak dictionaries include extensionless files; reject executable suffixes.
-            return !file.substringAfterLast('.', "").lowercase().let {
-                it in setOf("so", "dll", "exe", "apk", "dex", "jar", "sh", "bat", "py", "js", "class")
-            }
-        }
+        val file = name.substringAfterLast('/')
+        if (kind == NeuralPack.SUPERTONIC && file in listOf("voice.bin", "unicode_indexer.bin")) return true
         return file.endsWith(".onnx") || file.endsWith(".txt") || file.endsWith(".json") ||
             file.startsWith("LICENSE") || file.startsWith("README") || file == "MODEL_CARD"
     }
