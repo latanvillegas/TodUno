@@ -106,6 +106,10 @@ class UiAccessibilityRegressionTest {
         compose.onNodeWithTag("about_version").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Versión ${BuildConfig.VERSION_NAME} (código ${BuildConfig.VERSION_CODE})")
             .assertIsDisplayed()
+        for (tag in listOf("about_source", "about_privacy", "about_credits", "about_nasa", "about_license")) {
+            compose.onNodeWithTag("about_dashboard").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).assertExists()
+        }
     }
 
     @Test
@@ -211,6 +215,30 @@ class UiAccessibilityRegressionTest {
         } finally {
             prefs.edit().remove("view_mode").commit()
         }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w1200dp-h1000dp")
+    fun clockDialChoiceSurvivesNavigation() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = com.example.ui.screens.ClockDialVisibilityStore.preferences(context)
+        prefs.edit().clear().commit()
+        try {
+            val vm = SeleniaViewModel()
+            host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+            compose.onNodeWithTag("nav_tab_clock").performClick()
+            compose.onNodeWithTag("world_clock_list").performScrollToNode(hasTestTag("analog_astronomical_clock"))
+            compose.onNodeWithTag("analog_astronomical_clock").assertExists()
+            compose.onNodeWithTag("toggle_analog_clock").performScrollTo().performClick()
+            compose.onNodeWithTag("analog_astronomical_clock").assertDoesNotExist()
+            compose.onNodeWithTag("clock_subtab_stopwatch").performClick()
+            compose.onNodeWithTag("clock_subtab_world").performClick()
+            compose.onNodeWithTag("world_clock_list").performScrollToNode(hasTestTag("toggle_analog_clock"))
+            compose.onNodeWithTag("analog_astronomical_clock").assertDoesNotExist()
+            compose.onNodeWithTag("toggle_analog_clock").performScrollTo().performClick()
+            compose.onNodeWithTag("analog_astronomical_clock").assertExists()
+            assertEquals(true, com.example.ui.screens.ClockDialVisibilityStore.read(prefs))
+        } finally { prefs.edit().clear().commit() }
     }
 
     @Test

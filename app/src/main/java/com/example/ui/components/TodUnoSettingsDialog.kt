@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.example.ui.AppDestination
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
@@ -300,62 +302,135 @@ private fun SettingsToggle(label: String, checked: Boolean, tag: String, onCheck
 }
 
 @Composable
+private fun AboutLink(label: String, tag: String, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text("↗", color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clearAndSetSemantics {})
+        }
+    }
+}
+
+@Composable
 private fun TodUnoAboutContent() {
     val uriHandler = LocalUriHandler.current
     var linkFailed by rememberSaveable { mutableStateOf(false) }
     fun openLink(url: String) {
         linkFailed = runCatching { uriHandler.openUri(url) }.isFailure
     }
-    SettingsSection(stringResource(R.string.about_title)) {
-        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null,
-            modifier = Modifier.size(84.dp))
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall)
-        Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-            color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("about_version"))
-        Text(stringResource(R.string.subtitle_observatory))
-        Text(stringResource(R.string.about_repository_label))
-        TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno") }) {
-            Text(stringResource(R.string.about_source))
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        CosmicReferenceCard(modifier = Modifier.fillMaxWidth().testTag("about_identity"), rgbHighlight = true) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AdaptiveHeroPair(
+                    first = {
+                        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null,
+                            modifier = Modifier.size(120.dp))
+                    },
+                    second = {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall,
+                                fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
+                                Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp).testTag("about_version"))
+                            }
+                            Text(stringResource(R.string.subtitle_observatory),
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.about_repository_label),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                )
+            }
         }
-        TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno/blob/main/CHANGELOG.md") }) {
-            Text(stringResource(R.string.premium_changelog))
+        val project: @Composable () -> Unit = {
+            SettingsSection("Proyecto y soporte") {
+                AboutLink(stringResource(R.string.about_source), "about_source") {
+                    openLink("https://github.com/latanvillegas/TodUno")
+                }
+                AboutLink(stringResource(R.string.premium_changelog), "about_changelog") {
+                    openLink("https://github.com/latanvillegas/TodUno/blob/main/CHANGELOG.md")
+                }
+                AboutLink(stringResource(R.string.about_support), "about_support") {
+                    openLink("https://github.com/latanvillegas/TodUno/issues")
+                }
+                AboutLink(stringResource(R.string.about_privacy), "about_privacy") {
+                    openLink("https://github.com/latanvillegas/TodUno/blob/main/docs/PRIVACY_POLICY.md")
+                }
+                AboutLink(stringResource(R.string.about_documentation), "about_documentation") {
+                    openLink("https://github.com/latanvillegas/TodUno/tree/main/docs")
+                }
+            }
         }
-        TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno/issues") }) {
-            Text(stringResource(R.string.about_support))
+        val credits: @Composable () -> Unit = {
+            SettingsSection(stringResource(R.string.about_credits_title), MaterialTheme.colorScheme.tertiary) {
+                Text("Tecnología y cálculo", style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.testTag("about_credits").semantics { heading() })
+                Text(stringResource(R.string.about_credits_stack), style = MaterialTheme.typography.bodySmall)
+                Text("Astronomy Engine v2.1.19 · Don Cross · MIT", style = MaterialTheme.typography.bodyMedium)
+                AboutLink("Código y licencia de Astronomy Engine", "about_astronomy_engine") {
+                    openLink("https://github.com/cosinekitty/astronomy")
+                }
+                AboutLink(stringResource(R.string.about_credits_androidx), "about_androidx") {
+                    openLink("https://developer.android.com/jetpack/androidx")
+                }
+                AboutLink(stringResource(R.string.about_credits_kotlin), "about_kotlin") {
+                    openLink("https://github.com/JetBrains/kotlin")
+                }
+                AboutLink(stringResource(R.string.about_credits_coroutines), "about_coroutines") {
+                    openLink("https://github.com/Kotlin/kotlinx.coroutines")
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("Astronomía y recursos lunares", style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.semantics { heading() })
+                Text("Textura y relieve lunar visual: NASA Scientific Visualization Studio, Ernie Wright; equipos LRO/LROC y LOLA. Recursos distribuidos por physics-lab. Sin patrocinio de NASA.",
+                    style = MaterialTheme.typography.bodySmall)
+                AboutLink("NASA CGI Moon Kit", "about_nasa") {
+                    openLink("https://svs.gsfc.nasa.gov/4720/")
+                }
+                AboutLink("Procedencia de la textura derivada", "about_lunar_texture") {
+                    openLink("https://github.com/MaxwellLee/physics-lab/blob/71807f8e5f3f8cfd29630ea46e4cf00d15693bc5/assets/textures/SOURCES.md")
+                }
+                AboutLink(stringResource(R.string.about_credits_solar), "about_solar_reference") {
+                    openLink("https://aa.usno.navy.mil/faq/sun_approx")
+                }
+            }
         }
-        TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno/blob/main/docs/PRIVACY_POLICY.md") }) {
-            Text(stringResource(R.string.about_privacy))
+        val legal: @Composable () -> Unit = {
+            SettingsSection(stringResource(R.string.about_license_title)) {
+                Column(Modifier.testTag("about_license"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.about_license_unassigned), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.about_notices_pending), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
-        Text(stringResource(R.string.about_credits_title), style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.testTag("about_credits"))
-        Text(stringResource(R.string.about_credits_owner))
-        Text(stringResource(R.string.about_credits_stack), style = MaterialTheme.typography.bodySmall)
-        Text("Astronomy Engine v2.1.19 · Don Cross · MIT", style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = { openLink("https://github.com/cosinekitty/astronomy") }) { Text("Código y licencia de Astronomy Engine") }
-        TextButton(onClick = { openLink("https://developer.android.com/jetpack/androidx") }) {
-            Text(stringResource(R.string.about_credits_androidx))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth >= 680.dp && LocalDensity.current.fontScale <= 1.15f) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        project()
+                        legal()
+                    }
+                    Column(Modifier.weight(1f)) { credits() }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    project()
+                    credits()
+                    legal()
+                }
+            }
         }
-        TextButton(onClick = { openLink("https://github.com/JetBrains/kotlin") }) {
-            Text(stringResource(R.string.about_credits_kotlin))
-        }
-        TextButton(onClick = { openLink("https://github.com/Kotlin/kotlinx.coroutines") }) {
-            Text(stringResource(R.string.about_credits_coroutines))
-        }
-        Text("Textura y relieve lunar visual: NASA Scientific Visualization Studio, Ernie Wright; equipos LRO/LROC y LOLA. Recursos distribuidos por physics-lab. Sin patrocinio de NASA.",
-            style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = { openLink("https://svs.gsfc.nasa.gov/4720/") }) { Text("NASA CGI Moon Kit") }
-        TextButton(onClick = { openLink("https://github.com/MaxwellLee/physics-lab/blob/71807f8e5f3f8cfd29630ea46e4cf00d15693bc5/assets/textures/SOURCES.md") }) { Text("Procedencia de la textura derivada") }
-        TextButton(onClick = { openLink("https://aa.usno.navy.mil/faq/sun_approx") }) {
-            Text(stringResource(R.string.about_credits_solar))
-        }
-        TextButton(onClick = { openLink("https://github.com/latanvillegas/TodUno/tree/main/docs") }) {
-            Text(stringResource(R.string.about_documentation))
-        }
-        Text(stringResource(R.string.about_license_title), style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.testTag("about_license"))
-        Text(stringResource(R.string.about_license_unassigned), style = MaterialTheme.typography.bodySmall)
-        Text(stringResource(R.string.about_notices_pending), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (linkFailed) Text(stringResource(R.string.about_link_error), color = MaterialTheme.colorScheme.error)
     }
 }

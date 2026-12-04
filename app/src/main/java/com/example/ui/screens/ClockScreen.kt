@@ -582,7 +582,17 @@ private fun AstronomicalAndWorldClockContent(
             ?: WatchDialPreset.SAPPHIRE_ASTRAL
     }
     var showManageCitiesDialog by rememberSaveable { mutableStateOf(false) }
-    var showAnalog by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val dialPreferences = remember(context) { ClockDialVisibilityStore.preferences(context) }
+    var showAnalog by remember(dialPreferences) { mutableStateOf(ClockDialVisibilityStore.read(dialPreferences)) }
+    DisposableEffect(dialPreferences) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            showAnalog = ClockDialVisibilityStore.read(dialPreferences)
+        }
+        dialPreferences.registerOnSharedPreferenceChangeListener(listener)
+        showAnalog = ClockDialVisibilityStore.read(dialPreferences)
+        onDispose { dialPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     // Strictly only cities added by the user (zero default/pre-populated cities)
     val userAddedCities = remember(selectedWorldCityIds) {
@@ -651,6 +661,13 @@ private fun AstronomicalAndWorldClockContent(
                     Text(currentDate.formatSpanishLong().replaceFirstChar { it.uppercase() },
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center)
+                    ReferenceActionButton(onClick = {
+                        val next = !showAnalog
+                        showAnalog = next
+                        ClockDialVisibilityStore.save(dialPreferences, next)
+                    }, modifier = Modifier.heightIn(min = 48.dp).testTag("toggle_analog_clock")) {
+                        Text(if (showAnalog) "Ocultar esfera" else "Mostrar esfera")
+                    }
                     if (showAnalog) {
                     // Optional analog dial and presets.
                     LazyRow(
@@ -766,10 +783,6 @@ private fun AstronomicalAndWorldClockContent(
                             timeZoneRevision, selectedDialPreset, includeAstronomy = astronomyOnly)
                         Text(todayMoon.phaseType.spanishName, modifier = Modifier.testTag("clock_today_moon_phase"),
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    ReferenceActionButton(onClick = { showAnalog = !showAnalog },
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("toggle_analog_clock")) {
-                        Text(if (showAnalog) "Ocultar esfera" else "Mostrar esfera")
                     }
                 }
             }
