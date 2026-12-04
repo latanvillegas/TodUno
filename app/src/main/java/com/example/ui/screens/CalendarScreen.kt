@@ -901,9 +901,11 @@ private fun ReferenceSelectedDate(uiState: SeleniaUiState, onToday: () -> Unit, 
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Text("Iluminación %.1f%%  ·  Edad lunar %.2f d".format(Locale.US,
-                info.illuminationPercent, info.lunarAgeDays), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Iluminación %.1f%%".format(Locale.US, info.illuminationPercent),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(com.example.ui.components.formatLunarAge(info.lunarAgeDays),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("calendar_selected_lunar_age"))
             CalendarFestivityDetails(uiState.selectedDate, festivityOptions)
             FilledTonalButton(onClick = onOpenMoon, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .testTag("calendar_open_moon")) { Text("Ver en Luna") }

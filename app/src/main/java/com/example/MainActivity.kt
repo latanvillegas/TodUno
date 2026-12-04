@@ -1,6 +1,5 @@
 package com.example
 
-import com.example.ui.components.instrumentSurfaceBrush
 import androidx.compose.ui.unit.Dp
 import com.example.ui.components.TodUnoQuickSettings
 import com.example.ui.components.enterpriseRgbBorder
@@ -264,12 +263,10 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                     }
                 } else {
                     NavigationRail(
-                        containerColor = if (LocalInstrumentDepth.current)
-                            Color.Transparent else MaterialTheme.colorScheme.surface,
+                        containerColor = if (LocalAppDarkTheme.current) Color.Black else Color.White,
+                        contentColor = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.width(standardRailWidth).fillMaxHeight()
-                            .then(if (LocalInstrumentDepth.current) Modifier.background(
-                                instrumentSurfaceBrush(MaterialTheme.colorScheme.surface, emphasized = true))
-                                else Modifier),
+                            .testTag("main_navigation_rail"),
                         header = {
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleSmall,

@@ -1,6 +1,10 @@
 package com.example
 
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -312,6 +316,48 @@ class UiAccessibilityRegressionTest {
         val selector = compose.onNodeWithTag("calendar_view_selector").fetchSemanticsNode().boundsInRoot
         org.junit.Assert.assertTrue(selector.left >= tab.right)
         org.junit.Assert.assertTrue(kotlin.math.abs(selector.center.y - tab.center.y) <= 8f)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w800dp-h1200dp")
+    fun navigationRailUsesPureBlackAndWhiteAcrossThemes() {
+        val vm = SeleniaViewModel()
+        vm.setAppearanceMode(AppearanceMode.DARK)
+        host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+        fun assertRailColor(expected: Color) {
+            compose.waitForIdle()
+            val bitmap = compose.onNodeWithTag("main_navigation_rail").captureToImage()
+            val pixels = bitmap.toPixelMap()
+            assertEquals(expected, pixels[bitmap.width / 2, bitmap.height - 8])
+        }
+        assertRailColor(Color.Black)
+        compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.LIGHT) }
+        assertRailColor(Color.White)
+        compose.onNodeWithTag("nav_tab_calculator").performClick()
+        assertRailColor(Color.White)
+        compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.DARK) }
+        assertRailColor(Color.Black)
+    }
+
+    @Test
+    fun calendarDisplaysLunarAgeInDaysHoursAndMinutes() {
+        val vm = SeleniaViewModel()
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("toduno_calendar_ui", android.content.Context.MODE_PRIVATE)
+        val previous = prefs.getString("view_mode", null)
+        prefs.edit().putString("view_mode", "MONTH_AND_DAY").commit()
+        try {
+            vm.selectDate(com.example.domain.SimpleDate(2026, 12, 4))
+            val expected = com.example.ui.components.formatLunarAge(vm.uiState.value.selectedDayLunarInfo.lunarAgeDays)
+            host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_selected_lunar_age"))
+            compose.onNodeWithTag("calendar_selected_lunar_age").assertTextEquals(expected)
+            org.junit.Assert.assertTrue(Regex("[0-9]+ d [0-9]+ h [0-9]+ min de edad lunar").matches(expected))
+        } finally {
+            val edit = prefs.edit()
+            if (previous == null) edit.remove("view_mode") else edit.putString("view_mode", previous)
+            edit.commit()
+        }
     }
 
     @Test
