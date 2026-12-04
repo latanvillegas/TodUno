@@ -120,14 +120,9 @@ internal fun rememberCalendarViewMode(): Pair<CalendarViewMode, (CalendarViewMod
 @Composable
 internal fun CalendarModeSelector(mode: CalendarViewMode, onChange: (CalendarViewMode) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("Vista del calendario", style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        OutlinedButton(onClick = { expanded = true },
-            modifier = Modifier.heightIn(min = 48.dp).testTag("calendar_view_selector")) {
-            Text(mode.label + " ▾")
-        }
+    OutlinedButton(onClick = { expanded = true },
+        modifier = Modifier.heightIn(min = 48.dp).testTag("calendar_view_selector")) {
+        Text(mode.label + " ▾")
     }
     if (expanded) AlertDialog(
         onDismissRequest = { expanded = false },
@@ -147,8 +142,6 @@ internal fun CalendarModeSelector(mode: CalendarViewMode, onChange: (CalendarVie
                         RadioButton(selected = option == mode, onClick = null)
                         Column(Modifier.weight(1f)) {
                             Text(option.label, style = MaterialTheme.typography.bodyLarge)
-                            Text(option.description, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -187,7 +180,8 @@ internal fun LazyGridScope.calendarWeekItems(
     dates: List<SimpleDate>,
     state: SeleniaUiState,
     options: FestivityOptions,
-    onOpenDay: (SimpleDate) -> Unit
+    onOpenDay: (SimpleDate) -> Unit,
+    onOpenNote: (SimpleDate) -> Unit
 ) {
     val known = state.calendarCells.associate { it.date to it.lunarInfo }
     dates.forEach { date ->
@@ -197,7 +191,7 @@ internal fun LazyGridScope.calendarWeekItems(
         }
         entries.forEachIndexed { index, note ->
             fullWidthItem("week_entry_${date.storageKey}_${note.id}_$index") {
-                CalendarAgendaEntry(note, includeDate = false) { onOpenDay(date) }
+                CalendarAgendaEntry(note, includeDate = false) { onOpenNote(date) }
             }
         }
     }

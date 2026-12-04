@@ -271,6 +271,50 @@ class UiAccessibilityRegressionTest {
     }
 
     @Test
+    fun calendarKeepsDayNotesEditorInNotesTabOnly() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("toduno_calendar_ui", android.content.Context.MODE_PRIVATE)
+        val previous = prefs.getString("view_mode", null)
+        prefs.edit().putString("view_mode", "MONTH_AND_DAY").commit()
+        val vm = SeleniaViewModel()
+        val selected = com.example.domain.SimpleDate(2026, 12, 4)
+        try {
+            vm.selectDate(selected)
+            host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+            compose.onNodeWithTag("calendar_country_status").assertDoesNotExist()
+            compose.onNodeWithText("Vista del calendario").assertDoesNotExist()
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_selected_date_summary"))
+            compose.onNodeWithTag("calendar_selected_date_summary").assertExists()
+            compose.onNodeWithTag("calendar_notes_day_panel").assertDoesNotExist()
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_reference_tab_1"))
+            compose.onNodeWithTag("calendar_reference_tab_1").performClick()
+            compose.onNodeWithTag("calendar_view_selector").assertDoesNotExist()
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("toggle_add_note_button"))
+            compose.onNodeWithTag("calendar_notes_day_panel").assertExists()
+            compose.onNodeWithTag("toggle_add_note_button").performScrollTo().performClick()
+            compose.onNodeWithTag("calendar_note_input").performScrollTo().assertIsDisplayed()
+            assertEquals(selected, vm.uiState.value.selectedDate)
+            assertEquals("MONTH_AND_DAY", prefs.getString("view_mode", null))
+        } finally {
+            val edit = prefs.edit()
+            if (previous == null) edit.remove("view_mode") else edit.putString("view_mode", previous)
+            edit.commit()
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w800dp-h1200dp")
+    fun wideCalendarAlignsViewSelectorWithTabs() {
+        val vm = SeleniaViewModel()
+        host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+        compose.onNodeWithTag("calendar_header_row").assertExists()
+        val tab = compose.onNodeWithTag("calendar_reference_tab_0").fetchSemanticsNode().boundsInRoot
+        val selector = compose.onNodeWithTag("calendar_view_selector").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(selector.left >= tab.right)
+        org.junit.Assert.assertTrue(kotlin.math.abs(selector.center.y - tab.center.y) <= 8f)
+    }
+
+    @Test
     fun upcomingPhaseDatesAreOwnedByCalendarNotMoon() {
         val vm = SeleniaViewModel()
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()

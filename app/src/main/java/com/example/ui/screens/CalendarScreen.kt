@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import com.example.ui.components.calendarCatalogStatus
-import com.example.ui.components.calendarCountryName
 import com.example.ui.components.CalendarUpcomingPhases
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.ImageBitmap
@@ -191,6 +189,7 @@ fun CalendarScreen(
     val weekDates = remember(uiState.selectedDate) { calendarWeekDates(uiState.selectedDate) }
     val showMonth = calendarMode == CalendarViewMode.MONTH || calendarMode == CalendarViewMode.MONTH_AND_DAY
     val showDay = calendarMode == CalendarViewMode.DAY || calendarMode == CalendarViewMode.MONTH_AND_DAY
+    var pendingNotesDateKey by rememberSaveable { mutableStateOf<String?>(null) }
     var formDateKey by rememberSaveable { mutableStateOf(uiState.selectedDate.storageKey) }
     val (festivityOptions, _) = rememberFestivityOptions()
     val festivities = remember(uiState.calendarCells, festivityOptions) {
@@ -258,6 +257,22 @@ fun CalendarScreen(
     fun openDay(date: SimpleDate) {
         onSelectDate(date)
         setCalendarMode(CalendarViewMode.DAY)
+    }
+
+    fun openNotes(date: SimpleDate) {
+        resetNoteForm()
+        pendingNotesDateKey = date.storageKey
+        onSelectDate(date)
+        calendarSection = 1
+    }
+
+    LaunchedEffect(pendingNotesDateKey, uiState.selectedDate) {
+        if (pendingNotesDateKey == uiState.selectedDate.storageKey) pendingNotesDateKey = null
+    }
+
+    fun changeSection(section: Int) {
+        pendingNotesDateKey = null
+        calendarSection = section
     }
 
     if (showMonthYearPicker) {
@@ -329,22 +344,37 @@ fun CalendarScreen(
             fullWidthItem("calendar_heading") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PremiumSectionHeader(stringResource(R.string.premium_calendar_title), "")
-                    ReferenceTabs(listOf("Calendario", "Notas"),
-                        referenceTab, "calendar_reference_tab") { calendarSection = it }
-                    if (referenceTab == 0) {
-                        Text(calendarCountryName(festivityOptions.countryCode) + " · " +
-                            calendarCatalogStatus(festivityOptions, uiState.displayYear),
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testTag("calendar_country_status"))
+                    val tabs: @Composable () -> Unit = {
+                        ReferenceTabs(listOf("Calendario", "Notas"),
+                            referenceTab, "calendar_reference_tab", ::changeSection)
                     }
-                    if (referenceTab == 0) CalendarModeSelector(calendarMode) { next ->
-                        if ((next == CalendarViewMode.DAY || next == CalendarViewMode.WEEK) &&
-                            (uiState.selectedDate.year != uiState.displayYear ||
-                                uiState.selectedDate.month != uiState.displayMonth)) {
-                            onJumpToYearMonth(uiState.displayYear, uiState.displayMonth)
+                    val selector: @Composable () -> Unit = {
+                        CalendarModeSelector(calendarMode) { next ->
+                            if ((next == CalendarViewMode.DAY || next == CalendarViewMode.WEEK) &&
+                                (uiState.selectedDate.year != uiState.displayYear ||
+                                    uiState.selectedDate.month != uiState.displayMonth)) {
+                                onJumpToYearMonth(uiState.displayYear, uiState.displayMonth)
+                            }
+                            setCalendarMode(next)
                         }
-                        setCalendarMode(next)
                     }
+                    if (referenceTab == 0) {
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            if (maxWidth.value / maxOf(1f, LocalDensity.current.fontScale) >= 400f) {
+                                Row(Modifier.fillMaxWidth().testTag("calendar_header_row"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Box(Modifier.weight(1f)) { tabs() }
+                                    selector()
+                                }
+                            } else {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    tabs()
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { selector() }
+                                }
+                            }
+                        }
+                    } else tabs()
                 }
             }
             if (referenceTab == 0 && calendarMode in listOf(CalendarViewMode.DAY, CalendarViewMode.WEEK)) {
@@ -359,7 +389,7 @@ fun CalendarScreen(
                 }
             }
             if (referenceTab == 0 && calendarMode == CalendarViewMode.WEEK) {
-                calendarWeekItems(weekDates, uiState, festivityOptions, ::openDay)
+                calendarWeekItems(weekDates, uiState, festivityOptions, ::openDay, ::openNotes)
             }
             if (referenceTab == 0 && calendarMode == CalendarViewMode.YEAR) {
                 fullWidthItem("year_period") {
@@ -379,12 +409,12 @@ fun CalendarScreen(
                 if (ordered.isEmpty()) fullWidthItem("empty_agenda") {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("No hay eventos registrados", style = MaterialTheme.typography.titleMedium)
-                        FilledTonalButton(onClick = { openDay(uiState.today) }) { Text("Abrir hoy") }
+                        FilledTonalButton(onClick = { openNotes(uiState.today) }) { Text("Abrir hoy") }
                     }
                 }
                 ordered.forEachIndexed { index, note ->
                     fullWidthItem("agenda_entry_${note.date.storageKey}_${note.id}_$index") {
-                        CalendarAgendaEntry(note, includeDate = true) { openDay(note.date) }
+                        CalendarAgendaEntry(note, includeDate = true) { openNotes(note.date) }
                     }
                 }
             }
@@ -562,24 +592,33 @@ fun CalendarScreen(
               }
             }
 
-            // 3. Personal Notes & Agenda for Selected Day (Create, Edit, Custom HH:mm Reminder & Search All)
-            if (referenceTab == 1 && onChangeSeries != null) fullWidthItem("agenda_series") {
-                com.example.ui.components.AgendaSeriesPanel(uiState.notesByDate, onChangeSeries)
+            if (referenceTab == 0 && showDay) focusableSidePanelItem("selected_day_summary",
+                focused = calendarMode == CalendarViewMode.DAY) {
+                ReferenceSelectedDate(uiState, onJumpToToday, onOpenMoon, festivityOptions)
             }
-            if (referenceTab == 1 && onCreateRepetitions != null) fullWidthItem("agenda_repetitions") {
-                com.example.ui.components.AgendaRepetitionPanel(uiState.selectedDate, onCreateRepetitions)
+            // Notes owns editing and recurrence. Calendar retains read-only agenda views.
+            if (referenceTab == 1) fullWidthItem("notes_period") {
+                val previous = calendarStep(uiState.selectedDate, -1)
+                val next = calendarStep(uiState.selectedDate, 1)
+                CalendarPeriodHeader(uiState.selectedDate.formatSpanishLong(),
+                    previous != uiState.selectedDate, next != uiState.selectedDate,
+                    { openNotes(previous) }, { openNotes(next) }, { openNotes(uiState.today) })
             }
-            if (referenceTab == 1) fullWidthItem("focused_date_summary") { ReferenceSelectedDate(uiState, onJumpToToday, onOpenMoon, festivityOptions) }
-            if ((referenceTab == 0 && showDay) || referenceTab == 1) focusableSidePanelItem("notes_card",
-                focused = referenceTab == 1 || calendarMode == CalendarViewMode.DAY) {
+            val notesReady = pendingNotesDateKey == null || pendingNotesDateKey == uiState.selectedDate.storageKey
+            if (referenceTab == 1 && !notesReady) fullWidthItem("notes_pending") {
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Preparando fecha…")
+                    TextButton(onClick = { pendingNotesDateKey = null }) { Text("Cancelar") }
+                }
+            }
+            if (referenceTab == 1 && notesReady) fullWidthItem("notes_card") {
               Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (referenceTab == 0) ReferenceSelectedDate(uiState, onJumpToToday, onOpenMoon, festivityOptions)
                 CosmicReferenceCard(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
                     shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("calendar_notes_day_panel")
                 ) {
                     Column(
                         modifier = Modifier
@@ -596,11 +635,6 @@ fun CalendarScreen(
                                     text = "Notas y Eventos del Día",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = uiState.selectedDate.formatSpanishShort(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             FlowRow(
@@ -828,6 +862,13 @@ fun CalendarScreen(
                     }
                 }
               }
+            }
+
+            if (referenceTab == 1 && notesReady && onChangeSeries != null) fullWidthItem("agenda_series") {
+                com.example.ui.components.AgendaSeriesPanel(uiState.notesByDate, onChangeSeries)
+            }
+            if (referenceTab == 1 && notesReady && onCreateRepetitions != null) fullWidthItem("agenda_repetitions") {
+                com.example.ui.components.AgendaRepetitionPanel(uiState.selectedDate, onCreateRepetitions)
             }
 
             fullWidthItem("calendar_data_settings_link") {

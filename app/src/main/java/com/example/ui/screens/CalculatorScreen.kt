@@ -233,7 +233,7 @@ private fun ScientificCalculatorContent(
     PremiumDashboard(tag = "calculator_dashboard", spacing = 12.dp, referencePanels = true) {
         fullWidthItem("calculator_heading") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PremiumSectionHeader(stringResource(R.string.premium_calculator_title), stringResource(R.string.premium_calculator_subtitle))
+                PremiumSectionHeader(stringResource(R.string.premium_calculator_title), "")
                 ReferenceTabs(listOf("Científica", "Astronómica", "Conversor", "Historial", "Programador", "Ecuaciones"), referenceTab,
                     "calculator_reference_tab") { referenceTab = it }
             }
