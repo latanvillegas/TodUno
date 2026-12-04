@@ -73,6 +73,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.example.domain.ScientificCalculatorEngine
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -186,6 +189,39 @@ private fun ScientificCalculatorContent(
     }
     var showMemory by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
+    var editor by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(uiState.expression, TextRange(uiState.expression.length)))
+    }
+    var historyQuery by rememberSaveable { mutableStateOf("") }
+    val historyMatches = remember(uiState.calculationHistory, historyQuery) {
+        filterCalculatorHistory(uiState.calculationHistory, historyQuery)
+    }
+    LaunchedEffect(uiState.expression, editing) {
+        if (editing && editor.text != uiState.expression) {
+            editor = TextFieldValue(uiState.expression, TextRange(
+                editor.selection.start.coerceIn(0, uiState.expression.length),
+                editor.selection.end.coerceIn(0, uiState.expression.length)))
+        }
+    }
+    fun updateEditor(next: TextFieldValue) {
+        if (next.text.length > ScientificCalculatorEngine.MAX_EXPRESSION_LENGTH) return
+        editor = next
+        if (next.text != uiState.expression) onExpressionChanged?.invoke(next.text)
+    }
+    fun inputToken(token: String) {
+        if (editing && onExpressionChanged != null) updateEditor(insertCalculatorToken(editor, token))
+        else onInputToken(token)
+    }
+    fun deleteToken() {
+        if (editing && onExpressionChanged != null) updateEditor(deleteCalculatorToken(editor))
+        else onBackspace()
+    }
+    fun startEditing(expression: String) {
+        if (onExpressionChanged == null) return
+        editor = TextFieldValue(expression, TextRange(expression.length))
+        editing = true
+        if (expression != uiState.expression) onExpressionChanged(expression)
+    }
     var showExperience by rememberSaveable { mutableStateOf(false) }
     if (showExperience) CalculatorExperienceDialog { showExperience = false }
     val evaluated = remember(uiState.expression, uiState.isRadiansMode) {
@@ -248,8 +284,8 @@ private fun ScientificCalculatorContent(
                         )
                     }
                     if (editing && onExpressionChanged != null) {
-                        androidx.compose.material3.OutlinedTextField(value = uiState.expression,
-                            onValueChange = onExpressionChanged, label = { Text("Expresión") },
+                        androidx.compose.material3.OutlinedTextField(value = editor,
+                            onValueChange = { updateEditor(it) }, label = { Text("Expresión") },
                             modifier = Modifier.fillMaxWidth().testTag("calc_expression_editor"))
                     } else Text(
                         text = uiState.expression.ifEmpty { "0" },
@@ -306,7 +342,9 @@ private fun ScientificCalculatorContent(
                 AssistChip(
                     onClick = {
                         if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onInsertLastAnswer()
+                        if (editing && onExpressionChanged != null) {
+                            uiState.lastAnswer.takeIf { it.isNotBlank() && it != "Error" }?.let(::inputToken)
+                        } else onInsertLastAnswer()
                     },
                     label = { Text("Ans") },
                     modifier = Modifier.testTag("calc_ans_chip")
@@ -337,8 +375,10 @@ private fun ScientificCalculatorContent(
                 )
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (onExpressionChanged != null) AssistChip(onClick = { editing = !editing },
-                    label = { Text(if (editing) "Cerrar edición" else "Editar expresión") })
+                if (onExpressionChanged != null) AssistChip(onClick = {
+                    if (editing) editing = false else startEditing(uiState.expression)
+                }, label = { Text(if (editing) "Cerrar edición" else "Editar expresión") },
+                    modifier = Modifier.testTag("calc_edit_expression"))
                 AssistChip(onClick = { showMemory = !showMemory }, label = { Text("Memoria") })
                 AssistChip(onClick = { showExperience = true }, label = { Text("Estilo y efectos") },
                     modifier = Modifier.testTag("calc_experience_settings"))
@@ -346,7 +386,7 @@ private fun ScientificCalculatorContent(
                     AssistChip(onClick = { changeMemory(null) }, label = { Text("MC") })
                     AssistChip(onClick = {
                         val token = "(" + com.example.domain.ScientificCalculatorEngine.formatNumber(memory) + ")"
-                        onInputToken(token)
+                        inputToken(token)
                     }, label = { Text("MR") })
                     AssistChip(enabled = evaluated?.let { (memory + it).isFinite() } == true,
                         onClick = { evaluated?.let { changeMemory(it) } }, label = { Text("M+") })
@@ -365,26 +405,26 @@ private fun ScientificCalculatorContent(
                     val sinLabel = if (isInv) "sin⁻¹" else "sin("
                     val sinToken = if (isInv) "asin(" else "sin("
                     CalcKeyButton(sinLabel, Modifier.weight(1f), isScientific = true, tag = "key_sin") {
-                        onInputToken(sinToken)
+                        inputToken(sinToken)
                     }
 
                     val cosLabel = if (isInv) "cos⁻¹" else "cos("
                     val cosToken = if (isInv) "acos(" else "cos("
                     CalcKeyButton(cosLabel, Modifier.weight(1f), isScientific = true, tag = "key_cos") {
-                        onInputToken(cosToken)
+                        inputToken(cosToken)
                     }
 
                     val tanLabel = if (isInv) "tan⁻¹" else "tan("
                     val tanToken = if (isInv) "atan(" else "tan("
                     CalcKeyButton(tanLabel, Modifier.weight(1f), isScientific = true, tag = "key_tan") {
-                        onInputToken(tanToken)
+                        inputToken(tanToken)
                     }
 
                     CalcKeyButton("√(", Modifier.weight(1f), isScientific = true, tag = "key_sqrt") {
-                        onInputToken("√(")
+                        inputToken("√(")
                     }
                     CalcKeyButton("^", Modifier.weight(1f), isScientific = true, tag = "key_pow") {
-                        onInputToken("^")
+                        inputToken("^")
                     }
                 }
 
@@ -393,26 +433,26 @@ private fun ScientificCalculatorContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CalcKeyButton("(", Modifier.weight(1f), isScientific = true, tag = "key_open_paren") {
-                        onInputToken("(")
+                        inputToken("(")
                     }
                     CalcKeyButton(")", Modifier.weight(1f), isScientific = true, tag = "key_close_paren") {
-                        onInputToken(")")
+                        inputToken(")")
                     }
 
                     val constLabel = if (isInv) "e" else "π"
                     CalcKeyButton(constLabel, Modifier.weight(1f), isScientific = true, tag = "key_pi") {
-                        onInputToken(constLabel)
+                        inputToken(constLabel)
                     }
 
                     val logLabel = if (isInv) "log(" else "ln("
                     CalcKeyButton(logLabel, Modifier.weight(1f), isScientific = true, tag = "key_ln") {
-                        onInputToken(logLabel)
+                        inputToken(logLabel)
                     }
 
                     val postfixLabel = if (isInv) "x!" else "%"
                     val postfixToken = if (isInv) "!" else "%"
                     CalcKeyButton(postfixLabel, Modifier.weight(1f), isScientific = true, tag = "key_percent") {
-                        onInputToken(postfixToken)
+                        inputToken(postfixToken)
                     }
                 }
 
@@ -421,6 +461,7 @@ private fun ScientificCalculatorContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CalcKeyButton("AC", Modifier.weight(1f), isDanger = true, tag = "key_clear") {
+                        editor = TextFieldValue("")
                         onClear()
                     }
                     PremiumCalculatorKey(
@@ -428,7 +469,7 @@ private fun ScientificCalculatorContent(
                         modifier = Modifier.weight(1f),
                         tag = "key_backspace",
                         spokenLabel = stringResource(R.string.calc_backspace_desc),
-                        onClick = onBackspace
+                        onClick = ::deleteToken
                     ) { color ->
                         Icon(
                             imageVector = SeleniaVectorIcons.Backspace,
@@ -437,10 +478,10 @@ private fun ScientificCalculatorContent(
                         )
                     }
                     CalcKeyButton("÷", Modifier.weight(1f), isOperator = true, tag = "key_divide") {
-                        onInputToken("÷")
+                        inputToken("÷")
                     }
                     CalcKeyButton("×", Modifier.weight(1f), isOperator = true, tag = "key_multiply") {
-                        onInputToken("×")
+                        inputToken("×")
                     }
                 }
 
@@ -448,11 +489,11 @@ private fun ScientificCalculatorContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    CalcKeyButton("7", Modifier.weight(1f), tag = "key_7") { onInputToken("7") }
-                    CalcKeyButton("8", Modifier.weight(1f), tag = "key_8") { onInputToken("8") }
-                    CalcKeyButton("9", Modifier.weight(1f), tag = "key_9") { onInputToken("9") }
+                    CalcKeyButton("7", Modifier.weight(1f), tag = "key_7") { inputToken("7") }
+                    CalcKeyButton("8", Modifier.weight(1f), tag = "key_8") { inputToken("8") }
+                    CalcKeyButton("9", Modifier.weight(1f), tag = "key_9") { inputToken("9") }
                     CalcKeyButton("−", Modifier.weight(1f), isOperator = true, tag = "key_minus") {
-                        onInputToken("-")
+                        inputToken("-")
                     }
                 }
 
@@ -460,11 +501,11 @@ private fun ScientificCalculatorContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    CalcKeyButton("4", Modifier.weight(1f), tag = "key_4") { onInputToken("4") }
-                    CalcKeyButton("5", Modifier.weight(1f), tag = "key_5") { onInputToken("5") }
-                    CalcKeyButton("6", Modifier.weight(1f), tag = "key_6") { onInputToken("6") }
+                    CalcKeyButton("4", Modifier.weight(1f), tag = "key_4") { inputToken("4") }
+                    CalcKeyButton("5", Modifier.weight(1f), tag = "key_5") { inputToken("5") }
+                    CalcKeyButton("6", Modifier.weight(1f), tag = "key_6") { inputToken("6") }
                     CalcKeyButton("+", Modifier.weight(1f), isOperator = true, tag = "key_plus") {
-                        onInputToken("+")
+                        inputToken("+")
                     }
                 }
 
@@ -472,9 +513,9 @@ private fun ScientificCalculatorContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    CalcKeyButton("1", Modifier.weight(1f), tag = "key_1") { onInputToken("1") }
-                    CalcKeyButton("2", Modifier.weight(1f), tag = "key_2") { onInputToken("2") }
-                    CalcKeyButton("3", Modifier.weight(1f), tag = "key_3") { onInputToken("3") }
+                    CalcKeyButton("1", Modifier.weight(1f), tag = "key_1") { inputToken("1") }
+                    CalcKeyButton("2", Modifier.weight(1f), tag = "key_2") { inputToken("2") }
+                    CalcKeyButton("3", Modifier.weight(1f), tag = "key_3") { inputToken("3") }
                     CalcKeyButton("=", Modifier.weight(1f), isPrimaryEqual = true, tag = "key_equals") {
                         onEvaluate(null)
                     }
@@ -484,9 +525,9 @@ private fun ScientificCalculatorContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    CalcKeyButton("0", Modifier.weight(2f), tag = "key_0") { onInputToken("0") }
-                    CalcKeyButton(".", Modifier.weight(1f), tag = "key_decimal") { onInputToken(".") }
-                    CalcKeyButton("00", Modifier.weight(1f), tag = "key_double_zero") { onInputToken("00") }
+                    CalcKeyButton("0", Modifier.weight(2f), tag = "key_0") { inputToken("0") }
+                    CalcKeyButton(".", Modifier.weight(1f), tag = "key_decimal") { inputToken(".") }
+                    CalcKeyButton("00", Modifier.weight(1f), tag = "key_double_zero") { inputToken("00") }
                 }
             }
           }
@@ -537,20 +578,32 @@ private fun ScientificCalculatorContent(
                         }
                     }
 
+                    if (referenceTab == 3 && uiState.calculationHistory.isNotEmpty()) {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = historyQuery, onValueChange = { historyQuery = it.take(256) },
+                            label = { Text("Buscar expresión o resultado") },
+                            singleLine = true, modifier = Modifier.fillMaxWidth().testTag("calc_history_search")
+                        )
+                        Text("${historyMatches.size} de ${uiState.calculationHistory.size} operaciones",
+                            style = MaterialTheme.typography.labelSmall)
+                    }
                     if (uiState.calculationHistory.isEmpty()) {
                         Text(
                             text = stringResource(R.string.calc_history_empty),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    } else if (referenceTab == 3 && historyMatches.isEmpty()) {
+                        Text("No hay coincidencias", style = MaterialTheme.typography.bodyMedium)
                     } else {
-                        uiState.calculationHistory.take(6).forEach { item ->
+                        val records = if (referenceTab == 3) historyMatches else uiState.calculationHistory.take(6)
+                        records.forEach { item ->
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 shape = MaterialTheme.shapes.small,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable(role = Role.Button) { onUseHistoryItem(item); referenceTab = 0 }
+                                    .clickable(role = Role.Button) { editing = false; onUseHistoryItem(item); referenceTab = 0 }
                                     .testTag("history_item_${item.id}")
                             ) {
                                 Row(
@@ -574,11 +627,25 @@ private fun ScientificCalculatorContent(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    Text(
-                                        text = "= ${item.result}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = "= ${item.result}",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (referenceTab == 3) {
+                                            TextButton(onClick = {
+                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                                clipboard?.setPrimaryClip(ClipData.newPlainText("TodUno Resultado", item.result))
+                                            }, modifier = Modifier.testTag("history_copy_${item.id}")) { Text("Copiar") }
+                                            if (onExpressionChanged != null) TextButton(onClick = {
+                                                startEditing(item.expression)
+                                                referenceTab = 0
+                                            }, modifier = Modifier.testTag("history_edit_${item.id}")) { Text("Editar") }
+                                        }
+                                    }
                                 }
                             }
                         }

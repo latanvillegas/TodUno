@@ -193,8 +193,7 @@ class SeleniaViewModel(
                         val preview = if (current.expression.isBlank()) {
                             current.liveResultPreview
                         } else {
-                            ScientificCalculatorEngine.evaluate(current.expression, settings.isRadiansMode)
-                                .map { ScientificCalculatorEngine.formatNumber(it) }
+                            ScientificCalculatorEngine.evaluateFormatted(current.expression, settings.isRadiansMode)
                                 .getOrDefault(current.liveResultPreview)
                         }
 
@@ -786,8 +785,7 @@ class SeleniaViewModel(
         } else {
             _uiState.update { current ->
                 val preview = if (current.expression.isBlank()) "0" else
-                    ScientificCalculatorEngine.evaluate(current.expression, defaults.isRadiansMode)
-                        .map { ScientificCalculatorEngine.formatNumber(it) }
+                    ScientificCalculatorEngine.evaluateFormatted(current.expression, defaults.isRadiansMode)
                         .getOrDefault(current.liveResultPreview)
                 current.copy(
                     appearanceMode = defaults.appearanceMode,
@@ -1138,8 +1136,7 @@ class SeleniaViewModel(
             val preview = if (current.expression.isBlank()) {
                 "0"
             } else {
-                ScientificCalculatorEngine.evaluate(current.expression, nextRad)
-                    .map { ScientificCalculatorEngine.formatNumber(it) }
+                ScientificCalculatorEngine.evaluateFormatted(current.expression, nextRad)
                     .getOrDefault(current.liveResultPreview)
             }
             current.copy(
@@ -1173,8 +1170,7 @@ class SeleniaViewModel(
                 else -> base + token
             }
 
-            val preview = ScientificCalculatorEngine.evaluate(newExpr, current.isRadiansMode)
-                .map { ScientificCalculatorEngine.formatNumber(it) }
+            val preview = ScientificCalculatorEngine.evaluateFormatted(newExpr, current.isRadiansMode)
                 .getOrDefault(current.liveResultPreview)
             current.copy(
                 expression = newExpr,
@@ -1200,8 +1196,7 @@ class SeleniaViewModel(
     fun onCalculatorExpressionChanged(expression: String) {
         if (expression.length > ScientificCalculatorEngine.MAX_EXPRESSION_LENGTH) return
         _uiState.update { current ->
-            val preview = if (expression.isBlank()) "0" else ScientificCalculatorEngine.evaluate(expression, current.isRadiansMode)
-                .map { ScientificCalculatorEngine.formatNumber(it) }.getOrDefault("Error")
+            val preview = if (expression.isBlank()) "0" else ScientificCalculatorEngine.evaluateFormatted(expression, current.isRadiansMode).getOrDefault("Error")
             current.copy(expression = expression, liveResultPreview = preview)
         }
     }
@@ -1223,8 +1218,7 @@ class SeleniaViewModel(
             val preview = if (newExpr.isEmpty()) {
                 "0"
             } else {
-                ScientificCalculatorEngine.evaluate(newExpr, current.isRadiansMode)
-                    .map { ScientificCalculatorEngine.formatNumber(it) }
+                ScientificCalculatorEngine.evaluateFormatted(newExpr, current.isRadiansMode)
                     .getOrDefault(current.liveResultPreview)
             }
             current.copy(
@@ -1239,10 +1233,9 @@ class SeleniaViewModel(
         _uiState.update { current ->
             val trimmedExpr = current.expression.trim()
             if (trimmedExpr.isEmpty()) return@update current
-            val evalResult = ScientificCalculatorEngine.evaluate(trimmedExpr, current.isRadiansMode)
+            val evalResult = ScientificCalculatorEngine.evaluateFormatted(trimmedExpr, current.isRadiansMode)
             evalResult.fold(
-                onSuccess = { num ->
-                    val formatted = ScientificCalculatorEngine.formatNumber(num)
+                onSuccess = { formatted ->
                     val topRecord = current.calculationHistory.firstOrNull()
                     val isTrivialIdentity = customBadge == null && trimmedExpr == formatted
                     val isConsecutiveDuplicate = topRecord != null &&
