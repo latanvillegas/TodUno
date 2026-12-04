@@ -417,6 +417,10 @@ class UiAccessibilityRegressionTest {
             compose.onNodeWithTag(tag).performScrollTo().performClick()
         }
         compose.runOnIdle { assertEquals("5", vm.uiState.value.liveResultPreview) }
+        compose.onNodeWithTag("calculator_dashboard").performScrollToNode(hasTestTag("calc_result_display"))
+        compose.onNodeWithTag("calc_result_display").performScrollTo().assertTextEquals("= 5")
+        compose.onNodeWithTag("calc_result_display").performClick()
+        compose.runOnIdle { assertEquals("5", vm.uiState.value.liveResultPreview) }
     }
 
     @Test

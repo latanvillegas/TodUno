@@ -10,10 +10,6 @@ import com.example.ui.components.sidePanelItem
 import com.example.ui.theme.CalculatorShellBackground
 import com.example.ui.theme.LocalAppHaptics
 import com.example.ui.theme.LocalAppDarkTheme
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import com.example.ui.components.PremiumDashboard
 import com.example.ui.components.PremiumSectionHeader
 import com.example.ui.components.fullWidthItem
@@ -43,7 +39,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AssistChip
@@ -149,7 +144,6 @@ private fun ScientificCalculatorContent(
     val hapticsEnabled = LocalAppHaptics.current
     val dark = LocalAppDarkTheme.current
     val displayBorder = remember(dark) { calculatorDisplayBorder(dark) }
-    val resultColors = calculatorResultColors(dark)
     var copiedFeedback by remember { mutableStateOf(false) }
 
     LaunchedEffect(copiedFeedback) {
@@ -253,32 +247,10 @@ private fun ScientificCalculatorContent(
                             .testTag("calc_expression_display")
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Text(
-                            text = "= ${uiState.liveResultPreview}",
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontFeatureSettings = "tnum",
-                                fontWeight = FontWeight.Bold,
-                                shadow = Shadow(
-                                    color = resultColors.last().copy(alpha = if (dark) .45f else .24f),
-                                    offset = Offset(0f, 1.5f),
-                                    blurRadius = 3f
-                                )
-                            ),
-                            color = if (uiState.liveResultPreview == "Error")
-                                MaterialTheme.colorScheme.error else resultColors.first(),
-                            textAlign = TextAlign.End,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.clickable(role = Role.Button) { copyResultToClipboard() }
-                                .testTag("calc_result_display")
-                        )
-                    }
+                    CosmicExtrudedNumber(
+                        value = uiState.liveResultPreview,
+                        onCopy = { copyResultToClipboard() }
+                    )
                 }
             }
             // 2. DEG/RAD, INV, Ans & Copy Quick Action Strip
