@@ -1,14 +1,13 @@
 package com.example.domain
 
-/** Stable stored names; TodUno's Automatic appearance uses the warm light palette. */
+/** Stable stored names; Automatic appearance follows Android's system theme. */
 enum class AppearanceMode {
     DARK, LIGHT, SYSTEM;
 
-    @Suppress("UNUSED_PARAMETER")
     fun isDark(systemDark: Boolean): Boolean = when (this) {
         DARK -> true
         LIGHT -> false
-        SYSTEM -> false
+        SYSTEM -> systemDark
     }
 
     companion object {

@@ -146,7 +146,7 @@ fun ApplicationTheme(
     content: @Composable () -> Unit
 ) {
     val dark = mode.isDark(isSystemInDarkTheme())
-    // Automatic intentionally uses the same warm light appearance as Claro.
+    // Automatic follows system brightness without dynamic wallpaper colors.
     val scheme = if (dark) CosmicDarkColorScheme else CosmicLightColorScheme
     CompositionLocalProvider(
         LocalAppDarkTheme provides dark,

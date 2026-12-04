@@ -187,7 +187,7 @@ internal fun TodUnoSettingsDialog(
                                         }
                                     }
                                 }
-                                Text("Claro y Automático: marfil. Oscuro: negro puro AMOLED.",
+                                Text("Automático: sigue el tema de Android. Claro: marfil. Oscuro: negro puro AMOLED.",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(stringResource(R.string.premium_calculator_theme_note),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

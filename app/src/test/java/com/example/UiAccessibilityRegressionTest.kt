@@ -66,6 +66,7 @@ class UiAccessibilityRegressionTest {
     }
 
     @Test
+    @Config(sdk = [36], qualifiers = "w400dp-h900dp-notnight")
     fun instrumentDepthDoesNotLeakIntoCalculatorInEitherAppearance() {
         host.setContent {
             Column {
@@ -318,7 +319,13 @@ class UiAccessibilityRegressionTest {
 
     @Test
     @Config(sdk = [36], qualifiers = "w800dp-h1200dp-notnight")
-    fun navigationRailUsesPureBlackAndWhiteAcrossThemes() {
+    fun navigationRailUsesPureBlackAndIvoryAcrossThemes() = assertNavigationRailThemes(CosmicLightColorScheme.background)
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w800dp-h1200dp-night")
+    fun navigationRailAutomaticFollowsDarkSystem() = assertNavigationRailThemes(Color.Black)
+
+    private fun assertNavigationRailThemes(systemBackground: Color) {
         val vm = SeleniaViewModel()
         vm.setAppearanceMode(AppearanceMode.DARK)
         host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
@@ -331,9 +338,9 @@ class UiAccessibilityRegressionTest {
         compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.LIGHT) }
         assertRailColor(CosmicLightColorScheme.background)
         compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.SYSTEM) }
-        assertRailColor(CosmicLightColorScheme.background)
+        assertRailColor(systemBackground)
         compose.onNodeWithTag("nav_tab_calculator").performClick()
-        assertRailColor(CosmicLightColorScheme.background)
+        assertRailColor(systemBackground)
         compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.LIGHT) }
         assertRailColor(CosmicLightColorScheme.background)
         compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.DARK) }

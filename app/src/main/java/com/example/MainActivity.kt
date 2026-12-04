@@ -231,7 +231,7 @@ fun SeleniaApp(
     }
 }
 
-// Navigation follows the shared appearance: warm light for Claro/Automático, AMOLED for Oscuro.
+// Navigation follows the shared appearance: warm light for Claro, AMOLED for Oscuro, Android theme for Automático.
 internal val NavigationRailBackgroundKey = SemanticsPropertyKey<Color>("NavigationRailBackground")
 
 @OptIn(ExperimentalMaterial3Api::class)
