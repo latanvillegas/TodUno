@@ -56,15 +56,15 @@ private val BADGE_UNIT_HALF_CHORD = FloatArray(BADGE_TERMINATOR_STEPS + 1) { i -
 
 /**
  * Custom vector emblem for the Selenia top header:
- * Combines a golden celestial crescent, astrolabe compass ring, and 4-point star sparkle.
+ * Combines a spectral celestial crescent, astrolabe compass ring, and 4-point star sparkle.
  * Uses zero-allocation cached Path instances inside Canvas.
  */
 @Composable
 fun SeleniaBrandEmblem(
     modifier: Modifier = Modifier,
     size: Dp = 36.dp,
-    primaryColor: Color = Color(0xFFFFD54F),
-    secondaryColor: Color = Color(0xFF4DD0E1)
+    primaryColor: Color = Color(0xFF00E5FF),
+    secondaryColor: Color = Color(0xFFFFD54F)
 ) {
     val crescentPath = remember { Path() }
     val cutoutPath = remember { Path() }
@@ -77,8 +77,8 @@ fun SeleniaBrandEmblem(
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFF0E162B),
-                        Color(0xFF1A2542)
+                        Color(0xFF09172F),
+                        Color(0xFF25154A)
                     )
                 )
             )
@@ -143,7 +143,7 @@ fun SeleniaBrandEmblem(
             drawPath(
                 path = crescentPath,
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFFFF8E1), primaryColor, Color(0xFFFF8F00))
+                    colors = listOf(Color(0xFFB0FBFF), primaryColor, Color(0xFF2979FF), Color(0xFF8B5CF6))
                 )
             )
 
@@ -206,10 +206,10 @@ private fun DrawScope.draw3DCalendarIcon(
 ) {
     val w = size.width
     val h = size.height
-    val topAccent = customAccent ?: Color(0xFFFF5252) // Coral Ruby
+    val topAccent = customAccent ?: Color(0xFF00E5FF) // Electric cyan
     val bodyGold = Color(0xFFFFD54F)
-    val bodyCyan = Color(0xFF4DD0E1)
-    val bodyViolet = Color(0xFFB388FF)
+    val bodyCyan = Color(0xFF00E5FF)
+    val bodyViolet = Color(0xFF8B5CF6)
 
     // 1. 3D Drop Shadow base
     drawRoundRect(
@@ -223,9 +223,9 @@ private fun DrawScope.draw3DCalendarIcon(
     drawRoundRect(
         brush = Brush.linearGradient(
             colors = listOf(
-                Color(0xFF283558).copy(alpha = alpha),
-                Color(0xFF16203A).copy(alpha = alpha),
-                Color(0xFF0E1528).copy(alpha = alpha)
+                Color(0xFF294C88).copy(alpha = alpha),
+                Color(0xFF182C58).copy(alpha = alpha),
+                Color(0xFF21143D).copy(alpha = alpha)
             ),
             start = Offset(0f, h * 0.15f),
             end = Offset(w, h)
@@ -235,13 +235,13 @@ private fun DrawScope.draw3DCalendarIcon(
         cornerRadius = CornerRadius(w * 0.20f, w * 0.20f)
     )
 
-    // 3. 3D Top Header Ribbon (3-color gradient: Coral -> Orange -> Gold)
+    // 3. 3D Top Header Ribbon (3-color gradient: Cyan -> Blue -> Violet)
     drawRoundRect(
         brush = Brush.horizontalGradient(
             colors = listOf(
                 topAccent.copy(alpha = alpha),
-                Color(0xFFFF8A65).copy(alpha = alpha),
-                bodyGold.copy(alpha = alpha)
+                Color(0xFF2979FF).copy(alpha = alpha),
+                bodyViolet.copy(alpha = alpha)
             )
         ),
         topLeft = Offset(w * 0.10f, h * 0.14f),
@@ -325,9 +325,9 @@ private fun DrawScope.draw3DMoonIcon(
     val cx = w * 0.5f
     val cy = h * 0.5f
     val r = w * 0.40f
-    val primaryGold = customAccent ?: Color(0xFFFFD54F)
+    val primaryGold = customAccent ?: Color(0xFF00E5FF)
     val cyanGlow = Color(0xFF00E5FF)
-    val violetRim = Color(0xFFB388FF)
+    val violetRim = Color(0xFF8B5CF6)
 
     // 1. 3D Outer Volumetric Halo
     drawCircle(
@@ -348,8 +348,8 @@ private fun DrawScope.draw3DMoonIcon(
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color(0xFF26355E).copy(alpha = alpha),
-                Color(0xFF0D1429).copy(alpha = alpha)
+                Color(0xFF294C88).copy(alpha = alpha),
+                Color(0xFF21143D).copy(alpha = alpha)
             ),
             center = Offset(cx - r * 0.25f, cy - r * 0.25f),
             radius = r * 1.3f
@@ -358,7 +358,7 @@ private fun DrawScope.draw3DMoonIcon(
         center = Offset(cx, cy)
     )
 
-    // 3. Sculpted 3D Golden-Amber Crescent with Specular Highlight (zero allocation via cached Paths)
+    // 3. Sculpted 3D Spectrum Crescent with Specular Highlight (zero allocation via cached Paths)
     val outerR = r * 0.86f
     val innerR = r * 0.68f
     crescentPath.reset()
@@ -378,9 +378,10 @@ private fun DrawScope.draw3DMoonIcon(
         path = crescentPath,
         brush = Brush.linearGradient(
             colors = listOf(
-                Color(0xFFFFFDE7).copy(alpha = alpha),
+                Color(0xFFB0FBFF).copy(alpha = alpha),
                 primaryGold.copy(alpha = alpha),
-                Color(0xFFFF8F00).copy(alpha = alpha)
+                Color(0xFF2979FF).copy(alpha = alpha),
+                Color(0xFF8B5CF6).copy(alpha = alpha)
             ),
             start = Offset(cx - r, cy - r),
             end = Offset(cx + r, cy + r)
@@ -389,17 +390,17 @@ private fun DrawScope.draw3DMoonIcon(
 
     // 4. 3D Crater Depths on the Crescent
     drawCircle(
-        color = Color(0xFFE65100).copy(alpha = 0.35f * alpha),
+        color = Color(0xFF2448A3).copy(alpha = 0.35f * alpha),
         radius = r * 0.14f,
         center = Offset(cx - r * 0.42f, cy - r * 0.10f)
     )
     drawCircle(
-        color = Color(0xFFE65100).copy(alpha = 0.30f * alpha),
+        color = Color(0xFF2448A3).copy(alpha = 0.30f * alpha),
         radius = r * 0.10f,
         center = Offset(cx - r * 0.28f, cy + r * 0.34f)
     )
 
-    // 5. Cyan 4-Point Star Sparkle + Violet Orbital Ring
+    // 5. Gold 4-Point Star Sparkle + Violet Orbital Ring
     val sx = cx + r * 0.36f
     val sy = cy - r * 0.28f
     val sr = r * 0.26f
@@ -413,7 +414,7 @@ private fun DrawScope.draw3DMoonIcon(
     drawPath(
         path = starPath,
         brush = Brush.radialGradient(
-            colors = listOf(Color.White, cyanGlow),
+            colors = listOf(Color(0xFFFFF1AE), Color(0xFFFFD54F)),
             center = Offset(sx, sy),
             radius = sr
         )
@@ -447,7 +448,7 @@ private fun DrawScope.draw3DClockIcon(
     val r = w * 0.39f
     val bezelCyan = customAccent ?: Color(0xFF00E5FF)
     val handGold = Color(0xFFFFD54F)
-    val secondRuby = Color(0xFFFF5252)
+    val secondRuby = Color(0xFFA88BFF)
 
     // 1. Top Chronometer Crown Button (3D metallic gold)
     drawRoundRect(
@@ -470,9 +471,9 @@ private fun DrawScope.draw3DClockIcon(
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color(0xFF243763).copy(alpha = alpha),
-                Color(0xFF101933).copy(alpha = alpha),
-                Color(0xFF090E1F).copy(alpha = alpha)
+                Color(0xFF294C88).copy(alpha = alpha),
+                Color(0xFF182C58).copy(alpha = alpha),
+                Color(0xFF21143D).copy(alpha = alpha)
             ),
             center = Offset(cx - r * 0.25f, cy - r * 0.25f),
             radius = r * 1.25f
@@ -499,7 +500,7 @@ private fun DrawScope.draw3DClockIcon(
         )
     }
 
-    // 5. 3-Color Watch Hands (Gold Hour, Cyan Minute, Ruby Second + Center Jewel)
+    // 5. 3-Color Watch Hands (Gold Hour, Cyan Minute, Violet Second + Center Jewel)
     // Hour hand (pointing ~10 o'clock)
     drawLine(
         color = cardinalColor,
@@ -516,7 +517,7 @@ private fun DrawScope.draw3DClockIcon(
         strokeWidth = w * 0.055f,
         cap = StrokeCap.Round
     )
-    // Ruby second hand (pointing ~5 o'clock)
+    // Violet second hand (pointing ~5 o'clock)
     drawLine(
         color = secondRuby.copy(alpha = alpha),
         start = Offset(cx, cy),
@@ -542,7 +543,8 @@ private fun DrawScope.draw3DClockIcon(
             colors = listOf(
                 Color.White.copy(alpha = if (selected) 0.85f else 0.5f),
                 intercardinalColor,
-                cardinalColor
+                Color(0xFF2979FF).copy(alpha = alpha),
+                Color(0xFF8B5CF6).copy(alpha = alpha)
             )
         ),
         radius = r,
@@ -559,9 +561,9 @@ private fun DrawScope.draw3DCalculatorIcon(
     val w = size.width
     val h = size.height
     val primaryCyan = customAccent ?: Color(0xFF00E5FF)
-    val emeraldScreen = Color(0xFF69F0AE)
+    val emeraldScreen = Color(0xFF00E5B0)
     val goldEqual = Color(0xFFFFD54F)
-    val coralOp = Color(0xFFFF6E40)
+    val coralOp = Color(0xFF2979FF)
 
     // 1. 3D Drop Shadow
     drawRoundRect(
@@ -575,9 +577,9 @@ private fun DrawScope.draw3DCalculatorIcon(
     drawRoundRect(
         brush = Brush.linearGradient(
             colors = listOf(
-                Color(0xFF28375C).copy(alpha = alpha),
-                Color(0xFF141E36).copy(alpha = alpha),
-                Color(0xFF0B1122).copy(alpha = alpha)
+                Color(0xFF294C88).copy(alpha = alpha),
+                Color(0xFF182C58).copy(alpha = alpha),
+                Color(0xFF21143D).copy(alpha = alpha)
             ),
             start = Offset(w * 0.14f, h * 0.08f),
             end = Offset(w * 0.86f, h * 0.90f)
@@ -613,10 +615,10 @@ private fun DrawScope.draw3DCalculatorIcon(
         size = keySize,
         cornerRadius = corner
     )
-    // Top-right key (Coral Orange)
+    // Top-right key (Electric Blue)
     drawRoundRect(
         brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFFFFCCBC).copy(alpha = alpha), coralOp.copy(alpha = alpha))
+            colors = listOf(Color(0xFFB8D6FF).copy(alpha = alpha), coralOp.copy(alpha = alpha))
         ),
         topLeft = Offset(w * 0.54f, h * 0.43f),
         size = keySize,
@@ -625,7 +627,7 @@ private fun DrawScope.draw3DCalculatorIcon(
     // Bottom-left key (Violet)
     drawRoundRect(
         brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFFE1BEE7).copy(alpha = alpha), Color(0xFFB388FF).copy(alpha = alpha))
+            colors = listOf(Color(0xFFD9C7FF).copy(alpha = alpha), Color(0xFF8B5CF6).copy(alpha = alpha))
         ),
         topLeft = Offset(w * 0.22f, h * 0.65f),
         size = keySize,
@@ -647,7 +649,7 @@ private fun DrawScope.draw3DCalculatorIcon(
             colors = listOf(
                 Color.White.copy(alpha = if (selected) 0.8f else 0.45f),
                 primaryCyan.copy(alpha = 0.5f * alpha),
-                goldEqual.copy(alpha = 0.5f * alpha)
+                Color(0xFF8B5CF6).copy(alpha = 0.5f * alpha)
             )
         ),
         topLeft = Offset(w * 0.14f, h * 0.08f),
