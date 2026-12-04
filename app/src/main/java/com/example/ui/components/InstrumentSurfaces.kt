@@ -12,9 +12,10 @@ import com.example.ui.theme.LocalAppDarkTheme
 
 /** Bounded, static optical depth. No texture, blur or animation. */
 internal fun instrumentSurfaceStops(base: Color, accent: Color, dark: Boolean, emphasized: Boolean): List<Color> {
-    val strength = if (dark) { if (emphasized) .09f else .045f }
+    val strength = if (dark) { if (emphasized) .045f else .025f }
         else { if (emphasized) .035f else .015f }
-    return listOf(lerp(base, accent, strength), base,
+    // Neutral depth prevents a blue wash over the black AMOLED canvas.
+    return listOf(lerp(base, if (dark) Color.White else accent, strength), base,
         if (dark) lerp(base, Color.Black, .22f) else lerp(base, Color(0xFFE8D8C0), .18f))
 }
 

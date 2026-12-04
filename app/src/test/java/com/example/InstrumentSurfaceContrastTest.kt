@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.luminance
 import com.example.ui.components.instrumentSurfaceStops
 import com.example.ui.theme.InstrumentDarkColorScheme
 import com.example.ui.theme.CosmicActionCobalt
+import com.example.ui.theme.CalculatorDarkColorScheme
 import com.example.ui.theme.CosmicActionViolet
 import com.example.ui.theme.InstrumentLightColorScheme
 import org.junit.Assert.assertEquals
@@ -49,6 +50,32 @@ class InstrumentSurfaceContrastTest {
         }
         assertTrue(ratio(Color.White, Color(0xFF1646C6)) >= 4.5)
     }
+    @Test fun amoledBaseAndPanelsAreBlackOrNeutralNearBlack() {
+        for (scheme in listOf(InstrumentDarkColorScheme, CalculatorDarkColorScheme)) {
+            assertEquals(Color.Black, scheme.background)
+            assertEquals(Color.Black, scheme.surface)
+            assertEquals(Color.Black, scheme.surfaceTint)
+            for (color in listOf(scheme.surfaceVariant, scheme.surfaceContainerLowest,
+                scheme.surfaceContainerLow, scheme.surfaceContainer, scheme.surfaceContainerHigh,
+                scheme.surfaceContainerHighest)) {
+                assertEquals(color.red, color.green, .001f)
+                assertEquals(color.green, color.blue, .001f)
+                assertTrue(color.red <= .1f)
+                assertEquals(1f, color.alpha, .001f)
+            }
+        }
+        for (accent in listOf(InstrumentDarkColorScheme.primary, InstrumentDarkColorScheme.secondary,
+            InstrumentDarkColorScheme.tertiary)) {
+            for (emphasized in listOf(false, true)) {
+                for (color in instrumentSurfaceStops(Color.Black, accent, true, emphasized)) {
+                    assertEquals(color.red, color.green, .001f)
+                    assertEquals(color.green, color.blue, .001f)
+                    assertTrue(color.red <= .1f)
+                }
+            }
+        }
+    }
+
     @Test fun amoledActionColorsHaveReadableWhiteLabels() {
         assertTrue(ratio(Color.White, CosmicActionCobalt) >= 4.5)
         assertTrue(ratio(Color.White, CosmicActionViolet) >= 4.5)

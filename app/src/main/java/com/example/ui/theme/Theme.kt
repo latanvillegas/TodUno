@@ -13,7 +13,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
-private val CalculatorDarkColorScheme = darkColorScheme(
+// Neutral OLED surfaces, shared by the instrument and calculator shells.
+private val AmoledPanel = Color(0xFF080808)
+private val AmoledRaised = Color(0xFF101010)
+private val AmoledHighest = Color(0xFF181818)
+
+internal val CalculatorDarkColorScheme = darkColorScheme(
     primary = LunarGold,
     onPrimary = OnLunarGold,
     primaryContainer = LunarGoldContainer,
@@ -26,18 +31,18 @@ private val CalculatorDarkColorScheme = darkColorScheme(
     onTertiary = MidnightCosmos,
     background = AmoledPureBlack,
     onBackground = StarlightWhite,
-    surface = Color(0xFF0E1825),
+    surface = AmoledPureBlack,
     onSurface = StarlightWhite,
-    surfaceVariant = Color(0xFF182A3D),
+    surfaceVariant = AmoledRaised,
     onSurfaceVariant = MoonstoneSilver,
     outline = CosmicOutline,
     outlineVariant = CosmicBorder,
-    surfaceTint = LunarGold,
+    surfaceTint = AmoledPureBlack,
     surfaceContainerLowest = Color.Black,
-    surfaceContainerLow = Color(0xFF0A131D),
-    surfaceContainer = Color(0xFF0E1825),
-    surfaceContainerHigh = Color(0xFF182A3D),
-    surfaceContainerHighest = Color(0xFF23364C),
+    surfaceContainerLow = AmoledPureBlack,
+    surfaceContainer = AmoledPanel,
+    surfaceContainerHigh = AmoledRaised,
+    surfaceContainerHighest = AmoledHighest,
     error = EclipseCoral
 )
 
@@ -45,7 +50,7 @@ private val CalculatorDarkColorScheme = darkColorScheme(
 internal val CosmicActionCobalt = Color(0xFF1748DF)
 internal val CosmicActionViolet = Color(0xFF4825C7)
 
-// Shared Cosmic Almanac palette: warm ivory / cobalt and AMOLED / midnight.
+// Shared Cosmic Almanac palette: warm ivory / cobalt and true black AMOLED.
 internal val CosmicDarkColorScheme = darkColorScheme(
     primary = Color(0xFF6BD5FF),
     onPrimary = Color(0xFF002233),
@@ -61,18 +66,18 @@ internal val CosmicDarkColorScheme = darkColorScheme(
     onTertiaryContainer = Color(0xFFFFE5A0),
     background = AmoledPureBlack,
     onBackground = Color(0xFFF5F3EC),
-    surface = Color(0xFF0E1825),
+    surface = AmoledPureBlack,
     onSurface = Color(0xFFF5F3EC),
-    surfaceVariant = Color(0xFF182A3D),
+    surfaceVariant = AmoledRaised,
     onSurfaceVariant = Color(0xFFC3CDD9),
-    outline = Color(0xFF91A3B8),
-    outlineVariant = Color(0xFF3C5066),
-    surfaceTint = Color(0xFF6BD5FF),
+    outline = CosmicOutline,
+    outlineVariant = CosmicBorder,
+    surfaceTint = AmoledPureBlack,
     surfaceContainerLowest = Color.Black,
-    surfaceContainerLow = Color(0xFF0A131D),
-    surfaceContainer = Color(0xFF0E1825),
-    surfaceContainerHigh = Color(0xFF182A3D),
-    surfaceContainerHighest = Color(0xFF23364C),
+    surfaceContainerLow = AmoledPureBlack,
+    surfaceContainer = AmoledPanel,
+    surfaceContainerHigh = AmoledRaised,
+    surfaceContainerHighest = AmoledHighest,
     error = Color(0xFFFFA5B5),
     onError = Color(0xFF690007),
     errorContainer = Color(0xFF7F2223),
