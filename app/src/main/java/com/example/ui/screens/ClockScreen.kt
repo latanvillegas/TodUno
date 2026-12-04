@@ -1798,6 +1798,36 @@ private fun TimerContent(
                         onReachedZero = onReachedZero
                     )
 
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = onToggleStartPause,
+                            shape = RoundedCornerShape(28.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("timer_start_pause_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isRunning) SeleniaVectorIcons.Pause else Icons.Default.PlayArrow,
+                                contentDescription = null
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                if (isRunning) {
+                                    stringResource(R.string.stopwatch_pause)
+                                } else {
+                                    stringResource(R.string.stopwatch_start)
+                                }
+                            )
+                        }
+
+                        FilledTonalButton(
+                            onClick = onReset,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("timer_reset_button")
+                        ) {
+                            Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.stopwatch_reset))
+                        }
+                    }
+
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -1840,36 +1870,6 @@ private fun TimerContent(
                             label = { Text(stringResource(R.string.timer_custom_chip)) },
                             modifier = Modifier.testTag("custom_timer_dialog_button")
                         )
-                    }
-
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = onToggleStartPause,
-                            shape = RoundedCornerShape(28.dp),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("timer_start_pause_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isRunning) SeleniaVectorIcons.Pause else Icons.Default.PlayArrow,
-                                contentDescription = null
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                if (isRunning) {
-                                    stringResource(R.string.stopwatch_pause)
-                                } else {
-                                    stringResource(R.string.stopwatch_start)
-                                }
-                            )
-                        }
-
-                        FilledTonalButton(
-                            onClick = onReset,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("timer_reset_button")
-                        ) {
-                            Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.stopwatch_reset))
-                        }
                     }
                 }
             }
@@ -2014,7 +2014,7 @@ private fun LiveTimerCountdownDial(
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(256.dp)
+        modifier = Modifier.size(if (LocalDensity.current.fontScale > 1.3f) 256.dp else 216.dp)
     ) {
         val primaryColor = MaterialTheme.colorScheme.primary
         val trackColor = MaterialTheme.colorScheme.surfaceVariant

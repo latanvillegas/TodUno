@@ -122,7 +122,7 @@
     <string name="calc_a11y_equals">Calcular resultado</string>
     <string name="calc_a11y_decimal">Separador decimal</string>
     <string name="premium_calendar_title">Calendario lunar</string>
-    <string name="premium_calendar_subtitle">Fases, agenda y respaldo de tus datos</string>
+    <string name="premium_calendar_subtitle">Agenda, vistas y fases lunares por fecha</string>
     <string name="premium_moon_title">Observatorio lunar</string>
     <string name="premium_moon_subtitle">Ciclo lunar, datos astronómicos y próximos fenómenos</string>
     <string name="premium_clock_title">Reloj astronómico</string>
@@ -134,7 +134,7 @@
     <string name="premium_settings_astronomy">Astronomía y avisos</string>
     <string name="premium_settings_formats">Formatos y unidades</string>
     <string name="premium_settings_information">Información y privacidad</string>
-    <string name="premium_settings_local_data">Las notas, el historial y las preferencias se guardan en el dispositivo. Puedes exportar o restaurar un respaldo JSON desde Calendario.</string>
+    <string name="premium_settings_local_data">Las notas, el historial y las preferencias se guardan en el dispositivo. Exporta o restaura tus datos aquí, sin conexión.</string>
     <string name="premium_changelog">Novedades y registro de cambios</string>
     <string name="premium_appearance">Apariencia</string>
     <string name="premium_theme_dark">Oscuro</string>

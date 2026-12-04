@@ -139,14 +139,38 @@ class UiAccessibilityRegressionTest {
     }
 
     @Test
-    fun calendarBackupTabKeepsExportAndRestoreAccessible() {
+    fun settingsOwnBackupAndCalendarLinksToIt() {
         val vm = SeleniaViewModel()
         host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
-        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_reference_tab_4"))
-        compose.onNodeWithTag("calendar_reference_tab_4").performScrollTo().performClick().assertIsSelected()
-        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("export_backup_button"))
+        compose.onNodeWithTag("calendar_reference_tab_2").assertDoesNotExist()
+        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_open_data_settings"))
+        compose.onNodeWithTag("calendar_open_data_settings").performScrollTo().performClick()
+        compose.onNodeWithTag("settings_content").performScrollToNode(hasTestTag("export_backup_button"))
         compose.onNodeWithTag("export_backup_button").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("import_backup_button").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun calendarAndMoonShareSelectedDateAcrossNavigation() {
+        val vm = SeleniaViewModel()
+        val date = com.example.domain.SimpleDate(2026, 12, 3)
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("toduno_calendar_ui", android.content.Context.MODE_PRIVATE)
+        prefs.edit().remove("view_mode").commit()
+        try {
+            vm.selectDate(date)
+            host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_open_moon"))
+            compose.onNodeWithTag("calendar_open_moon").performScrollTo().performClick()
+            compose.onNodeWithTag("moon_observatory_list").performScrollToNode(hasTestTag("moon_open_calendar"))
+            compose.onNodeWithTag("moon_open_calendar").performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(date, vm.uiState.value.selectedDate)
+            assertEquals(com.example.ui.AppDestination.CALENDAR, vm.uiState.value.currentDestination)
+            assertEquals("DAY", prefs.getString("view_mode", null))
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_period_next"))
+            compose.onNodeWithTag("calendar_period_next").assertIsDisplayed()
+        } finally { prefs.edit().remove("view_mode").commit() }
     }
 
     @Test
@@ -203,7 +227,7 @@ class UiAccessibilityRegressionTest {
         compose.onNodeWithTag("stopwatch_start_pause_button").assertIsDisplayed()
         compose.onNodeWithTag("clock_subtab_timer").performClick().assertIsSelected()
         compose.onNodeWithTag("timer_content_list").performScrollToNode(hasTestTag("timer_start_pause_button"))
-        compose.onNodeWithTag("timer_start_pause_button").assertIsDisplayed()
+        compose.onNodeWithTag("timer_start_pause_button").performScrollTo().assertIsDisplayed()
     }
 
     @Test

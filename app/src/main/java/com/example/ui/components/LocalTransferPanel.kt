@@ -1,9 +1,11 @@
 package com.example.ui.components
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.TextButton
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -118,7 +120,7 @@ internal fun LocalTransferPanel(state: SeleniaUiState, viewModel: SeleniaViewMod
                 busy = true
                 jsonSave.launch("TodUno-respaldo.json")
             }
-        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Exportar JSON") }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("export_backup_button")) { Text("Exportar JSON") }
         OutlinedButton(enabled = !busy, onClick = {
             busy = true
             try { partsSave.launch(null) } catch (_: Exception) {
@@ -127,7 +129,7 @@ internal fun LocalTransferPanel(state: SeleniaUiState, viewModel: SeleniaViewMod
             }
         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Exportar JSON por partes") }
         OutlinedButton(enabled = !busy, onClick = { jsonOpen.launch(arrayOf("application/json", "text/plain")) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Restaurar JSON") }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("import_backup_button")) { Text("Restaurar JSON") }
         HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Text("ICS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
         OutlinedButton(enabled = !busy, onClick = {
@@ -147,6 +149,9 @@ internal fun LocalTransferPanel(state: SeleniaUiState, viewModel: SeleniaViewMod
         Text("ICS: día completo, horarios UTC/locales y RRULE finitas compatibles. Exporta RRULE cuando la serie se puede reconstruir sin pérdida; en otros casos exporta ocurrencias individuales. No transfiere alertas; usa JSON para conservar también la memoria científica y los temporizadores. Los temporizadores importados quedan pausados.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.let { Text(it) }
-        state.backupStatusMessage?.let { Text(it) }
+        state.backupStatusMessage?.let {
+            Text(it)
+            TextButton(onClick = viewModel::dismissBackupStatusMessage) { Text("Cerrar aviso") }
+        }
     }
 }

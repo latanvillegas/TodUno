@@ -454,6 +454,12 @@ private fun SeleniaMainContent(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var requestedDayKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var openSelectedMoon by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(uiState.currentDestination) {
+        if (uiState.currentDestination != AppDestination.CALENDAR) requestedDayKey = null
+        if (uiState.currentDestination != AppDestination.MOON_OBSERVATORY) openSelectedMoon = false
+    }
     Crossfade(
         targetState = uiState.currentDestination,
         animationSpec = if (LocalAppAnimations.current) tween(220) else snap(),
@@ -470,9 +476,13 @@ private fun SeleniaMainContent(
                 onAddNote = viewModel::addNoteForSelectedDate,
                 onUpdateNote = viewModel::updateNote,
                 onDeleteNote = viewModel::deleteNote,
-                onExportBackupJson = viewModel::exportBackupJson,
-                onImportBackupJson = viewModel::importBackupJson,
-                onDismissBackupMessage = viewModel::dismissBackupStatusMessage,
+                onOpenMoon = {
+                    openSelectedMoon = true
+                    viewModel.navigateTo(AppDestination.MOON_OBSERVATORY)
+                },
+                onOpenSettings = onOpenSettings,
+                requestedDayKey = requestedDayKey,
+                onOpenSelectedDayHandled = { requestedDayKey = null },
                 onCreateRepetitions = viewModel::createAgendaRepetitions,
                 onChangeSeries = viewModel::changeAgendaSeries
             )
@@ -483,7 +493,15 @@ private fun SeleniaMainContent(
                 onJumpToToday = viewModel::jumpToToday,
                 onSelectDate = viewModel::selectDate,
                 onToggleHemisphere = viewModel::toggleHemisphere,
-                onSetLunarAlertsEnabled = viewModel::setLunarAlertsEnabled
+                onSetLunarAlertsEnabled = viewModel::setLunarAlertsEnabled,
+                onOpenCalendar = { date ->
+                    val targetDate = com.example.ui.CalendarNavigationTarget.from(uiState).select(date).date
+                    requestedDayKey = targetDate.storageKey
+                    viewModel.selectDate(targetDate)
+                    viewModel.navigateTo(AppDestination.CALENDAR)
+                },
+                openSelectedMoon = openSelectedMoon,
+                onOpenSelectedMoonHandled = { openSelectedMoon = false }
             )
 
             AppDestination.CLOCK -> ClockScreen(

@@ -36,7 +36,6 @@ import com.example.ui.components.PremiumSectionHeader
 import com.example.ui.components.fullWidthItem
 import android.Manifest
 import android.os.Build
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -99,7 +98,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -125,10 +123,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import com.example.R
-import com.example.data.BackupImportValidator
 import com.example.domain.CalendarDayCell
 import com.example.domain.LunarAstronomer
-import com.example.domain.MajorPhaseMilestone
 import com.example.domain.MoonPhaseType
 import com.example.domain.SimpleDate
 import com.example.notifications.SeleniaAlertManager
@@ -143,9 +139,6 @@ import com.example.ui.components.CalendarMoon3D
 import com.example.ui.components.calendarGridMinWidth
 import com.example.domain.LunarEclipseKind
 import com.example.domain.SolarEclipseKind
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Locale
 
 private val NOTE_CATEGORIES = listOf("Personal", "Astronomía", "Siembra", "Cálculo")
@@ -168,9 +161,10 @@ fun CalendarScreen(
     onAddNote: (String, String, Boolean, Int, Int) -> Unit,
     onUpdateNote: (SimpleDate, Long, String, String, Boolean, Int, Int) -> Unit = { _, _, _, _, _, _, _ -> },
     onDeleteNote: (SimpleDate, Long) -> Unit,
-    onExportBackupJson: ((String) -> Unit) -> Unit = {},
-    onImportBackupJson: (String) -> Unit = {},
-    onDismissBackupMessage: () -> Unit = {},
+    onOpenMoon: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    requestedDayKey: String? = null,
+    onOpenSelectedDayHandled: () -> Unit = {},
     modifier: Modifier = Modifier,
     onCreateRepetitions: ((SimpleDate, String, com.example.domain.AgendaRecurrence.Frequency, Int, (String) -> Unit) -> Unit)? = null,
     onChangeSeries: ((String, String?, (String) -> Unit) -> Unit)? = null
@@ -178,8 +172,8 @@ fun CalendarScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val hapticsEnabled = LocalAppHaptics.current
-    val ioScope = rememberCoroutineScope()
-    var referenceTab by rememberSaveable { mutableIntStateOf(0) }
+    var calendarSection by rememberSaveable { mutableIntStateOf(0) }
+    val referenceTab = calendarSection.coerceIn(0, 1)
     val (calendarMode, setCalendarMode) = rememberCalendarViewMode()
     val weekDates = remember(uiState.selectedDate) { calendarWeekDates(uiState.selectedDate) }
     val showMonth = calendarMode == CalendarViewMode.MONTH || calendarMode == CalendarViewMode.MONTH_AND_DAY
@@ -200,52 +194,10 @@ fun CalendarScreen(
     var noteReminderMinute by rememberSaveable { mutableIntStateOf(0) }
     var dragAccumulatedX by remember { mutableFloatStateOf(0f) }
 
-    var pendingExportJson by remember { mutableStateOf<String?>(null) }
-
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         noteReminder = granted
-    }
-
-    val createBackupDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        val jsonPayload = pendingExportJson
-        pendingExportJson = null
-        if (uri != null && jsonPayload != null) {
-            ioScope.launch(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(jsonPayload.toByteArray(Charsets.UTF_8))
-                    }
-                }
-            }
-        }
-    }
-
-    val openBackupDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            ioScope.launch(Dispatchers.IO) {
-                val result = runCatching {
-                    val stream = context.contentResolver.openInputStream(uri)
-                        ?: throw IllegalArgumentException("No se puede abrir el respaldo")
-                    BackupImportValidator.readBounded(stream)
-                }
-                result.onSuccess { onImportBackupJson(it) }
-                result.onFailure {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(
-                            context,
-                            "No se pudo leer el JSON. Comprueba el archivo y el límite de 8 MiB.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-            }
-        }
     }
 
     fun resetNoteForm() {
@@ -264,6 +216,25 @@ fun CalendarScreen(
             resetNoteForm()
             formDateKey = uiState.selectedDate.storageKey
         }
+    }
+
+    LaunchedEffect(requestedDayKey, uiState.selectedDate) {
+        if (requestedDayKey != null && requestedDayKey == uiState.selectedDate.storageKey) {
+            calendarSection = 0
+            setCalendarMode(CalendarViewMode.DAY)
+            onOpenSelectedDayHandled()
+        }
+    }
+    if (requestedDayKey != null && requestedDayKey != uiState.selectedDate.storageKey) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Preparando la fecha seleccionada…", style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onOpenSelectedDayHandled) { Text("Volver a la fecha anterior") }
+            }
+        }
+        return
     }
 
     fun openDay(date: SimpleDate) {
@@ -340,8 +311,8 @@ fun CalendarScreen(
             fullWidthItem("calendar_heading") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PremiumSectionHeader(stringResource(R.string.premium_calendar_title), stringResource(R.string.premium_calendar_subtitle))
-                    ReferenceTabs(listOf("Calendario", "Ciclo", "Eventos", "Notas", "Respaldo"),
-                        referenceTab, "calendar_reference_tab") { referenceTab = it }
+                    ReferenceTabs(listOf("Calendario", "Notas"),
+                        referenceTab, "calendar_reference_tab") { calendarSection = it }
                     if (referenceTab == 0) CalendarModeSelector(calendarMode) { next ->
                         if ((next == CalendarViewMode.DAY || next == CalendarViewMode.WEEK) &&
                             (uiState.selectedDate.year != uiState.displayYear ||
@@ -352,7 +323,6 @@ fun CalendarScreen(
                     }
                 }
             }
-            if (referenceTab == 1) fullWidthItem("focused_cycle") { ReferenceCalendarCycle(uiState) }
             if (referenceTab == 0 && calendarMode in listOf(CalendarViewMode.DAY, CalendarViewMode.WEEK)) {
                 fullWidthItem("day_week_period") {
                     val delta = if (calendarMode == CalendarViewMode.WEEK) 7 else 1
@@ -590,17 +560,17 @@ fun CalendarScreen(
             }
 
             // 3. Personal Notes & Agenda for Selected Day (Create, Edit, Custom HH:mm Reminder & Search All)
-            if (referenceTab == 3 && onChangeSeries != null) fullWidthItem("agenda_series") {
+            if (referenceTab == 1 && onChangeSeries != null) fullWidthItem("agenda_series") {
                 com.example.ui.components.AgendaSeriesPanel(uiState.notesByDate, onChangeSeries)
             }
-            if (referenceTab == 3 && onCreateRepetitions != null) fullWidthItem("agenda_repetitions") {
+            if (referenceTab == 1 && onCreateRepetitions != null) fullWidthItem("agenda_repetitions") {
                 com.example.ui.components.AgendaRepetitionPanel(uiState.selectedDate, onCreateRepetitions)
             }
-            if (referenceTab == 3) fullWidthItem("focused_date_summary") { ReferenceSelectedDate(uiState, onJumpToToday) }
-            if ((referenceTab == 0 && showDay) || referenceTab == 3) focusableSidePanelItem("notes_card",
-                focused = referenceTab == 3 || calendarMode == CalendarViewMode.DAY) {
+            if (referenceTab == 1) fullWidthItem("focused_date_summary") { ReferenceSelectedDate(uiState, onJumpToToday, onOpenMoon) }
+            if ((referenceTab == 0 && showDay) || referenceTab == 1) focusableSidePanelItem("notes_card",
+                focused = referenceTab == 1 || calendarMode == CalendarViewMode.DAY) {
               Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (referenceTab == 0) ReferenceSelectedDate(uiState, onJumpToToday)
+                if (referenceTab == 0) ReferenceSelectedDate(uiState, onJumpToToday, onOpenMoon)
                 CosmicReferenceCard(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
@@ -857,220 +827,16 @@ fun CalendarScreen(
               }
             }
 
-            // 2. Month Major Lunar Milestones Strip
-            if (referenceTab == 2 && uiState.monthMilestones.isNotEmpty()) {
-                fullWidthItem("month_milestones") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = stringResource(R.string.month_lunar_milestones),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.testTag("month_milestones_row")
-                        ) {
-                            items(
-                                items = uiState.monthMilestones,
-                                key = { it.date.toPackedKey() }
-                            ) { milestone ->
-                                MilestoneChipCard(
-                                    milestone = milestone,
-                                    isSelected = milestone.date == uiState.selectedDate,
-                                    isNorthernHemisphere = uiState.isNorthernHemisphere,
-                                    onClick = { onSelectDate(milestone.date) }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (referenceTab in 1..2) focusableMainPanelItem("calendar_upcoming_phases", focused = referenceTab == 1) {
-                ReferenceCalendarPhases(uiState, onSelectDate)
-            }
-            if (referenceTab == 2) sidePanelItem("calendar_celestial_events") {
-                ReferenceCalendarEvents(uiState, onSelectDate)
-            }
-
-            // 4. Zero-Permission Local JSON Backup & Restore (Storage Access Framework)
-            if (referenceTab == 4) fullWidthItem("local_backup_card") {
-                CosmicReferenceCard(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("local_backup_card")
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.backup_card_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = stringResource(R.string.backup_card_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        uiState.backupStatusMessage?.let { statusMsg ->
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
-                                shape = MaterialTheme.shapes.small,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = statusMsg,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    IconButton(onClick = onDismissBackupMessage) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = "Cerrar aviso",
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    onExportBackupJson { json ->
-                                        pendingExportJson = json
-                                        val stamp = uiState.today.toStorageKey()
-                                        createBackupDocumentLauncher.launch("TodUno-respaldo-$stamp.json")
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("export_backup_button")
-                            ) {
-                                Icon(
-                                    imageVector = SeleniaVectorIcons.Download,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.backup_export_button))
-                            }
-
-                            FilledTonalButton(
-                                onClick = {
-                                    openBackupDocumentLauncher.launch(
-                                        arrayOf("application/json", "text/plain", "*/*")
-                                    )
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("import_backup_button")
-                            ) {
-                                Icon(
-                                    imageVector = SeleniaVectorIcons.UploadFile,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.backup_import_button))
-                            }
-                        }
-                    }
-                }
+            fullWidthItem("calendar_data_settings_link") {
+                TextButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .testTag("calendar_open_data_settings")) { Text("Respaldo e importación en Ajustes") }
             }
         }
     }
 }
 
 @Composable
-private fun ReferenceCalendarCycle(state: SeleniaUiState) {
-    val fraction = state.selectedDayLunarInfo.phaseFraction.toFloat().coerceIn(0f, 1f)
-    CosmicReferenceCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.synodic_progress), style = MaterialTheme.typography.titleMedium)
-            Text("%.1f%%".format(Locale.US, fraction * 100f), color = MaterialTheme.colorScheme.primary)
-            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.secondaryContainer)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                MoonPhaseType.entries.forEach { phase ->
-                    CalendarMoon3D(phase, phase.calendarLegendFraction(), state.isNorthernHemisphere,
-                        modifier = Modifier.size(22.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReferenceCalendarPhases(state: SeleniaUiState, onSelect: (SimpleDate) -> Unit) {
-    CosmicReferenceCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.upcoming_major_phases), style = MaterialTheme.typography.titleMedium)
-            state.upcomingMajorPhases.forEach { phase ->
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onSelect(phase.date) }) {
-                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        CalendarMoon3D(phase.phaseType, phase.phaseType.calendarLegendFraction(),
-                            state.isNorthernHemisphere, modifier = Modifier.size(32.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(phase.phaseType.spanishName, style = MaterialTheme.typography.titleSmall)
-                            Text(phase.date.formatSpanishLong(), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReferenceCalendarEvents(state: SeleniaUiState, onSelect: (SimpleDate) -> Unit) {
-    CosmicReferenceCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.upcoming_eclipses_supermoons), style = MaterialTheme.typography.titleMedium)
-            if (state.upcomingCelestialEvents.isEmpty()) {
-                Text(stringResource(R.string.reference_no_events), style = MaterialTheme.typography.bodySmall)
-            }
-            state.upcomingCelestialEvents.take(4).forEach { event ->
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onSelect(event.date) }) {
-                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(event.title, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-                        Text(event.date.formatSpanishLong(), style = MaterialTheme.typography.bodySmall)
-                        Text(event.subtitle, style = MaterialTheme.typography.bodySmall)
-                        Text(event.visibilityRegion, style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReferenceSelectedDate(uiState: SeleniaUiState, onToday: () -> Unit) {
+private fun ReferenceSelectedDate(uiState: SeleniaUiState, onToday: () -> Unit, onOpenMoon: () -> Unit) {
     val info = uiState.selectedDayLunarInfo
     CosmicReferenceCard(Modifier.fillMaxWidth().testTag("calendar_selected_date_summary"), rgbHighlight = true) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1090,26 +856,11 @@ private fun ReferenceSelectedDate(uiState: SeleniaUiState, onToday: () -> Unit) 
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            val metrics = listOf(
-                stringResource(R.string.lunar_illumination_label) to "%.1f%%".format(Locale.US, info.illuminationPercent),
-                stringResource(R.string.lunar_age_label) to "%.2f d".format(Locale.US, info.lunarAgeDays),
-                stringResource(R.string.distance_earth_moon) to "${info.distanceKm} km",
-                stringResource(R.string.angular_diameter_label) to "%.1f′".format(Locale.US, info.angularDiameterArcmin),
-                stringResource(R.string.zodiac_constellation) to info.zodiacSign,
-                stringResource(R.string.ecliptic_latitude_label) to "%+.2f°".format(Locale.US, info.eclipticLatitudeDeg)
-            )
-            metrics.forEach { (label, value) ->
-                Surface(color = MaterialTheme.colorScheme.surface,
-                    shape = MaterialTheme.shapes.small, border = instrumentSurfaceBorder()) {
-                    Row(Modifier.fillMaxWidth().background(instrumentSurfaceBrush()).padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        Text(value, color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
+            Text("Iluminación %.1f%%  ·  Edad lunar %.2f d".format(Locale.US,
+                info.illuminationPercent, info.lunarAgeDays), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FilledTonalButton(onClick = onOpenMoon, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .testTag("calendar_open_moon")) { Text("Ver en Luna") }
         }
     }
 }
@@ -1472,50 +1223,6 @@ private fun CalendarDayCellItem(
             if (hasEclipse) Text("E", style = MaterialTheme.typography.labelSmall, maxLines = 1)
             if (hasSupermoon) Text("S", style = MaterialTheme.typography.labelSmall, maxLines = 1)
             if (hasNotes) Box(Modifier.size(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary))
-        }
-    }
-}
-
-@Composable
-private fun MilestoneChipCard(
-    milestone: MajorPhaseMilestone,
-    isSelected: Boolean,
-    isNorthernHemisphere: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-        ),
-        modifier = Modifier.testTag("milestone_${milestone.date.toStorageKey()}")
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            CalendarMoon3D(milestone.phaseType, milestone.phaseType.calendarLegendFraction(),
-                isNorthernHemisphere, modifier = Modifier.size(32.dp))
-            Column {
-                Text(
-                    text = milestone.phaseType.spanishName,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "${milestone.date.formatSpanishShort()} • ${milestone.illuminationPercent}%",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
     }
 }

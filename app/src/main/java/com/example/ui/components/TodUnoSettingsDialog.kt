@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.material3.FilledTonalButton
+import com.example.ui.AppDestination
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.text.font.FontWeight
@@ -81,12 +83,6 @@ internal fun TodUnoSettingsDialog(
     var resetMessage by rememberSaveable { mutableStateOf(false) }
     var resetFailed by rememberSaveable { mutableStateOf(false) }
     val resetScope = rememberCoroutineScope()
-    var permissionDenied by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionDenied = !granted
-        if (granted) viewModel.setLunarAlertsEnabled(true)
-    }
     val body: @Composable () -> Unit = {
         BackHandler(enabled = inline && showAbout) { showAbout = false }
         if (showReset) {
@@ -100,7 +96,6 @@ internal fun TodUnoSettingsDialog(
                         resetScope.launch {
                             try {
                                 viewModel.resetGeneralPreferences()
-                                permissionDenied = false
                                 resetFailed = false
                                 resetMessage = true
                                 showReset = false
@@ -206,22 +201,15 @@ internal fun TodUnoSettingsDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             SettingsSection(stringResource(R.string.premium_settings_astronomy), MaterialTheme.colorScheme.secondary) {
-                                SettingsToggle(stringResource(R.string.settings_hemisphere), state.isNorthernHemisphere,
-                                    "settings_northern_hemisphere") { if (it != state.isNorthernHemisphere) viewModel.toggleHemisphere() }
-                                SettingsToggle(stringResource(R.string.settings_lunar_alerts), state.lunarAlertsEnabled,
-                                    "settings_lunar_alerts") { enabled ->
-                                    permissionDenied = false
-                                    if (enabled && Build.VERSION.SDK_INT >= 33 &&
-                                        !SeleniaAlertManager.hasNotificationPermission(context)) {
-                                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else {
-                                        viewModel.setLunarAlertsEnabled(enabled)
-                                    }
-                                }
-                                if (permissionDenied) {
-                                    Text(stringResource(R.string.settings_notification_denied),
-                                        color = MaterialTheme.colorScheme.error)
-                                }
+                                Text(if (state.isNorthernHemisphere) "Hemisferio norte" else "Hemisferio sur",
+                                    style = MaterialTheme.typography.bodyMedium)
+                                Text(if (state.lunarAlertsEnabled) "Alertas lunares activadas" else "Alertas lunares desactivadas",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                FilledTonalButton(onClick = {
+                                    viewModel.navigateTo(AppDestination.MOON_OBSERVATORY)
+                                    onDismiss()
+                                }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .testTag("settings_open_moon")) { Text("Configurar en Luna") }
                             }
                             SettingsSection(stringResource(R.string.premium_settings_formats), MaterialTheme.colorScheme.primary) {
                                 SettingsToggle(stringResource(R.string.settings_24h), state.is24HourFormat,
