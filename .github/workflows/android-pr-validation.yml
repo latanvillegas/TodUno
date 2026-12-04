@@ -38,6 +38,7 @@ jobs:
         env:
           TODUNO_CI_UNSIGNED_RELEASE: 'true'
           BRANCH_PREVIEW: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+          TODUNO_CI_PREVIEW: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
         run: |
           set -euo pipefail
           cp .env.example .env
@@ -48,35 +49,51 @@ jobs:
           fi
           ./gradlew --no-daemon --no-configuration-cache --continue --init-script .github/release-tools/release-only.init.gradle "${tasks[@]}"
 
-      # TEMPORARY branch-only exception explicitly requested for review.
-      # Remove this commit before merging the stabilization PR. No release credentials.
-      - name: Verify unsigned branch APK
+      # TEMPORARY preview only. Revert before merging. No production credentials.
+      - name: Sign and verify isolated preview APK
         if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
         env:
           REVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
+          umask 077
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           test -s "$apk"
           test "$(find app/build/outputs/apk/release -type f -name '*.apk' | wc -l)" -eq 1
-          tools="$ANDROID_HOME/build-tools/36.0.0"
-          export PATH="$tools:$PATH"
-          python3 scripts/verify_release.py --apk "$apk" --expected-package com.aistudio.selenialunar.kxmpzq --expected-version "$(python3 scripts/release_identity.py versionName)" --expected-version-code "$(python3 scripts/release_identity.py versionCode)" --manifest-only
-          if apksigner verify "$apk" > "$RUNNER_TEMP/preview-signature.txt" 2>&1; then
-            echo "Unexpected signed APK; refusing preview upload"
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          package=com.aistudio.selenialunar.kxmpzq.preview
+          version="$(python3 scripts/release_identity.py versionName)"
+          code="$(python3 scripts/release_identity.py versionCode)"
+          python3 scripts/verify_release.py --apk "$apk" --expected-package "$package" --expected-version "$version" --expected-version-code "$code" --manifest-only
+          if apksigner verify "$apk" > /dev/null 2>&1; then
+            echo "Unexpected pre-signed input"
             exit 1
           fi
-          python3 -c 'import sys, zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; assert not any(n.upper().startswith("META-INF/") and n.upper().endswith((".RSA", ".DSA", ".EC", ".SF")) for n in z.namelist())' "$apk"
-          printf 'Unsigned preview only; Android cannot install it without a signature.\n' >> "$GITHUB_STEP_SUMMARY"
-          printf 'PR head: %s\nBuild commit: %s\n' "$REVIEW_HEAD" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-          sha256sum "$apk" | tee -a "$GITHUB_STEP_SUMMARY"
-          wc -c "$apk"
-      - name: Upload unsigned branch APK
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          export PREVIEW_PASSWORD="$(openssl rand -hex 32)"
+          keytool -genkeypair -keystore "$tmp/preview.p12" -storetype PKCS12 -storepass:env PREVIEW_PASSWORD -alias toduno-preview -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=TodUno Preview, O=TodUno Test" -noprompt
+          keytool -exportcert -keystore "$tmp/preview.p12" -storepass:env PREVIEW_PASSWORD -alias toduno-preview -file "$tmp/preview.der"
+          expected_cert="$(sha256sum "$tmp/preview.der" | cut -d ' ' -f 1)"
+          test "$expected_cert" != 8388ac50c1cfba89cff8d0df9c08f196e612d91f4836ef425ce5b14138778afe
+          zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
+          mkdir -p "$RUNNER_TEMP/verified-preview"
+          output="$RUNNER_TEMP/verified-preview/TodUno-0.0.4-preview.apk"
+          apksigner sign --ks "$tmp/preview.p12" --ks-key-alias toduno-preview --ks-pass env:PREVIEW_PASSWORD --key-pass env:PREVIEW_PASSWORD --v4-signing-enabled false --out "$output" "$tmp/aligned.apk"
+          unset PREVIEW_PASSWORD
+          python3 scripts/verify_release.py --apk "$output" --expected-package "$package" --expected-version "$version" --expected-version-code "$code" --expected-cert "$expected_cert"
+          aapt2 dump badging "$output" > "$tmp/badging.txt"
+          grep -Fx "application-label:'TodUno Preview'" "$tmp/badging.txt"
+          printf 'Isolated preview with ephemeral test signer; not a production update.\nPR head: %s\nBuild commit: %s\n' "$REVIEW_HEAD" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "$output" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'Preview certificate SHA-256: %s\n' "$expected_cert" >> "$GITHUB_STEP_SUMMARY"
+          wc -c "$output"
+      - name: Upload installable preview APK
         if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: TodUno-0.0.4-unsigned-preview
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          name: TodUno-0.0.4-preview
+          path: ${{ runner.temp }}/verified-preview/TodUno-0.0.4-preview.apk
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

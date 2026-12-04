@@ -30,12 +30,25 @@ val prepareReleaseRobolectricSdk by tasks.registering(Sync::class) {
   into(releaseRobolectricSdkDirectory)
 }
 
+// Temporary owner-authorized PR #39 preview; no production signing.
+val todunoPreview = System.getenv("TODUNO_CI_PREVIEW") == "true"
+if (todunoPreview) {
+  check(System.getenv("GITHUB_ACTIONS") == "true" &&
+    System.getenv("CI") == "true" &&
+    System.getenv("GITHUB_HEAD_REF") == "fix/0.0.4-foundation-integrity" &&
+    System.getenv("TODUNO_CI_UNSIGNED_RELEASE") == "true") {
+    "Preview mode is restricted to the reviewed PR branch and unsigned CI assembly"
+  }
+}
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
     applicationId = "com.aistudio.selenialunar.kxmpzq"
+    manifestPlaceholders["todunoAppLabel"] =
+      if (todunoPreview) "@string/toduno_preview_app_name" else "@string/app_name"
     minSdk = 24
     targetSdk = 36
     versionCode = 20004
@@ -64,6 +77,7 @@ android {
 
   buildTypes {
     release {
+      if (todunoPreview) applicationIdSuffix = ".preview"
       isCrunchPngs = false
       isMinifyEnabled = true
       isShrinkResources = true
