@@ -1,0 +1,5 @@
+# Clock Expressive — Preview 4
+
+Owner requests visual inspiration from Google Clock. Reference: Material 3 Expressive rollout (August 2025), https://9to5google.com/2025/08/22/google-clock-material-3-expressive/. Original palette, assets, Compose dependencies and astronomical capabilities preserved.
+
+Five visual destinations: Alarmas, Reloj, Cronómetro, Temporizador and Astronomía. Alarm and astronomy pages are UI-only destinations over the existing three ViewModel tabs. Alarm configuration and persistence, notifications, stopwatch/parallel timer models, monotonic timing, permissions and scientific calculation are unchanged. Move alarm and solar panels to their own destinations; retain the optional analog dial. Larger responsive digital readings, user-selected world cities directly after local time, highlighted active alarm cards, larger primary and secondary controls. One new UI regression; Android CI and physical appearance/performance pending. No Google assets, code or services introduced. Branch-only independently signed preview; production main not touched. Preview 3 calendar changes remain included.

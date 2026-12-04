@@ -187,6 +187,26 @@ class UiAccessibilityRegressionTest {
     }
 
     @Test
+    fun clockSeparatesAlarmAndAstronomyPages() {
+        val vm = SeleniaViewModel()
+        host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+        compose.onNodeWithTag("nav_tab_clock").performClick()
+        compose.onNodeWithTag("clock_subtab_world").assertIsSelected()
+        compose.onNodeWithTag("clock_subtab_alarm").performClick().assertIsSelected()
+        compose.onNodeWithTag("clock_alarm_list").performScrollToNode(hasTestTag("new_recurring_alarm"))
+        compose.onNodeWithTag("new_recurring_alarm").assertExists()
+        compose.onNodeWithTag("clock_subtab_astronomy").performClick().assertIsSelected()
+        compose.onNodeWithTag("clock_astronomy_list").performScrollToNode(hasTestTag("digital_clock_display"))
+        compose.onNodeWithTag("digital_clock_display").assertIsDisplayed()
+        compose.onNodeWithTag("clock_subtab_stopwatch").performClick().assertIsSelected()
+        compose.onNodeWithTag("stopwatch_content_list").performScrollToNode(hasTestTag("stopwatch_start_pause_button"))
+        compose.onNodeWithTag("stopwatch_start_pause_button").assertIsDisplayed()
+        compose.onNodeWithTag("clock_subtab_timer").performClick().assertIsSelected()
+        compose.onNodeWithTag("timer_content_list").performScrollToNode(hasTestTag("timer_start_pause_button"))
+        compose.onNodeWithTag("timer_start_pause_button").assertIsDisplayed()
+    }
+
+    @Test
     fun selectedCalendarDayExposesSelectionSemantics() {
         val vm = SeleniaViewModel()
         val selectedTag = "calendar_day_${vm.uiState.value.selectedDate.storageKey}"
