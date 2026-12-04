@@ -84,7 +84,10 @@ internal object VoiceQueryRouter {
                 "coma", "punto" -> "."; "porcentaje" -> "%"
                 else -> numbers[match.value] ?: match.value
             }
-        }.replace(whitespace, "")
+        }
+        // Never concatenate separate spoken number tokens into a different number.
+        if (Regex("[0-9]\\s+[0-9]").containsMatchIn(expr)) return null
+        expr = expr.replace(whitespace, "")
         if (expr.isBlank() || !expr.matches(Regex("[0-9+*/×÷−^().,%!-]+"))) return null
         expr = expr.replace(',', '.')
         return if (root) "sqrt($expr)" else expr

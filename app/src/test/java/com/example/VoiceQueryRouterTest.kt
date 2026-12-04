@@ -27,5 +27,6 @@ class VoiceQueryRouterTest {
         assertEquals("El resultado de la calculadora es 42.", VoiceQueryRouter.answer("Lee el resultado", state))
         assertTrue(VoiceQueryRouter.answer("Pon una alarma a las siete", state).contains("solo puedo realizar consultas"))
         assertTrue(VoiceQueryRouter.answer("calcula comando", state).contains("No pude interpretar"))
+        assertTrue(VoiceQueryRouter.answer("calcula dos tres", state).contains("No pude interpretar"))
     }
 }
