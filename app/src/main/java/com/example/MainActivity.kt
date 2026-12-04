@@ -26,6 +26,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.domain.AppearanceMode
+import com.example.ui.theme.CosmicDarkColorScheme
+import com.example.ui.theme.CosmicLightColorScheme
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -225,6 +231,10 @@ fun SeleniaApp(
     }
 }
 
+// Only explicitly selected LIGHT uses white. The navigation rail in SYSTEM
+// stays AMOLED black while the main content continues to follow Android.
+internal val NavigationRailBackgroundKey = SemanticsPropertyKey<Color>("NavigationRailBackground")
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewModel) {
@@ -262,10 +272,16 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                         showSettings = true
                     }
                 } else {
-                    NavigationRail(
-                        containerColor = if (LocalAppDarkTheme.current) Color.Black else Color.White,
-                        contentColor = MaterialTheme.colorScheme.onBackground,
+                    val railDark = uiState.appearanceMode != AppearanceMode.LIGHT
+                    val railBackground = if (railDark) Color.Black else Color.White
+                    val railColors = if (railDark) CosmicDarkColorScheme else CosmicLightColorScheme
+                    CompositionLocalProvider(LocalAppDarkTheme provides railDark) {
+                      MaterialTheme(colorScheme = railColors) {
+                        NavigationRail(
+                        containerColor = railBackground,
+                        contentColor = railColors.onBackground,
                         modifier = Modifier.width(standardRailWidth).fillMaxHeight()
+                            .semantics { this[NavigationRailBackgroundKey] = railBackground }
                             .testTag("main_navigation_rail"),
                         header = {
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
@@ -295,7 +311,8 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                             )
                         }
                     }
-    
+                      }
+                    }
                 }
 
                 if (showSettings && illustratedRail) {

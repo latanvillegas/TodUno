@@ -84,7 +84,7 @@ jobs:
           test "$expected_cert" != 8388ac50c1cfba89cff8d0df9c08f196e612d91f4836ef425ce5b14138778afe
           zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
           mkdir -p "$RUNNER_TEMP/verified-preview"
-          output="$RUNNER_TEMP/verified-preview/TodUno-0.0.4-preview-10.apk"
+          output="$RUNNER_TEMP/verified-preview/TodUno-0.0.4-preview-11.apk"
           apksigner sign --ks "$tmp/preview.p12" --ks-key-alias toduno-preview --ks-pass env:PREVIEW_PASSWORD --key-pass env:PREVIEW_PASSWORD --v4-signing-enabled false --out "$output" "$tmp/aligned.apk"
           unset PREVIEW_PASSWORD
           python3 scripts/verify_release.py --apk "$output" --expected-package "$package" --expected-version "$version" --expected-version-code "$code" --expected-cert "$expected_cert"
@@ -98,8 +98,8 @@ jobs:
         if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: TodUno-0.0.4-preview-10
-          path: ${{ runner.temp }}/verified-preview/TodUno-0.0.4-preview-10.apk
+          name: TodUno-0.0.4-preview-11
+          path: ${{ runner.temp }}/verified-preview/TodUno-0.0.4-preview-11.apk
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

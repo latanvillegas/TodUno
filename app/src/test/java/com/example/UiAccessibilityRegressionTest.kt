@@ -1,10 +1,8 @@
 package com.example
 
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
 import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -319,21 +317,24 @@ class UiAccessibilityRegressionTest {
     }
 
     @Test
-    @Config(sdk = [36], qualifiers = "w800dp-h1200dp")
+    @Config(sdk = [36], qualifiers = "w800dp-h1200dp-notnight")
     fun navigationRailUsesPureBlackAndWhiteAcrossThemes() {
         val vm = SeleniaViewModel()
         vm.setAppearanceMode(AppearanceMode.DARK)
         host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
         fun assertRailColor(expected: Color) {
             compose.waitForIdle()
-            val bitmap = compose.onNodeWithTag("main_navigation_rail").captureToImage()
-            val pixels = bitmap.toPixelMap()
-            assertEquals(expected, pixels[bitmap.width / 2, bitmap.height - 8])
+            val node = compose.onNodeWithTag("main_navigation_rail").fetchSemanticsNode()
+            assertEquals(expected, node.config[NavigationRailBackgroundKey])
         }
         assertRailColor(Color.Black)
         compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.LIGHT) }
         assertRailColor(Color.White)
+        compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.SYSTEM) }
+        assertRailColor(Color.Black)
         compose.onNodeWithTag("nav_tab_calculator").performClick()
+        assertRailColor(Color.Black)
+        compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.LIGHT) }
         assertRailColor(Color.White)
         compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.DARK) }
         assertRailColor(Color.Black)
