@@ -91,7 +91,7 @@ internal fun TodUnoSettingsDialog(
     val resetScope = rememberCoroutineScope()
     val body: @Composable () -> Unit = {
         BackHandler(enabled = inline && showAbout) { showAbout = false }
-        if (showVoice) VoiceAssistantDialog(state) { showVoice = false }
+        if (showVoice) VoiceAssistantDialog(state, viewModel, startInSettings = true) { showVoice = false }
         if (showReset) {
             AlertDialog(
                 onDismissRequest = { if (!resetInProgress) showReset = false },

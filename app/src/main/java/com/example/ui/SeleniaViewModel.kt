@@ -847,6 +847,24 @@ class SeleniaViewModel(
         appContext?.let { SeleniaAlertManager.syncUpcomingLunarPhaseAlerts(it, enabled) }
     }
 
+    /** Explicit date avoids a race with the asynchronous calendar navigation state. */
+    internal suspend fun addVoiceReminder(date: SimpleDate, title: String, hour: Int, minute: Int): String {
+        val context = appContext ?: return "El almacenamiento de recordatorios no está disponible."
+        val repo = repository ?: return "El almacenamiento de recordatorios no está disponible."
+        if (!com.example.domain.AgendaPolicy.validTitle(title) || hour !in 0..23 || minute !in 0..59)
+            return "El recordatorio no es válido."
+        val calendar = java.util.Calendar.getInstance().apply {
+            clear()
+            set(date.year, date.month - 1, date.day, hour, minute, 0)
+        }
+        if (calendar.timeInMillis <= System.currentTimeMillis()) return "La hora del recordatorio ya pasó."
+        val id = repo.insertNote(date, title, "Recordatorio", true, hour, minute)
+        if (id <= 0L) return "No se guardó el recordatorio; comprueba si ya existe."
+        SeleniaAlertManager.scheduleNoteReminder(context, id, date, title, "Recordatorio",
+            hour, minute, allowMissedToday = false)
+        return "Recordatorio guardado. Comprueba el calendario para revisar el aviso."
+    }
+
     fun addNoteForSelectedDate(
         title: String,
         category: String,

@@ -51,6 +51,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.SeleniaUiState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import com.example.ui.SeleniaViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,7 +75,8 @@ internal fun VoiceAssistantEntry(onClick: () -> Unit) {
 }
 
 @Composable
-internal fun VoiceAssistantDialog(state: SeleniaUiState, onDismiss: () -> Unit) {
+internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewModel,
+    startInSettings: Boolean = false, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.applicationContext.getSharedPreferences("toduno_voice", Context.MODE_PRIVATE) }
     val latestState by rememberUpdatedState(state)
@@ -90,16 +93,56 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, onDismiss: () -> Unit) 
     var listening by remember { mutableStateOf(false) }
     var session by remember { mutableStateOf<LocalVoiceSession?>(null) }
     var work by remember { mutableStateOf<Job?>(null) }
-    var showPreferences by remember { mutableStateOf(false) }
+    var showPreferences by remember { mutableStateOf(startInSettings) }
+    var neuralAsr by remember { mutableStateOf(prefs.getBoolean("neural_asr", false)) }
+    var neuralTts by remember { mutableStateOf(prefs.getBoolean("neural_tts", false)) }
+    var neuralWork by remember { mutableStateOf<Job?>(null) }
+    var neuralBusy by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<VoiceAction?>(null) }
+    var announcementInterval by remember { mutableStateOf(prefs.getInt("announcement_interval", 0)) }
     var active by remember { mutableStateOf(true) }
 
+    fun stopAudio() {
+        neuralWork?.cancel()
+        neuralWork = null
+        neuralBusy = false
+        listening = false
+        session?.stop()
+    }
+    fun speak(text: String) {
+        if (!active) return
+        stopAudio()
+        if (!neuralTts) {
+            session?.speak(text, voiceName, speed, pitch)
+            return
+        }
+        neuralBusy = true
+        status = "Generando voz neuronal…"
+        neuralWork = scope.launch {
+            try {
+                NeuralVoiceEngine.speak(context.applicationContext, text, speed)
+                status = "Respuesta reproducida."
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { status = failure.message?.take(180) ?: "No se pudo generar la voz neuronal." }
+            catch (_: LinkageError) { status = "Motor neuronal no disponible en este dispositivo." }
+            finally { neuralBusy = false }
+        }
+    }
     fun submit(text: String) {
         if (!active || text.isBlank()) return
         work?.cancel()
-        session?.stop()
+        stopAudio()
+        pending = null
         query = text.take(256)
         val question = query
         val snapshot = latestState
+        val action = VoiceAction.parse(question)
+        if (action != null) {
+            pending = action
+            response = action.confirmation()
+            status = "Confirma la acción antes de ejecutarla."
+            return
+        }
         status = "Consultando los datos de TodUno…"
         work = scope.launch {
             val result = withContext(Dispatchers.Default) {
@@ -108,7 +151,33 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, onDismiss: () -> Unit) 
             }
             response = result
             status = "Consulta completada."
-            if (spoken) session?.speak(result, voiceName, speed, pitch)
+            if (spoken) speak(result)
+        }
+    }
+    fun startListening() {
+        if (!active) return
+        work?.cancel()
+        pending = null
+        stopAudio()
+        if (!neuralAsr) { session?.listen(); return }
+        listening = true
+        neuralBusy = true
+        status = "Escuchando mediante Whisper…"
+        neuralWork = scope.launch {
+            var transcript: String? = null
+            try {
+                transcript = NeuralVoiceEngine.listen(context.applicationContext) {
+                    withContext(Dispatchers.Main) { listening = false; status = "Interpretando localmente…" }
+                }
+                if (transcript.isNullOrBlank()) status = "No se reconoció ninguna pregunta."
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { status = failure.message?.take(180) ?: "No se pudo reconocer la voz." }
+            catch (_: LinkageError) { status = "Motor neuronal no disponible en este dispositivo." }
+            finally { listening = false; neuralBusy = false }
+            if (!transcript.isNullOrBlank() && active) {
+                neuralWork = null
+                submit(transcript)
+            }
         }
     }
     val submitLatest by rememberUpdatedState<(String) -> Unit>({ submit(it) })
@@ -120,6 +189,9 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, onDismiss: () -> Unit) 
             if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
                 active = false
                 work?.cancel()
+                neuralWork?.cancel()
+                listening = false
+                neuralBusy = false
                 controller.stop()
             } else if (event == Lifecycle.Event.ON_RESUME) active = true
         }
@@ -127,13 +199,14 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, onDismiss: () -> Unit) 
         onDispose {
             active = false
             work?.cancel()
+            neuralWork?.cancel()
             lifecycle.lifecycle.removeObserver(observer)
             controller.close()
             session = null
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted && active) session?.listen()
+        if (granted && active) startListening()
         else status = if (granted) "Pulsa el micrófono de nuevo." else "Permiso de micrófono denegado. Puedes escribir."
     }
 
@@ -149,18 +222,36 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, onDismiss: () -> Unit) 
                     minLines = 1, maxLines = 3)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(onClick = {
-                        if (listening) session?.cancelListening()
-                        else if (android.os.Build.VERSION.SDK_INT < 31) session?.listen()
+                        if (listening || neuralBusy) stopAudio()
+                        else if (!neuralAsr && android.os.Build.VERSION.SDK_INT < 31) startListening()
                         else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-                            session?.listen()
+                            startListening()
                         else permission.launch(Manifest.permission.RECORD_AUDIO)
-                    }, modifier = Modifier.testTag("voice_microphone")) { Text(if (listening) "Cancelar escucha" else "Escuchar") }
+                    }, modifier = Modifier.testTag("voice_microphone")) { Text(if (listening || neuralBusy) "Cancelar" else "Escuchar") }
                     Button(onClick = { submit(query) }, enabled = query.isNotBlank(),
                         modifier = Modifier.testTag("voice_submit")) { Text("Consultar") }
                 }
                 if (response.isNotBlank()) {
                     Text(response, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("voice_response"))
-                    TextButton(onClick = { session?.speak(response, voiceName, speed, pitch) }) { Text("Leer respuesta") }
+                    TextButton(onClick = { speak(response) }) { Text("Leer respuesta") }
+                }
+                pending?.let { action ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            pending = null
+                            work?.cancel()
+                            stopAudio()
+                            work = scope.launch {
+                                val result = try { action.execute(context.applicationContext, viewModel) }
+                                    catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (_: Exception) { "No se pudo completar la acción." }
+                                response = result
+                                status = "Acción procesada."
+                                if (spoken) speak(result)
+                            }
+                        }, modifier = Modifier.testTag("voice_confirm_action")) { Text("Confirmar") }
+                        TextButton(onClick = { pending = null; status = "Acción cancelada." }) { Text("Cancelar") }
+                    }
                 }
                 Text("Consultas rápidas", style = MaterialTheme.typography.titleSmall)
                 for (sample in listOf("¿Qué hora es?", "¿Qué fecha es hoy?", "¿En qué fase está la Luna?", "¿Cuándo será luna llena?", "Calcula 12 por 5")) {
@@ -174,14 +265,14 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, onDismiss: () -> Unit) 
                         Switch(checked = spoken, onCheckedChange = {
                             spoken = it
                             prefs.edit().putBoolean("spoken", it).apply()
-                            if (!it) session?.stop()
+                            if (!it) stopAudio()
                         }, modifier = Modifier.testTag("voice_spoken"))
                     }
                     Text("Velocidad: " + String.format(java.util.Locale.US, "%.1f", speed))
                     Slider(value = speed, onValueChange = { speed = it }, valueRange = .5f..2f,
                         onValueChangeFinished = { prefs.edit().putFloat("speed", speed).apply() })
-                    Text("Tono: " + String.format(java.util.Locale.US, "%.1f", pitch))
-                    Slider(value = pitch, onValueChange = { pitch = it }, valueRange = .7f..1.3f,
+                    Text("Tono (solo voz de Android): " + String.format(java.util.Locale.US, "%.1f", pitch))
+                    Slider(value = pitch, onValueChange = { pitch = it }, valueRange = .7f..1.3f, enabled = !neuralTts,
                         onValueChangeFinished = { prefs.edit().putFloat("pitch", pitch).apply() })
                     Text("Voces españolas locales instaladas", style = MaterialTheme.typography.titleSmall)
                     if (voices.isEmpty()) Text("No se ha encontrado una voz local. Consulta los ajustes de síntesis de Android.")
@@ -193,10 +284,23 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, onDismiss: () -> Unit) 
                             voiceName = voice.name; prefs.edit().putString("voice", voice.name).apply()
                         }, label = { Text("${voice.locale.toLanguageTag()} · ${voice.name}") })
                     }
-                    TextButton(onClick = { session?.speak("Hola. Soy el asistente de voz de TodUno.", voiceName, speed, pitch) }) { Text("Probar voz") }
-                    TextButton(onClick = { session?.stop() }) { Text("Detener audio") }
+                    TextButton(onClick = { speak("Hola. Soy el asistente de voz de TodUno.") }) { Text("Probar voz") }
+                    TextButton(onClick = { stopAudio() }) { Text("Detener audio") }
+                    VoiceModelPanel(neuralAsr, neuralTts,
+                        onAsr = { neuralAsr = it; prefs.edit().putBoolean("neural_asr", it).apply() },
+                        onTts = { neuralTts = it; prefs.edit().putBoolean("neural_tts", it).apply() },
+                        busy = neuralBusy || listening, onStop = { stopAudio() })
+                    Text("Anunciar la hora con TodUno abierto", style = MaterialTheme.typography.titleSmall)
+                    for ((minutes, title) in listOf(0 to "Desactivado", 30 to "Cada media hora", 60 to "Cada hora")) {
+                        FilterChip(selected = announcementInterval == minutes, onClick = {
+                            announcementInterval = minutes
+                            prefs.edit().putInt("announcement_interval", minutes).apply()
+                        }, label = { Text(title) })
+                    }
+                    Text("Los anuncios se suspenden al salir de la aplicación o al abrir el asistente.",
+                        style = MaterialTheme.typography.bodySmall)
                 }
-                Text("No se guardan preguntas ni grabaciones. El reconocimiento requiere un servicio local compatible; no se usa un servicio remoto como alternativa.",
+                Text("No se guardan preguntas ni grabaciones. Los modelos neuronales importados funcionan sin conexión; no se usa un servicio remoto como alternativa.",
                     style = MaterialTheme.typography.bodySmall)
             }
         },
