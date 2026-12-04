@@ -382,7 +382,7 @@ fun ClockScreen(
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            PremiumSectionHeader(stringResource(R.string.premium_clock_title), stringResource(R.string.premium_clock_subtitle))
+            PremiumSectionHeader(stringResource(R.string.premium_clock_title), "")
             // Additional pages are presentation-only; keep the existing three live instrument tabs.
             val sections = listOf(
                 Triple("alarm", "Alarmas", Icons.Default.Notifications),
@@ -878,8 +878,6 @@ private fun ReferenceClockTimeSettings(date: SimpleDate, zoneId: String, is24Hou
             }, modifier = Modifier.testTag("clock_system_date_settings")) {
                 Text("Fecha y hora del sistema")
             }
-            Text("La hora automática y la zona se administran en Android.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (failed) Text("No se pudo abrir la configuración del sistema.",
                 color = MaterialTheme.colorScheme.error)
         }
@@ -1784,7 +1782,7 @@ private fun TimerContent(
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Text("La cuenta regresiva es precisa en pantalla; el aviso en segundo plano puede retrasarse.",
+                    Text("El aviso en segundo plano puede retrasarse.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Isolated leaf countdown dial: preset chips & buttons never recompose during ticks!
@@ -1908,7 +1906,7 @@ private fun CustomTimerDurationDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Configura horas, minutos y segundos (hasta 23:59:59):",
+                    text = "Máximo 23:59:59",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

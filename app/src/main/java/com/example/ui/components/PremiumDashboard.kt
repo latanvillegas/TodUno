@@ -136,7 +136,7 @@ internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Mod
         Text(title, style = if (instrument) MaterialTheme.typography.headlineMedium
             else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
             color = colors.onSurface, modifier = Modifier.semantics { heading() })
-        Text(subtitle, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
     }
 }
 

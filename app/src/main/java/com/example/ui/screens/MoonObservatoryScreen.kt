@@ -154,7 +154,7 @@ fun MoonObservatoryScreen(
         PremiumDashboard(tag = "moon_observatory_list", referencePanels = true) {
             fullWidthItem("moon_heading") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PremiumSectionHeader(stringResource(R.string.premium_moon_title), stringResource(R.string.premium_moon_subtitle))
+                    PremiumSectionHeader(stringResource(R.string.premium_moon_title), "")
                     ReferenceTabs(listOf("Luna", "Ciclo lunar", "Fenómenos", "Efemérides"), referenceTab,
                         "moon_reference_tab") { referenceTab = it }
                 }
@@ -358,7 +358,7 @@ fun MoonObservatoryScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        Text("Simulación de fase a las 12:00 UTC · textura lunar de referencia, orientación simplificada; no es imagen en directo.",
+                        Text("Simulación · 12:00 UTC · orientación aproximada",
                             style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         TextButton(onClick = { onOpenCalendar(uiState.selectedDate) },
@@ -506,7 +506,7 @@ fun MoonObservatoryScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Datos astronómicos", style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold)
-                    Text("Efemérides geocéntricas · 12:00 UTC",
+                    Text("Geocéntricas · 12:00 UTC",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -553,88 +553,6 @@ fun MoonObservatoryScreen(
                 }
             }
 
-            // 4. Upcoming 4 Major Phases (exact Meeus Ch. 49 dates)
-            if (referenceTab in 0..1) fullWidthItem("upcoming_phases") {
-                CosmicReferenceCard(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = if (referenceTab == 0) "Próxima fase principal" else stringResource(R.string.upcoming_major_phases),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        val displayedPhases = if (referenceTab == 0) uiState.upcomingMajorPhases.take(1)
-                            else uiState.upcomingMajorPhases
-                        displayedPhases.forEach { milestone ->
-                            val deltaDays = LunarAstronomer.daysBetween(uiState.selectedDate, milestone.date)
-                            Surface(
-                                color = MaterialTheme.colorScheme.surface,
-                                shape = MaterialTheme.shapes.medium,
-                                modifier = Modifier
-                                    .fillMaxWidth().heightIn(min = 56.dp)
-                                    .clickable(role = Role.Button) { inspectDate(milestone.date) }
-                                    .testTag("upcoming_phase_${milestone.date.toStorageKey()}")
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.weight(1f),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        MoonPhaseBadgeIcon(
-                                            phaseType = milestone.phaseType,
-                                            size = 34.dp,
-                                            litColor = SELENITE_PEARL_LIT,
-                                            southernHemisphere = !uiState.isNorthernHemisphere
-                                        )
-                                        Column(Modifier.weight(1f)) {
-                                            Text(
-                                                text = milestone.phaseType.spanishName,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = milestone.date.formatSpanishLong().replaceFirstChar { it.uppercase() },
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Text(
-                                            text = if (deltaDays == 0) "En esta fecha" else "En +$deltaDays d",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        if (referenceTab == 0) TextButton(onClick = { referenceTab = 1 },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .testTag("moon_open_cycle")) { Text("Ver todas las fases") }
-                    }
-                }
-            }
-
             if (referenceTab == 0) fullWidthItem("moon_more_details") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = { referenceTab = 2 }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
@@ -642,21 +560,6 @@ fun MoonObservatoryScreen(
                     }
                     FilledTonalButton(onClick = { referenceTab = 3 }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Text("Efemérides")
-                    }
-                }
-            }
-            if (referenceTab == 1 && uiState.monthMilestones.isNotEmpty()) fullWidthItem("month_milestones") {
-                CosmicReferenceCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Fases de ${LunarAstronomer.SPANISH_MONTHS[uiState.displayMonth - 1]} ${uiState.displayYear}",
-                            style = MaterialTheme.typography.titleMedium)
-                        uiState.monthMilestones.forEach { milestone ->
-                            TextButton(onClick = { inspectDate(milestone.date) },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .testTag("milestone_${milestone.date.storageKey}")) {
-                                Text("${milestone.date.formatSpanishShort()} · ${milestone.phaseType.spanishName}")
-                            }
-                        }
                     }
                 }
             }
@@ -682,12 +585,6 @@ fun MoonObservatoryScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            Text(
-                                text = "Calculados astronómicamente a partir de la fecha seleccionada. Toca cualquiera para inspeccionarlo:",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
                             uiState.upcomingCelestialEvents.forEach { event ->
                                 val deltaDays = LunarAstronomer.daysBetween(uiState.selectedDate, event.date)
                                 val badgeColor = when (event.kind) {

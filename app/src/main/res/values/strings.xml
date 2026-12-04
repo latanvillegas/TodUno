@@ -57,7 +57,7 @@
     <string name="manage_cities_button">Agregar ciudad</string>
     <string name="manage_world_cities">Agregar o Quitar Ciudades</string>
     <string name="search_city_placeholder">Buscar ciudad, país o zona…</string>
-    <string name="world_clocks_empty_hint">Sin ciudades agregadas. Pulsa «Agregar ciudad» para elegir los husos horarios que quieras consultar.</string>
+    <string name="world_clocks_empty_hint">Sin ciudades</string>
     <string name="delete_city_desc">Quitar ciudad</string>
     <string name="dialog_done_button">Listo</string>
     <string name="dialog_cancel_button">Cancelar</string>

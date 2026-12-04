@@ -73,7 +73,7 @@ internal fun LocalAstronomyPanel(state: SeleniaUiState) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Efemérides y eclipses locales", style = MaterialTheme.typography.titleLarge)
             Text(date.formatSpanishLong() + " · UTC")
-            Text("Astronomy Engine v2.1.19 · coordenadas y altura manuales. El perfil del horizonte y el pronóstico son independientes de la efeméride.",
+            Text("Efeméride · horizonte manual",
                 style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(latitudeRaw, { if (it.length <= 64) { latitudeRaw = it; request = 0 } },
                 label = { Text("Latitud") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -86,7 +86,7 @@ internal fun LocalAstronomyPanel(state: SeleniaUiState) {
                 OutlinedTextField(elevationRaw, { if (it.length <= 12) { elevationRaw = it; request = 0 } },
                     label = { Text("Elevación del observador (m)") }, singleLine = true,
                     isError = elevation == null, modifier = Modifier.fillMaxWidth())
-                Text("Altura angular del horizonte por dirección, medida o estimada por ti (°). Interpolación entre cuatro puntos.",
+                Text("Horizonte manual (°) · 4 direcciones",
                     style = MaterialTheme.typography.bodySmall)
                 listOf(Triple("Norte", north, { v: String -> north = v }), Triple("Este", east, { v: String -> east = v }),
                     Triple("Sur", south, { v: String -> south = v }), Triple("Oeste", west, { v: String -> west = v })).forEach { (label, value, setter) ->

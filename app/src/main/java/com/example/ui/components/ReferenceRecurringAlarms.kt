@@ -115,8 +115,8 @@ internal fun ReferenceRecurringAlarms(is24Hour: Boolean) {
     CosmicReferenceCard(Modifier.fillMaxWidth().testTag("reference_recurring_alarms")) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Alarmas", style = MaterialTheme.typography.titleLarge)
-            Text(if (exactAllowed) "Despertador exacto del sistema habilitado. La entrega audible depende de notificaciones, modo No molestar y restricciones del dispositivo."
-                else "Programación aproximada: permite alarmas exactas para avisos a la hora indicada.",
+            Text(if (exactAllowed) "Alarmas exactas · sujetas a notificaciones y No molestar"
+                else "Alarmas aproximadas",
                 style = MaterialTheme.typography.bodySmall)
             if (!exactAllowed && Build.VERSION.SDK_INT >= 31) {
                 TextButton(onClick = {

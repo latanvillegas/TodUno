@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CalendarUpcomingPhases
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.ImageBitmap
 import com.example.ui.components.NaturalLunarDisk
@@ -325,7 +326,7 @@ fun CalendarScreen(
         PremiumDashboard(tag = "calendar_screen_list", referencePanels = true) {
             fullWidthItem("calendar_heading") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PremiumSectionHeader(stringResource(R.string.premium_calendar_title), stringResource(R.string.premium_calendar_subtitle))
+                    PremiumSectionHeader(stringResource(R.string.premium_calendar_title), "")
                     ReferenceTabs(listOf("Calendario", "Notas"),
                         referenceTab, "calendar_reference_tab") { calendarSection = it }
                     if (referenceTab == 0) CalendarModeSelector(calendarMode) { next ->
@@ -452,12 +453,6 @@ fun CalendarScreen(
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.testTag("calendar_month_title")
                                     )
-                                    Text(
-                                        text = "Toca para ir a Mes/Año",
-                                        textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
                                 }
                                 IconButton(
                                     onClick = { onChangeMonth(1) },
@@ -510,7 +505,7 @@ fun CalendarScreen(
                             val scrollState = rememberScrollState()
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (needsScroll) {
-                                    Text("Desliza el calendario para ver todos los días.",
+                                    Text("Desliza ↔",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -551,24 +546,8 @@ fun CalendarScreen(
                     }
                 }
 
-                CosmicReferenceCard(Modifier.fillMaxWidth().testTag("calendar_phase_legend")) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Leyenda lunar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(MoonPhaseType.NEW_MOON to "Luna Nueva",
-                                MoonPhaseType.WAXING_CRESCENT to "Luna Creciente",
-                                MoonPhaseType.FULL_MOON to "Luna Llena",
-                                MoonPhaseType.WANING_CRESCENT to "Luna Menguante").forEach { (phase, label) ->
-                                CalendarPhaseLegendBadge(phase, label, uiState.isNorthernHemisphere)
-                            }
-                        }
-                        Text("Cian: día ordinario · Coral: feriado · Violeta: celebración",
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("✦ Fenómeno astronómico · • Evento personal", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+                CalendarUpcomingPhases(uiState.selectedDate, uiState.upcomingMajorPhases,
+                    uiState.isNorthernHemisphere, onSelectDate)
                 if (calendarMode == CalendarViewMode.MONTH) {
                     ReferenceSelectedDate(uiState, onJumpToToday, onOpenMoon, festivityOptions)
                 }
@@ -761,7 +740,7 @@ fun CalendarScreen(
                                     }
                                 }
                                 if (noteReminder) {
-                                    Text("Aviso aproximado: Android puede retrasarlo según el ahorro de energía.",
+                                    Text("Aviso aproximado; puede retrasarse.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -817,7 +796,7 @@ fun CalendarScreen(
 
                         if (selectedDayNotes.isEmpty()) {
                             Text(
-                                text = "Sin notas registradas para este día. Pulsa «Nueva» para agendar recordatorios astronómicos o personales.",
+                                text = "Sin notas",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1122,19 +1101,6 @@ private fun AllNotesSearchDialog(
             }
         }
     )
-}
-
-@Composable
-private fun CalendarPhaseLegendBadge(phaseType: MoonPhaseType, label: String, isNorthernHemisphere: Boolean) {
-    val fraction = phaseType.calendarLegendFraction()
-    Column(Modifier.padding(horizontal = 4.dp).testTag("calendar_legend_" + phaseType.name),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(36.dp)) {
-            NaturalLunarDisk(fraction, (1.0 - kotlin.math.cos(2.0 * Math.PI * fraction)) * 50.0,
-                isNorthernHemisphere, showInstrumentBezel = false)
-        }
-        Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-    }
 }
 
 @Composable

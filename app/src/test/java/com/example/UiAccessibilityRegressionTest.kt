@@ -231,6 +231,35 @@ class UiAccessibilityRegressionTest {
     }
 
     @Test
+    fun upcomingPhaseDatesAreOwnedByCalendarNotMoon() {
+        val vm = SeleniaViewModel()
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("toduno_calendar_ui", android.content.Context.MODE_PRIVATE)
+        prefs.edit().remove("view_mode").commit()
+        try {
+            val date = com.example.domain.SimpleDate(2026, 12, 3)
+            vm.selectDate(date)
+            val phases = vm.uiState.value.upcomingMajorPhases
+            assertEquals(4, phases.size)
+            host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_upcoming_phases"))
+            compose.onNodeWithTag("calendar_upcoming_phases").assertExists()
+            for (phase in phases) {
+                compose.onNodeWithTag("calendar_upcoming_phase_" + phase.date.storageKey).assertExists()
+            }
+            val next = phases.last().date
+            compose.onNodeWithTag("calendar_upcoming_phase_" + next.storageKey).performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(next, vm.uiState.value.selectedDate)
+            compose.onNodeWithTag("nav_tab_moon").performClick()
+            compose.onNodeWithTag("calendar_upcoming_phases").assertDoesNotExist()
+            compose.onNodeWithTag("upcoming_phase_" + next.storageKey).assertDoesNotExist()
+            compose.onNodeWithTag("moon_reference_tab_1").performScrollTo().performClick()
+            compose.onNodeWithTag("upcoming_phase_" + next.storageKey).assertDoesNotExist()
+        } finally { prefs.edit().remove("view_mode").commit() }
+    }
+
+    @Test
     fun selectedCalendarDayExposesSelectionSemantics() {
         val vm = SeleniaViewModel()
         val selectedTag = "calendar_day_${vm.uiState.value.selectedDate.storageKey}"

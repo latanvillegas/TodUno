@@ -269,8 +269,6 @@ internal fun AnnualCalendarOverview(year: Int, state: SeleniaUiState, options: F
             else -> 1
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Abre un mes para consultar sus fases lunares y eventos.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
             (1..12).chunked(columns).forEach { months ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     months.forEach { month ->

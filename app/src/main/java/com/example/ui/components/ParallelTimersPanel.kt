@@ -82,7 +82,7 @@ internal fun ParallelTimersPanel() {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Temporizadores simultáneos", style = MaterialTheme.typography.titleLarge)
             Text(if (RecurringAlarmStore.canScheduleExactly(context)) "Avisos con programación exacta."
-                else "Avisos aproximados. El permiso de alarma exacta se gestiona desde Reloj.", style = MaterialTheme.typography.bodySmall)
+                else "Avisos aproximados · permiso en Alarmas", style = MaterialTheme.typography.bodySmall)
             if (state.error) {
                 Text("No se pudo guardar o programar un temporizador.", color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { act { ParallelTimerStore.reconcile(context) } }) { Text("Reintentar") }
