@@ -527,7 +527,6 @@ private fun SeleniaMainContent(
             AppDestination.CLOCK -> ClockScreen(
                 uiState = uiState,
                 onSelectSubTab = viewModel::selectClockSubTab,
-                onSelectWatchDialPreset = viewModel::selectWatchDialPreset,
                 onToggle24HourFormat = viewModel::toggle24HourFormat,
                 onToggleWorldCity = viewModel::toggleWorldCity,
                 onToggleStopwatch = viewModel::toggleStopwatch,

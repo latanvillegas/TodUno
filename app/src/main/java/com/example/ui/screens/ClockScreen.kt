@@ -1,9 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.FilterChipDefaults
 import com.example.ui.theme.CosmicActionCobalt
-import com.example.ui.components.ReferenceActionButton
 import com.example.ui.components.referenceTabColors
 import com.example.ui.components.referenceControlBorder
 import com.example.ui.components.referenceAssistColors
@@ -53,7 +51,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -354,7 +351,6 @@ private fun ContextCompatSafeRegister(
 fun ClockScreen(
     uiState: SeleniaUiState,
     onSelectSubTab: (ClockSubTab) -> Unit,
-    onSelectWatchDialPreset: (String) -> Unit = {},
     onToggle24HourFormat: () -> Unit,
     onToggleWorldCity: (String) -> Unit = {},
     onToggleStopwatch: () -> Unit = {},
@@ -428,11 +424,9 @@ fun ClockScreen(
                 ClockSubTab.WORLD_CLOCK -> AstronomicalAndWorldClockContent(
                     isPowerSaveMode = isPowerSaveMode,
                     is24Hour = uiState.is24HourFormat,
-                    watchDialPresetName = uiState.watchDialPresetName,
                     selectedWorldCityIds = uiState.selectedWorldCityIds,
                     isNorthernHemisphere = uiState.isNorthernHemisphere,
                     timeZoneRevision = uiState.timeZoneRevision,
-                    onSelectWatchDialPreset = onSelectWatchDialPreset,
                     onToggle24Hour = onToggle24HourFormat,
                     onToggleWorldCity = onToggleWorldCity,
                     astronomyOnly = extraPage == "astronomy"
@@ -543,11 +537,9 @@ enum class WatchDialPreset(
 private fun AstronomicalAndWorldClockContent(
     isPowerSaveMode: Boolean,
     is24Hour: Boolean,
-    watchDialPresetName: String,
     selectedWorldCityIds: List<String>,
     isNorthernHemisphere: Boolean,
     timeZoneRevision: Int,
-    onSelectWatchDialPreset: (String) -> Unit,
     onToggle24Hour: () -> Unit,
     onToggleWorldCity: (String) -> Unit,
     astronomyOnly: Boolean = false
@@ -577,22 +569,9 @@ private fun AstronomicalAndWorldClockContent(
     val minuteEpochProvider = remember(currentMinuteEpoch) { { currentMinuteEpoch.value } }
     val timeMillisProvider = remember { { currentMillis } }
 
-    val selectedDialPreset = remember(watchDialPresetName) {
-        WatchDialPreset.entries.firstOrNull { it.name == watchDialPresetName }
-            ?: WatchDialPreset.SAPPHIRE_ASTRAL
-    }
+    // One fixed dial in both appearance modes; legacy visibility/preset choices no longer control this UI.
+    val selectedDialPreset = WatchDialPreset.SAPPHIRE_ASTRAL
     var showManageCitiesDialog by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
-    val dialPreferences = remember(context) { ClockDialVisibilityStore.preferences(context) }
-    var showAnalog by remember(dialPreferences) { mutableStateOf(ClockDialVisibilityStore.read(dialPreferences)) }
-    DisposableEffect(dialPreferences) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-            showAnalog = ClockDialVisibilityStore.read(dialPreferences)
-        }
-        dialPreferences.registerOnSharedPreferenceChangeListener(listener)
-        showAnalog = ClockDialVisibilityStore.read(dialPreferences)
-        onDispose { dialPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
 
     // Strictly only cities added by the user (zero default/pre-populated cities)
     val userAddedCities = remember(selectedWorldCityIds) {
@@ -630,16 +609,17 @@ private fun AstronomicalAndWorldClockContent(
                         .fillMaxWidth()
                         .padding(10.dp)
                 ) {
-                    val dialToggle: @Composable () -> Unit = {
-                        ReferenceActionButton(onClick = {
-                            val next = !showAnalog
-                            showAnalog = next
-                            ClockDialVisibilityStore.save(dialPreferences, next)
-                        }, modifier = Modifier.heightIn(min = 48.dp).testTag("toggle_analog_clock")) {
-                            Text(if (showAnalog) "Ocultar esfera" else "Mostrar esfera")
-                        }
-                    }
-                    val formatToggle: @Composable () -> Unit = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (astronomyOnly) "Tiempo astronómico" else "Hora local",
+                            modifier = Modifier.weight(1f).testTag("clock_local_heading"),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
                         AssistChip(
                             onClick = onToggle24Hour,
                             label = {
@@ -649,98 +629,11 @@ private fun AstronomicalAndWorldClockContent(
                             modifier = Modifier.testTag("toggle_clock_format_chip")
                         )
                     }
-                    val clockTitle: @Composable (Modifier) -> Unit = { titleModifier ->
-                        Text(
-                            text = if (astronomyOnly) "Tiempo astronómico" else "Hora local",
-                            modifier = titleModifier.testTag("clock_local_heading"),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        if (maxWidth >= 560.dp && LocalDensity.current.fontScale <= 1.15f) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                clockTitle(Modifier.weight(1f))
-                                dialToggle()
-                                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                                    formatToggle()
-                                }
-                            }
-                        } else {
-                            // Keep readable labels and accessible controls on narrow or enlarged layouts.
-                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    clockTitle(Modifier.weight(1f))
-                                    formatToggle()
-                                }
-                                dialToggle()
-                            }
-                        }
-                    }
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(currentDate.formatSpanishLong().replaceFirstChar { it.uppercase() },
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    if (showAnalog) {
-                    // Optional analog dial and presets.
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("watch_dial_preset_row")
-                    ) {
-                        items(WatchDialPreset.entries, key = { it.name }) { preset ->
-                            val isSelected = selectedDialPreset == preset
-                            val presetColor = when (preset) {
-                                WatchDialPreset.SAPPHIRE_ASTRAL -> Color(0xFF5931BD)
-                                WatchDialPreset.IMPERIAL_GOLD -> Color(0xFFFFCE45)
-                                WatchDialPreset.EMERALD_BOREAL -> Color(0xFF00784C)
-                                WatchDialPreset.RUBY_METEORITE -> Color(0xFFC51C45)
-                                WatchDialPreset.SIDEREAL_CYAN -> Color(0xFF00799B)
-                            }
-                            val presetText = if (preset == WatchDialPreset.IMPERIAL_GOLD) Color(0xFF241900) else Color.White
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { onSelectWatchDialPreset(preset.name) },
-                                leadingIcon = {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(12.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                Brush.radialGradient(
-                                                    listOf(preset.bezelGoldColor, preset.dialCenterColor)
-                                                )
-                                            )
-                                            .border(1.dp, preset.innerRingColor, CircleShape)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = preset.spanishTitle,
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = presetColor, labelColor = presetText,
-                                    selectedContainerColor = presetColor, selectedLabelColor = presetText
-                                ),
-                                modifier = Modifier
-                                    .then(if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary,
-                                        MaterialTheme.shapes.small) else Modifier)
-                                    .testTag("watch_dial_chip_${preset.name.lowercase()}")
-                            )
-                        }
-                    }
-
                     Spacer(modifier = Modifier.height(10.dp))
 
                     AdaptiveHeroPair(
@@ -783,7 +676,7 @@ private fun AstronomicalAndWorldClockContent(
                                         text = todayMoon.phaseType.spanishName,
                                         modifier = Modifier.testTag("clock_today_moon_phase"),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (LocalAppDarkTheme.current) selectedDialPreset.bezelGoldColor else MaterialTheme.colorScheme.onSurface
+                                        color = selectedDialPreset.bezelGoldColor
                                     )
                                 }
                             }
@@ -799,12 +692,6 @@ private fun AstronomicalAndWorldClockContent(
                             )
                         }
                     )
-                    } else {
-                        OneHertzAstronomicalReadout(secondEpochProvider, is24Hour, localZoneId,
-                            timeZoneRevision, selectedDialPreset, includeAstronomy = astronomyOnly)
-                        Text(todayMoon.phaseType.spanishName, modifier = Modifier.testTag("clock_today_moon_phase"),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                 }
             }
         }
