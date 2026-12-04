@@ -11,7 +11,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.AlertDialog
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -50,8 +54,28 @@ internal fun calendarCountryName(code: String): String =
     if (code.isEmpty()) "Sin calendario nacional"
     else Locale("", code).getDisplayCountry(spanish).ifBlank { code }
 
+private val combiningMarks = Regex("\\p{M}+")
 private fun searchable(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD)
-    .replace(Regex("\\p{M}+"), "").lowercase(Locale.ROOT)
+    .replace(combiningMarks, "").lowercase(Locale.ROOT)
+
+private data class CountryChoice(val code: String, val name: String, val searchName: String)
+
+private val countryChoices: List<CountryChoice> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+    val collator = Collator.getInstance(spanish)
+    val choices = isoCountries.map { code ->
+        val name = calendarCountryName(code)
+        CountryChoice(code, name, searchable(name))
+    }.sortedWith { a, b -> collator.compare(a.name, b.name) }
+    val none = calendarCountryName("")
+    listOf(CountryChoice("", none, searchable(none))) + choices
+}
+
+/** Stable searchable index: no repeated locale/collator work during measurement. */
+internal fun searchCalendarCountries(query: String): List<String> {
+    val q = searchable(query.trim())
+    return countryChoices.filter { q.isBlank() || it.searchName.contains(q) ||
+        it.code.lowercase(Locale.ROOT) == q }.map { it.code }
+}
 
 internal fun calendarCatalogStatus(options: FestivityOptions, year: Int): String = when {
     options.countryCode.isEmpty() -> "Solo celebraciones generales"
@@ -67,42 +91,47 @@ internal fun calendarCatalogStatus(options: FestivityOptions, year: Int): String
 @Composable
 internal fun CalendarCountrySelector(selected: String, onSelect: (String) -> Unit) {
     var show by rememberSaveable { mutableStateOf(false) }
-    OutlinedButton(onClick = { show = true },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("calendar_country_selector")) {
-        Text("País: " + calendarCountryName(selected) + " ▾")
+    var query by rememberSaveable { mutableStateOf("") }
+    fun close() {
+        show = false
+        query = ""
     }
-    if (show) {
-        var query by rememberSaveable { mutableStateOf("") }
-        val countries = remember {
-            val collator = Collator.getInstance(spanish)
-            isoCountries.sortedWith { a, b -> collator.compare(calendarCountryName(a), calendarCountryName(b)) }
+    BackHandler(enabled = show) { close() }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { if (show) close() else show = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("calendar_country_selector")) {
+            Text("País: " + calendarCountryName(selected) + if (show) " ▴" else " ▾")
         }
-        val visible = remember(query, countries) {
-            val q = searchable(query.trim())
-            (listOf("") + countries).filter {
-                q.isBlank() || searchable(calendarCountryName(it)).contains(q) ||
-                    searchable(it) == q
-            }
-        }
-        AlertDialog(onDismissRequest = { show = false },
-            title = { Text("País del calendario") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(query, { query = it.take(80) }, singleLine = true,
-                        label = { Text("Buscar país") },
-                        modifier = Modifier.fillMaxWidth().testTag("calendar_country_search"))
-                    val system = normalizeCalendarCountry(Locale.getDefault().country)
-                    if (system.isNotEmpty()) TextButton(onClick = {
-                        onSelect(system)
-                        show = false
-                    }) { Text("Usar región del sistema: " + calendarCountryName(system)) }
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp).selectableGroup(),
+        // Stay in the existing Settings window. A fixed-height lazy viewport avoids
+        // intrinsic dialog measurements and unbounded nested scrolling.
+        if (show) {
+            val visible = remember(query) { searchCalendarCountries(query) }
+            val listState = rememberLazyListState()
+            LaunchedEffect(query) { if (visible.isNotEmpty()) listState.scrollToItem(0) }
+            Column(Modifier.fillMaxWidth().testTag("calendar_country_panel"),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(query, { query = it.take(80) }, singleLine = true,
+                    label = { Text("Buscar país") },
+                    modifier = Modifier.fillMaxWidth().testTag("calendar_country_search"))
+                val system = normalizeCalendarCountry(Locale.getDefault().country)
+                if (system.isNotEmpty()) TextButton(onClick = {
+                    onSelect(system)
+                    close()
+                }) { Text("Usar región del sistema: " + calendarCountryName(system)) }
+                if (visible.isEmpty()) {
+                    Text("Sin coincidencias", modifier = Modifier.testTag("calendar_country_empty"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    HorizontalDivider()
+                    LazyColumn(Modifier.fillMaxWidth().height(240.dp).selectableGroup()
+                        .testTag("calendar_country_list"), state = listState,
                         verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         items(visible, key = { it }) { code ->
                             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                 .selectable(selected = selected == code, role = Role.RadioButton, onClick = {
                                     onSelect(code)
-                                    show = false
+                                    close()
                                 }).padding(horizontal = 4.dp, vertical = 4.dp)
                                 .testTag("calendar_country_" + code.ifEmpty { "NONE" }),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -113,9 +142,12 @@ internal fun CalendarCountrySelector(selected: String, onSelect: (String) -> Uni
                             }
                         }
                     }
-                    if (visible.isEmpty()) Text("Sin coincidencias")
+                    HorizontalDivider()
                 }
-            }, confirmButton = { TextButton(onClick = { show = false }) { Text("Cerrar") } })
+                TextButton(onClick = { close() }, modifier = Modifier.heightIn(min = 48.dp)
+                    .testTag("calendar_country_close")) { Text("Cerrar") }
+            }
+        }
     }
 }
 

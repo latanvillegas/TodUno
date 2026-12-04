@@ -41,6 +41,17 @@ class InternationalHolidayCatalogTest {
             assertTrue("Empty packaged data: $code",catalog.entries.isNotEmpty())
         }
     }
+    @Test fun countrySearchMatchesAccentsIsoCodesAndNoCountry() {
+        assertTrue("MX" in com.example.ui.components.searchCalendarCountries("Mexico"))
+        assertTrue("ES" in com.example.ui.components.searchCalendarCountries("España"))
+        assertTrue("ES" in com.example.ui.components.searchCalendarCountries("Espana"))
+        assertTrue("JP" in com.example.ui.components.searchCalendarCountries(" jp "))
+        assertTrue("" in com.example.ui.components.searchCalendarCountries("sin calendario nacional"))
+        assertTrue(com.example.ui.components.searchCalendarCountries("no-such-country-123").isEmpty())
+        assertEquals(com.example.ui.components.searchCalendarCountries("").distinct(),
+            com.example.ui.components.searchCalendarCountries(""))
+    }
+
     @Test fun parserRejectsWrongCountryAndMalformedDates() {
         assertEquals("MX", normalizeCalendarCountry("mx"))
         assertEquals("", normalizeCalendarCountry("../US"))

@@ -247,16 +247,22 @@ class UiAccessibilityRegressionTest {
                 }
             }
             compose.onNodeWithTag("calendar_country_selector").performClick()
+            compose.onNodeWithTag("calendar_country_panel").assertExists()
+            compose.onNodeWithTag("calendar_country_search").performTextReplacement("no-such-country-123")
+            compose.onNodeWithTag("calendar_country_empty").assertExists()
             compose.onNodeWithTag("calendar_country_search").performTextReplacement("Mexico")
             compose.onNodeWithTag("calendar_country_MX").performClick()
             compose.waitForIdle()
             assertEquals("MX", prefs.getString("fest_country", null))
             assertEquals(previousHoliday, prefs.getBoolean("fest_holidays", true))
+            compose.onNodeWithTag("calendar_country_panel").assertDoesNotExist()
             compose.onNodeWithTag("calendar_country_selector").performClick()
             compose.onNodeWithTag("calendar_country_search").performTextReplacement("España")
             compose.onNodeWithTag("calendar_country_ES").performClick()
             compose.waitForIdle()
             assertEquals("ES", prefs.getString("fest_country", null))
+            compose.onNodeWithTag("calendar_country_panel").assertDoesNotExist()
+            assertEquals(previousHoliday, prefs.getBoolean("fest_holidays", true))
         } finally {
             val edit = prefs.edit()
             if (previous == null) edit.remove("fest_country") else edit.putString("fest_country", previous)
