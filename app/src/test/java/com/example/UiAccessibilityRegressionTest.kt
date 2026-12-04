@@ -150,6 +150,43 @@ class UiAccessibilityRegressionTest {
     }
 
     @Test
+    fun calendarViewSelectorShowsSixModesAndSavesSelection() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("toduno_calendar_ui", android.content.Context.MODE_PRIVATE)
+        prefs.edit().remove("view_mode").commit()
+        val vm = SeleniaViewModel()
+        try {
+            host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+            val expected = listOf("day", "week", "month", "month_and_day", "year", "agenda")
+            for (mode in expected) {
+                compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_view_selector"))
+                compose.onNodeWithTag("calendar_view_selector").performScrollTo().performClick()
+                for (option in expected) compose.onNodeWithTag("calendar_view_$option").assertExists()
+                compose.onNodeWithTag("calendar_view_$mode").performScrollTo().performClick()
+                compose.waitForIdle()
+                assertEquals(mode.uppercase(java.util.Locale.ROOT), prefs.getString("view_mode", null))
+                when (mode) {
+                    "day", "week", "year" -> {
+                        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_period_next"))
+                        compose.onNodeWithTag("calendar_period_next").assertIsDisplayed()
+                    }
+                    "month" -> {
+                        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_open_selected_day"))
+                        compose.onNodeWithTag("calendar_open_selected_day").assertIsDisplayed()
+                    }
+                    "month_and_day" -> {
+                        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_month_grid"))
+                        compose.onNodeWithTag("calendar_month_grid").assertIsDisplayed()
+                    }
+                    "agenda" -> compose.onNodeWithText("No hay eventos registrados").assertExists()
+                }
+            }
+        } finally {
+            prefs.edit().remove("view_mode").commit()
+        }
+    }
+
+    @Test
     fun selectedCalendarDayExposesSelectionSemantics() {
         val vm = SeleniaViewModel()
         val selectedTag = "calendar_day_${vm.uiState.value.selectedDate.storageKey}"

@@ -438,7 +438,12 @@ private fun ReferenceNavigationRail(
 @Composable
 private fun SettingsEntry(onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.testTag("open_settings")) {
-        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings_title))
+        if (LocalInstrumentDepth.current) {
+            Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings_title),
+                tint = MaterialTheme.colorScheme.primary)
+        } else {
+            Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings_title))
+        }
     }
 }
 

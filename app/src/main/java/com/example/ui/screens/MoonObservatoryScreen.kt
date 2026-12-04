@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.HorizontalDivider
 import com.example.ui.components.instrumentSurfaceBorder
 import com.example.ui.components.instrumentSurfaceBrush
 import androidx.compose.runtime.mutableStateOf
@@ -140,7 +141,7 @@ fun MoonObservatoryScreen(
                 }
             }
             // 1. Hero Realistic Selenite Lunar Sphere & Interactive Date Stepper
-            if (referenceTab == 0) mainPanelItem("hero_moon") {
+            if (referenceTab == 0) fullWidthItem("hero_moon") {
                 CosmicReferenceCard(
                     rgbHighlight = true,
                     shape = MaterialTheme.shapes.extraLarge,
@@ -247,7 +248,7 @@ fun MoonObservatoryScreen(
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        AdaptiveHeroPair(
+                        LunarHeroLayout(
                             first = {
                                 // Large 3D Realistic Moon Canvas (Selenite Pearl, or Umbral Copper on Lunar Eclipse)
                                 Box(
@@ -264,8 +265,10 @@ fun MoonObservatoryScreen(
                                         )
                                         .testTag("hero_moon_canvas")
                                 ) {
-                                    MoonPhaseBadgeIcon(phaseType = info.phaseType, size = 144.dp,
-                                        litColor = moonLitColor, southernHemisphere = !uiState.isNorthernHemisphere)
+                                    NaturalLunarDisk(phaseFraction = info.phaseFraction,
+                                        illuminationPercent = info.illuminationPercent,
+                                        isNorthernHemisphere = uiState.isNorthernHemisphere,
+                                        showInstrumentBezel = false, modifier = Modifier.size(152.dp), texture = null)
                                 }
                             },
                             second = {
@@ -363,7 +366,7 @@ fun MoonObservatoryScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        Text("Fase calculada a las 12:00 UTC · icono de fase, no imagen en directo.",
+                        Text("Simulación de fase a las 12:00 UTC · orientación simplificada, no imagen en directo.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
 
@@ -501,11 +504,16 @@ fun MoonObservatoryScreen(
             }
 
             // 3. 100% Real Global Astronomical Telemetry Grid (6 cards — zero simulated horizon guesses)
-            if (referenceTab == 0) mainPanelItem("telemetry_grid") {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.testTag("moon_telemetry_grid")
-                ) {
+            if (referenceTab == 0) fullWidthItem("telemetry_grid") {
+                CosmicReferenceCard(Modifier.fillMaxWidth().testTag("moon_telemetry_grid")) {
+                  Column(Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Datos astronómicos", style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold)
+                    Text("Efemérides geocéntricas · 12:00 UTC",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     AdaptiveTelemetryRow {
                         TelemetryStatCard(
                             label = stringResource(R.string.lunar_illumination_label),
@@ -520,6 +528,7 @@ fun MoonObservatoryScreen(
                             modifier = itemModifier
                         )
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     AdaptiveTelemetryRow {
                         TelemetryStatCard(
                             label = stringResource(R.string.distance_earth_moon),
@@ -538,6 +547,7 @@ fun MoonObservatoryScreen(
                             modifier = itemModifier
                         )
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     AdaptiveTelemetryRow {
                         val arcSeconds = (info.angularDiameterArcmin * 60.0).roundToInt()
                         TelemetryStatCard(
@@ -558,6 +568,7 @@ fun MoonObservatoryScreen(
                             modifier = itemModifier
                         )
                     }
+                  }
                 }
             }
 
@@ -797,11 +808,28 @@ private fun AstronomicalPhenomenonBadge(
     }
 }
 
-// Each card receives a slot modifier. Stack at compact widths or enlarged fonts.
+// A full-width hero uses actual available width and font scale.
+@Composable
+private fun LunarHeroLayout(first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth.value / maxOf(1f, LocalDensity.current.fontScale) >= 420f) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(.40f), horizontalAlignment = Alignment.CenterHorizontally) { first() }
+                Column(Modifier.weight(.60f), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) { second() }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) { first(); second() }
+        }
+    }
+}
+
 @Composable
 private fun AdaptiveTelemetryRow(content: @Composable TelemetrySlots.() -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 320.dp && LocalDensity.current.fontScale <= 1.15f) {
+        if (maxWidth.value / maxOf(1f, LocalDensity.current.fontScale) >= 280f) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TelemetrySlots(Modifier.weight(1f)).content()
             }
@@ -822,19 +850,10 @@ private fun TelemetryStatCard(
     subtitle: String,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.medium,
-        border = instrumentSurfaceBorder(accent = MaterialTheme.colorScheme.secondary),
-        modifier = modifier
+    Column(
+        modifier = modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth()
-                .background(instrumentSurfaceBrush(accent = MaterialTheme.colorScheme.secondary)).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Box(Modifier.size(width = 24.dp, height = 3.dp)
-                .clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.secondary))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
@@ -851,6 +870,5 @@ private fun TelemetryStatCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary
             )
-        }
     }
 }

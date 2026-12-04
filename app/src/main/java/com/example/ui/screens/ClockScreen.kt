@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.example.ui.components.CosmicReferenceCard
 import com.example.ui.components.enterpriseRgbHalo
 import com.example.ui.components.ReferenceSolarCard
@@ -1219,12 +1221,22 @@ private fun OneHertzAstronomicalReadout(
         "%02dh %02dm %02ds".format(Locale.US, gmstH, gmstM, gmstS)
     }
 
-    Text(
-        text = formattedDigitalTime,
-        style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
-        color = if (LocalAppDarkTheme.current) dialPreset.bezelGoldColor else MaterialTheme.colorScheme.primary,
-        modifier = Modifier.testTag("digital_clock_display")
-    )
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val effective = maxWidth.value / maxOf(1f, LocalDensity.current.fontScale)
+        val style = when {
+            effective >= 360f -> MaterialTheme.typography.displayLarge
+            effective >= 245f -> MaterialTheme.typography.displayMedium
+            else -> MaterialTheme.typography.headlineLarge
+        }
+        Text(
+            text = formattedDigitalTime,
+            style = style.copy(fontFeatureSettings = "tnum"),
+            textAlign = TextAlign.Center,
+            fontWeight = FontWeight.Bold,
+            color = if (LocalAppDarkTheme.current) dialPreset.bezelGoldColor else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.testTag("digital_clock_display")
+        )
+    }
 
     Text(
         text = "Zona local: $localZoneId",

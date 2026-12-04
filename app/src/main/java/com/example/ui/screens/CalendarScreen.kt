@@ -1,5 +1,17 @@
 package com.example.ui.screens
 
+import com.example.domain.AgendaPolicy
+import com.example.ui.components.AnnualCalendarOverview
+import com.example.ui.components.CalendarAgendaEntry
+import com.example.ui.components.calendarAgendaOrder
+import com.example.ui.components.calendarWeekItems
+import com.example.ui.components.calendarWeekDates
+import com.example.ui.components.calendarStep
+import com.example.ui.components.CalendarPeriodHeader
+import com.example.ui.components.CalendarModeSelector
+import com.example.ui.components.rememberCalendarViewMode
+import com.example.ui.components.CalendarViewMode
+import androidx.compose.runtime.LaunchedEffect
 import com.example.ui.theme.LocalAppDarkTheme
 import androidx.compose.ui.graphics.lerp
 import com.example.ui.components.instrumentSurfaceBorder
@@ -168,6 +180,11 @@ fun CalendarScreen(
     val hapticsEnabled = LocalAppHaptics.current
     val ioScope = rememberCoroutineScope()
     var referenceTab by rememberSaveable { mutableIntStateOf(0) }
+    val (calendarMode, setCalendarMode) = rememberCalendarViewMode()
+    val weekDates = remember(uiState.selectedDate) { calendarWeekDates(uiState.selectedDate) }
+    val showMonth = calendarMode == CalendarViewMode.MONTH || calendarMode == CalendarViewMode.MONTH_AND_DAY
+    val showDay = calendarMode == CalendarViewMode.DAY || calendarMode == CalendarViewMode.MONTH_AND_DAY
+    var formDateKey by rememberSaveable { mutableStateOf(uiState.selectedDate.storageKey) }
     var showPhaseLegend by rememberSaveable { mutableStateOf(false) }
 
     var showMonthYearPicker by rememberSaveable { mutableStateOf(false) }
@@ -241,6 +258,19 @@ fun CalendarScreen(
         showAddNoteForm = false
     }
 
+    // Do not allow an open editor to follow a selection to another date.
+    LaunchedEffect(uiState.selectedDate) {
+        if (formDateKey != uiState.selectedDate.storageKey) {
+            resetNoteForm()
+            formDateKey = uiState.selectedDate.storageKey
+        }
+    }
+
+    fun openDay(date: SimpleDate) {
+        onSelectDate(date)
+        setCalendarMode(CalendarViewMode.DAY)
+    }
+
     if (showMonthYearPicker) {
         MonthYearPickerDialog(
             initialYear = uiState.displayYear,
@@ -312,11 +342,61 @@ fun CalendarScreen(
                     PremiumSectionHeader(stringResource(R.string.premium_calendar_title), stringResource(R.string.premium_calendar_subtitle))
                     ReferenceTabs(listOf("Calendario", "Ciclo", "Eventos", "Notas", "Respaldo"),
                         referenceTab, "calendar_reference_tab") { referenceTab = it }
+                    if (referenceTab == 0) CalendarModeSelector(calendarMode) { next ->
+                        if ((next == CalendarViewMode.DAY || next == CalendarViewMode.WEEK) &&
+                            (uiState.selectedDate.year != uiState.displayYear ||
+                                uiState.selectedDate.month != uiState.displayMonth)) {
+                            onJumpToYearMonth(uiState.displayYear, uiState.displayMonth)
+                        }
+                        setCalendarMode(next)
+                    }
                 }
             }
             if (referenceTab == 1) fullWidthItem("focused_cycle") { ReferenceCalendarCycle(uiState) }
-            // 1. Month Header Bar + "Hoy" button
-            if (referenceTab == 0) mainPanelItem("month_header_grid") {
+            if (referenceTab == 0 && calendarMode in listOf(CalendarViewMode.DAY, CalendarViewMode.WEEK)) {
+                fullWidthItem("day_week_period") {
+                    val delta = if (calendarMode == CalendarViewMode.WEEK) 7 else 1
+                    val title = if (calendarMode == CalendarViewMode.DAY) uiState.selectedDate.formatSpanishLong()
+                        else weekDates.first().formatSpanishShort() + " – " + weekDates.last().formatSpanishShort()
+                    val previous = calendarStep(uiState.selectedDate, -delta)
+                    val next = calendarStep(uiState.selectedDate, delta)
+                    CalendarPeriodHeader(title, previous != uiState.selectedDate, next != uiState.selectedDate,
+                        { onSelectDate(previous) }, { onSelectDate(next) }, onJumpToToday)
+                }
+            }
+            if (referenceTab == 0 && calendarMode == CalendarViewMode.WEEK) {
+                calendarWeekItems(weekDates, uiState, ::openDay)
+            }
+            if (referenceTab == 0 && calendarMode == CalendarViewMode.YEAR) {
+                fullWidthItem("year_period") {
+                    CalendarPeriodHeader(uiState.displayYear.toString(),
+                        uiState.displayYear > AgendaPolicy.MIN_YEAR, uiState.displayYear < AgendaPolicy.MAX_YEAR,
+                        { onChangeMonth(-12) }, { onChangeMonth(12) }, onJumpToToday)
+                }
+                fullWidthItem("year_overview") {
+                    AnnualCalendarOverview(uiState.displayYear, uiState) { month ->
+                        onJumpToYearMonth(uiState.displayYear, month)
+                        setCalendarMode(CalendarViewMode.MONTH)
+                    }
+                }
+            }
+            if (referenceTab == 0 && calendarMode == CalendarViewMode.AGENDA) {
+                val ordered = calendarAgendaOrder(allNotesChronological)
+                if (ordered.isEmpty()) fullWidthItem("empty_agenda") {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("No hay eventos registrados", style = MaterialTheme.typography.titleMedium)
+                        FilledTonalButton(onClick = { openDay(uiState.today) }) { Text("Abrir hoy") }
+                    }
+                }
+                ordered.forEachIndexed { index, note ->
+                    fullWidthItem("agenda_entry_${note.date.storageKey}_${note.id}_$index") {
+                        CalendarAgendaEntry(note, includeDate = true) { openDay(note.date) }
+                    }
+                }
+            }
+            // Monthly-only fills the whole available width; combined view retains the split.
+            if (referenceTab == 0 && showMonth) focusableMainPanelItem("month_header_grid",
+                focused = calendarMode == CalendarViewMode.MONTH) {
               Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CosmicReferenceCard(
                     rgbHighlight = true,
@@ -423,6 +503,15 @@ fun CalendarScreen(
                                 ),
                                 modifier = Modifier.testTag("calendar_today_button")
                             )
+                            if (calendarMode == CalendarViewMode.MONTH) {
+                                val visibleSelection = uiState.selectedDate.takeIf {
+                                    it.year == uiState.displayYear && it.month == uiState.displayMonth
+                                } ?: SimpleDate(uiState.displayYear, uiState.displayMonth, 1)
+                                FilledTonalButton(onClick = { openDay(visibleSelection) },
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("calendar_open_selected_day")) {
+                                    Text("Abrir día · ${visibleSelection.formatSpanishShort()}")
+                                }
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -508,7 +597,8 @@ fun CalendarScreen(
                 com.example.ui.components.AgendaRepetitionPanel(uiState.selectedDate, onCreateRepetitions)
             }
             if (referenceTab == 3) fullWidthItem("focused_date_summary") { ReferenceSelectedDate(uiState, onJumpToToday) }
-            if (referenceTab == 0 || referenceTab == 3) focusableSidePanelItem("notes_card", focused = referenceTab == 3) {
+            if ((referenceTab == 0 && showDay) || referenceTab == 3) focusableSidePanelItem("notes_card",
+                focused = referenceTab == 3 || calendarMode == CalendarViewMode.DAY) {
               Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (referenceTab == 0) ReferenceSelectedDate(uiState, onJumpToToday)
                 CosmicReferenceCard(

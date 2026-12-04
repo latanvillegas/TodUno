@@ -149,8 +149,10 @@ internal fun CosmicReferenceCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val instrument = LocalInstrumentDepth.current && !LocalCalculatorTheme.current
-    val panelModifier = if (instrument) Modifier.fillMaxWidth().background(
-        instrumentSurfaceBrush(base = colors.containerColor, emphasized = rgbHighlight)
+    // Large primary instruments retain a restrained optical gradient; supporting
+    // information uses matte surfaces rather than repeating the same effect.
+    val panelModifier = if (instrument && rgbHighlight) Modifier.fillMaxWidth().background(
+        instrumentSurfaceBrush(base = colors.containerColor, emphasized = true)
     ) else Modifier.fillMaxWidth()
     val edge = if (instrument) instrumentSurfaceBorder(emphasized = rgbHighlight) else null
     Card(modifier = modifier, shape = shape, colors = colors, border = edge,
