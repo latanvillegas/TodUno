@@ -18,6 +18,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
@@ -137,13 +139,22 @@ internal fun TodUnoSettingsDialog(
                     }
                 }
                 if (showAbout) {
-                    PremiumDashboard(tag = "about_dashboard", allowTwoPane = false) {
+                    PremiumDashboard(
+                        modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
+                        tag = "about_dashboard",
+                        allowTwoPane = false,
+                        verticalPadding = 12.dp,
+                        spacing = 12.dp
+                    ) {
                         fullWidthItem("about_content") {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 ReferenceTabs(listOf("Preferencias", "Acerca de"), 1,
                                     "settings_reference_tab") { if (it == 0) showAbout = false }
                                 TodUnoAboutContent()
                             }
+                        }
+                        fullWidthItem("about_bottom_spacer") {
+                            Spacer(Modifier.fillMaxWidth().height(48.dp).testTag("about_bottom_spacer"))
                         }
                     }
                 } else {
@@ -409,7 +420,8 @@ private fun TodUnoAboutContent() {
                 Column(Modifier.testTag("about_license"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.about_license_unassigned), style = MaterialTheme.typography.bodyMedium)
                     Text(stringResource(R.string.about_notices_pending), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("about_final_notice"))
                 }
             }
         }

@@ -630,44 +630,65 @@ private fun AstronomicalAndWorldClockContent(
                         .fillMaxWidth()
                         .padding(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (astronomyOnly) "Tiempo astronómico" else "Hora local",
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
+                    val dialToggle: @Composable () -> Unit = {
+                        ReferenceActionButton(onClick = {
+                            val next = !showAnalog
+                            showAnalog = next
+                            ClockDialVisibilityStore.save(dialPreferences, next)
+                        }, modifier = Modifier.heightIn(min = 48.dp).testTag("toggle_analog_clock")) {
+                            Text(if (showAnalog) "Ocultar esfera" else "Mostrar esfera")
+                        }
+                    }
+                    val formatToggle: @Composable () -> Unit = {
                         AssistChip(
                             onClick = onToggle24Hour,
                             label = {
-                                Text(
-                                    if (is24Hour) {
-                                        stringResource(R.string.clock_format_24h)
-                                    } else {
-                                        stringResource(R.string.clock_format_12h)
-                                    }
-                                )
+                                Text(if (is24Hour) stringResource(R.string.clock_format_24h)
+                                    else stringResource(R.string.clock_format_12h))
                             },
                             modifier = Modifier.testTag("toggle_clock_format_chip")
                         )
                     }
+                    val clockTitle: @Composable (Modifier) -> Unit = { titleModifier ->
+                        Text(
+                            text = if (astronomyOnly) "Tiempo astronómico" else "Hora local",
+                            modifier = titleModifier.testTag("clock_local_heading"),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        if (maxWidth >= 560.dp && LocalDensity.current.fontScale <= 1.15f) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                clockTitle(Modifier.weight(1f))
+                                dialToggle()
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                                    formatToggle()
+                                }
+                            }
+                        } else {
+                            // Keep readable labels and accessible controls on narrow or enlarged layouts.
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    clockTitle(Modifier.weight(1f))
+                                    formatToggle()
+                                }
+                                dialToggle()
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(8.dp))
-
                     Text(currentDate.formatSpanishLong().replaceFirstChar { it.uppercase() },
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center)
-                    ReferenceActionButton(onClick = {
-                        val next = !showAnalog
-                        showAnalog = next
-                        ClockDialVisibilityStore.save(dialPreferences, next)
-                    }, modifier = Modifier.heightIn(min = 48.dp).testTag("toggle_analog_clock")) {
-                        Text(if (showAnalog) "Ocultar esfera" else "Mostrar esfera")
-                    }
+                    Spacer(modifier = Modifier.height(4.dp))
                     if (showAnalog) {
                     // Optional analog dial and presets.
                     LazyRow(

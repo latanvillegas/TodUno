@@ -4,6 +4,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -110,6 +111,9 @@ class UiAccessibilityRegressionTest {
             compose.onNodeWithTag("about_dashboard").performScrollToNode(hasTestTag(tag))
             compose.onNodeWithTag(tag).assertExists()
         }
+        compose.onNodeWithTag("about_dashboard").performScrollToNode(hasTestTag("about_bottom_spacer"))
+        compose.onNodeWithTag("about_bottom_spacer").assertIsDisplayed()
+        compose.onNodeWithTag("about_final_notice").assertIsDisplayed()
     }
 
     @Test
@@ -229,7 +233,14 @@ class UiAccessibilityRegressionTest {
             compose.onNodeWithTag("nav_tab_clock").performClick()
             compose.onNodeWithTag("world_clock_list").performScrollToNode(hasTestTag("analog_astronomical_clock"))
             compose.onNodeWithTag("analog_astronomical_clock").assertExists()
-            compose.onNodeWithTag("toggle_analog_clock").performScrollTo().performClick()
+            compose.onNodeWithTag("toggle_analog_clock").performScrollTo()
+            val dialCenter = compose.onNodeWithTag("toggle_analog_clock").fetchSemanticsNode().boundsInRoot.center
+            val titleCenter = compose.onNodeWithTag("clock_local_heading").fetchSemanticsNode().boundsInRoot.center
+            val formatCenter = compose.onNodeWithTag("toggle_clock_format_chip").fetchSemanticsNode().boundsInRoot.center
+            assertEquals(titleCenter.y, dialCenter.y, 2f)
+            assertEquals(formatCenter.y, dialCenter.y, 2f)
+            assertTrue(titleCenter.x < dialCenter.x && dialCenter.x < formatCenter.x)
+            compose.onNodeWithTag("toggle_analog_clock").performClick()
             compose.onNodeWithTag("analog_astronomical_clock").assertDoesNotExist()
             compose.onNodeWithTag("clock_subtab_stopwatch").performClick()
             compose.onNodeWithTag("clock_subtab_world").performClick()
