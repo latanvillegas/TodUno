@@ -51,6 +51,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,7 +99,19 @@ fun CalculatorScreen(
     onExpressionChanged: ((String) -> Unit)? = null,
     onMemoryChange: ((Double?) -> Unit)? = null
 ) {
+    val context = LocalContext.current
+    val preferences = remember(context) { CalculatorExperienceStore.preferences(context) }
+    var experience by remember(preferences) { mutableStateOf(CalculatorExperienceStore.read(preferences)) }
+    val sound = rememberCalculatorSound(experience.sound)
     CalculatorTheme {
+      CompositionLocalProvider(
+          LocalCalculatorExperience provides experience,
+          LocalCalculatorExperienceUpdate provides { next ->
+              experience = next
+              CalculatorExperienceStore.save(preferences, next)
+          },
+          LocalCalculatorSound provides sound
+      ) {
         Box(
             modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.TopCenter
@@ -119,6 +132,7 @@ fun CalculatorScreen(
                 onMemoryChange = onMemoryChange
             )
         }
+      }
     }
 }
 
@@ -172,6 +186,8 @@ private fun ScientificCalculatorContent(
     }
     var showMemory by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
+    var showExperience by rememberSaveable { mutableStateOf(false) }
+    if (showExperience) CalculatorExperienceDialog { showExperience = false }
     val evaluated = remember(uiState.expression, uiState.isRadiansMode) {
         com.example.domain.ScientificCalculatorEngine.evaluate(uiState.expression, uiState.isRadiansMode).getOrNull()
     }
@@ -324,6 +340,8 @@ private fun ScientificCalculatorContent(
                 if (onExpressionChanged != null) AssistChip(onClick = { editing = !editing },
                     label = { Text(if (editing) "Cerrar edición" else "Editar expresión") })
                 AssistChip(onClick = { showMemory = !showMemory }, label = { Text("Memoria") })
+                AssistChip(onClick = { showExperience = true }, label = { Text("Estilo y efectos") },
+                    modifier = Modifier.testTag("calc_experience_settings"))
                 if (showMemory) {
                     AssistChip(onClick = { changeMemory(null) }, label = { Text("MC") })
                     AssistChip(onClick = {

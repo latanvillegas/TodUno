@@ -3,6 +3,10 @@ package com.example.ui.screens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,8 +71,11 @@ private val lightMaterials = mapOf(
     CalculatorKeyKind.BACKSPACE to material(0xFFE2F3F9, 0xFFD4E9F0, 0xFFB9D6E1, 0xFF88AEBE, 0xFFFFFFFF, 0xFF12374A)
 )
 
-internal fun calculatorKeyMaterial(kind: CalculatorKeyKind, dark: Boolean): CalculatorKeyMaterial =
-    (if (dark) darkMaterials else lightMaterials).getValue(kind)
+internal fun calculatorKeyMaterial(kind: CalculatorKeyKind, dark: Boolean,
+    finish: CalculatorFinish = CalculatorFinish.ORIGINAL): CalculatorKeyMaterial =
+    if (kind == CalculatorKeyKind.NUMERIC && finish != CalculatorFinish.ORIGINAL)
+        finishedNumericKey(finish, dark)
+    else (if (dark) darkMaterials else lightMaterials).getValue(kind)
 
 internal fun calculatorResultColors(dark: Boolean): List<Color> =
     if (dark) listOf(Color(0xFFFFD675), Color(0xFF8C601D))
@@ -88,20 +96,25 @@ internal fun PremiumCalculatorKey(
     content: @Composable (Color) -> Unit
 ) {
     val dark = LocalAppDarkTheme.current
-    val animations = LocalAppAnimations.current
+    val experience = LocalCalculatorExperience.current
+    val animations = LocalAppAnimations.current && !experience.lite
     val haptics = LocalAppHaptics.current
     val haptic = LocalHapticFeedback.current
-    val material = calculatorKeyMaterial(kind, dark)
+    val context = LocalContext.current
+    val material = calculatorKeyMaterial(kind, dark, experience.finish)
+    val sound = LocalCalculatorSound.current
     val shape = remember { RoundedCornerShape(16.dp) }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressDepth by animateFloatAsState(
         targetValue = if (animations && pressed) 1f else 0f,
-        animationSpec = if (!animations) snap() else tween(if (pressed) 65 else 115),
+        animationSpec = if (!animations) snap() else if (pressed) tween(65)
+            else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumHigh),
         label = "calculator-key-press"
     )
     val face = remember(material) {
-        Brush.verticalGradient(listOf(material.top, material.middle, material.bottom))
+        Brush.verticalGradient(0f to material.top, .20f to material.top,
+            .38f to material.middle, 1f to material.bottom)
     }
     val edge = remember(material) {
         Brush.verticalGradient(listOf(material.bevel, material.rim))
@@ -110,10 +123,8 @@ internal fun PremiumCalculatorKey(
 
     Surface(
         onClick = {
-            if (haptics) haptic.performHapticFeedback(
-                if (kind == CalculatorKeyKind.EQUAL || kind == CalculatorKeyKind.DANGER)
-                    HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
-            )
+            if (haptics) performCalculatorHaptic(context, haptic, experience.haptics, kind)
+            sound(kind)
             onClick()
         },
         interactionSource = interaction,
@@ -126,11 +137,22 @@ internal fun PremiumCalculatorKey(
             Box(
                 modifier = Modifier.fillMaxWidth().heightIn(min = height - 4.dp)
                     .graphicsLayer {
-                        translationY = 3.dp.toPx() * pressDepth
-                        scaleX = 1f - .025f * pressDepth
-                        scaleY = 1f - .025f * pressDepth
+                        val depth = pressDepth.coerceIn(0f, 1f)
+                        translationY = 3.dp.toPx() * depth
+                        scaleX = 1f - .025f * depth
+                        scaleY = 1f - .025f * depth
                     }
-                    .clip(shape).background(face).border(1.dp, edge, shape),
+                    .clip(shape).background(face)
+                    .drawWithCache {
+                        val marks = if (!experience.lite && experience.finish != CalculatorFinish.ORIGINAL)
+                            List(24) { i -> Offset(size.width * ((i * 37 % 97) / 97f),
+                                size.height * ((i * 53 % 89) / 89f)) } else emptyList()
+                        onDrawBehind {
+                            for (mark in marks) drawCircle(Color.White.copy(alpha = .045f),
+                                radius = .65.dp.toPx(), center = mark)
+                        }
+                    }
+                    .border(1.dp, edge, shape),
                 contentAlignment = Alignment.Center
             ) {
                 content(material.text)

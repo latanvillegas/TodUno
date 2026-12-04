@@ -36,6 +36,8 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalAppAnimations
+import androidx.compose.ui.graphics.graphicsLayer
 
 private const val MAX_RESULT_SP = 48f
 private const val MIN_RESULT_SP = 28f
@@ -59,7 +61,10 @@ private val cobalt = CosmicNumeralMaterial(
     Color(0xFF213E95), Color(0xFF0B1B50), Color(0xFF7999E5), Color(0xFF192749)
 )
 
-internal fun cosmicNumeralMaterial(dark: Boolean): CosmicNumeralMaterial = if (dark) gold else cobalt
+internal fun cosmicNumeralMaterial(dark: Boolean,
+    finish: CalculatorFinish = CalculatorFinish.ORIGINAL): CosmicNumeralMaterial =
+    if (finish == CalculatorFinish.ORIGINAL) { if (dark) gold else cobalt }
+    else finishedNumeral(finish, dark)
 
 /** Fit to the available viewport without shrinking below the accessible minimum.
  *  Remaining overflow is scrollable; the numeric representation is never shortened. */
@@ -79,7 +84,9 @@ internal fun CosmicExtrudedNumber(
     modifier: Modifier = Modifier
 ) {
     val dark = LocalAppDarkTheme.current
-    val material = cosmicNumeralMaterial(dark)
+    val experience = LocalCalculatorExperience.current
+    val material = cosmicNumeralMaterial(dark, experience.finish)
+    val tilt = rememberCosmicTilt(experience.tilt && !experience.lite && LocalAppAnimations.current)
     val isError = value == "Error"
     val error = MaterialTheme.colorScheme.error
     val style = MaterialTheme.typography.displayLarge.copy(
@@ -117,6 +124,10 @@ internal fun CosmicExtrudedNumber(
                     .clickable(enabled = !isError && value.isNotBlank(), role = Role.Button, onClick = onCopy)
                     .semantics { text = display }
                     .testTag("calc_result_display")
+                    .graphicsLayer {
+                        rotationX = tilt.value.y * 5f
+                        rotationY = tilt.value.x * 5f
+                    }
                     .drawWithCache {
                         val origin = Offset(3.dp.toPx(), (size.height - layout.size.height) / 2f - 2.dp.toPx())
                         val depth = 4.dp.toPx()
@@ -129,6 +140,14 @@ internal fun CosmicExtrudedNumber(
                             startY = layout.getLineTop(0),
                             endY = layout.getLineBottom(0)
                         )
+                        val leftLight = Brush.verticalGradient(
+                            0f to material.face[2], .34f to material.face[0],
+                            .60f to material.face[1], 1f to material.face[3],
+                            startY = layout.getLineTop(0), endY = layout.getLineBottom(0))
+                        val rightLight = Brush.verticalGradient(
+                            0f to material.face[1], .45f to material.face[2],
+                            .67f to material.face[0], 1f to material.face[3],
+                            startY = layout.getLineTop(0), endY = layout.getLineBottom(0))
                         val sideColors = List(EXTRUSION_STEPS) { index ->
                             lerp(material.bodyNear, material.bodyFar, (index + 1f) / EXTRUSION_STEPS)
                         }
@@ -140,6 +159,8 @@ internal fun CosmicExtrudedNumber(
                         onDrawBehind {
                             if (isError) {
                                 drawText(layout, color = error, topLeft = origin)
+                            } else if (experience.lite) {
+                                drawText(layout, color = material.face[0], topLeft = origin)
                             } else {
                                 // Directional shadow, solid extruded side, bright rim,
                                 // metallic front face and specular gradient band.
@@ -151,7 +172,12 @@ internal fun CosmicExtrudedNumber(
                                 }
                                 drawText(layout, color = material.rim,
                                     topLeft = origin - Offset(.6.dp.toPx(), .6.dp.toPx()))
-                                drawText(layout, brush = brush, topLeft = origin)
+                                val light = tilt.value.x
+                                drawText(layout, brush = when {
+                                    light < -.18f -> leftLight
+                                    light > .18f -> rightLight
+                                    else -> brush
+                                }, topLeft = origin)
                             }
                         }
                     }
