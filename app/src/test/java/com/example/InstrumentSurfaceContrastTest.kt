@@ -4,6 +4,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.example.ui.components.instrumentSurfaceStops
 import com.example.ui.theme.InstrumentDarkColorScheme
+import com.example.ui.theme.CosmicActionCobalt
+import com.example.ui.theme.CosmicActionViolet
 import com.example.ui.theme.InstrumentLightColorScheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,6 +49,11 @@ class InstrumentSurfaceContrastTest {
         }
         assertTrue(ratio(Color.White, Color(0xFF1646C6)) >= 4.5)
     }
+    @Test fun amoledActionColorsHaveReadableWhiteLabels() {
+        assertTrue(ratio(Color.White, CosmicActionCobalt) >= 4.5)
+        assertTrue(ratio(Color.White, CosmicActionViolet) >= 4.5)
+    }
+
     @Test fun selectedPrimarySurfaceKeepsItsSemanticTextContrast() {
         for ((scheme, dark) in listOf(InstrumentDarkColorScheme to true, InstrumentLightColorScheme to false)) {
             for (background in instrumentSurfaceStops(scheme.primaryContainer, scheme.primary, dark, true)) {

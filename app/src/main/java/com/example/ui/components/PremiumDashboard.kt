@@ -1,6 +1,10 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import com.example.ui.theme.CosmicActionCobalt
+import com.example.ui.theme.CosmicActionViolet
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -149,10 +153,10 @@ internal fun CosmicReferenceCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val instrument = LocalInstrumentDepth.current && !LocalCalculatorTheme.current
-    // Large primary instruments retain a restrained optical gradient; supporting
-    // information uses matte surfaces rather than repeating the same effect.
-    val panelModifier = if (instrument && rgbHighlight) Modifier.fillMaxWidth().background(
-        instrumentSurfaceBrush(base = colors.containerColor, emphasized = true)
+    // AMOLED cards use restrained static optical depth; light cards retain
+    // the original emphasis-only treatment.
+    val panelModifier = if (instrument && (rgbHighlight || LocalAppDarkTheme.current)) Modifier.fillMaxWidth().background(
+        instrumentSurfaceBrush(base = colors.containerColor, emphasized = rgbHighlight)
     ) else Modifier.fillMaxWidth()
     val edge = if (instrument) instrumentSurfaceBorder(emphasized = rgbHighlight) else null
     Card(modifier = modifier, shape = shape, colors = colors, border = edge,
@@ -182,6 +186,16 @@ internal fun AdaptiveHeroPair(first: @Composable () -> Unit, second: @Composable
     }
 }
 
+/** Accent actions are specific to the AMOLED instruments; retain the light and calculator defaults. */
+@Composable
+internal fun referenceActionColors(violet: Boolean = false): ButtonColors =
+    if (LocalAppDarkTheme.current && !LocalCalculatorTheme.current) {
+        ButtonDefaults.filledTonalButtonColors(
+            containerColor = if (violet) CosmicActionViolet else CosmicActionCobalt,
+            contentColor = Color.White
+        )
+    } else ButtonDefaults.filledTonalButtonColors()
+
 /** Progress is derived from the selected date, not the reference image. */
 @Composable
 internal fun ReferenceCycleGauge(state: SeleniaUiState, modifier: Modifier = Modifier) {
@@ -208,7 +222,8 @@ internal fun ReferenceTabs(labels: List<String>, selected: Int, tag: String, onS
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                     labelColor = MaterialTheme.colorScheme.onSurface,
-                    selectedContainerColor = Color(0xFF1646C6),
+                    selectedContainerColor = if (LocalAppDarkTheme.current && !LocalCalculatorTheme.current)
+                        CosmicActionCobalt else Color(0xFF1646C6),
                     selectedLabelColor = Color.White),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("${tag}_$index"))
         }

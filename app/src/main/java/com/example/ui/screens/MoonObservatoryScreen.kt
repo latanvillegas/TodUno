@@ -59,6 +59,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.IconButtonDefaults
+import com.example.ui.theme.CosmicActionCobalt
+import com.example.ui.theme.CosmicActionViolet
+import com.example.ui.components.referenceActionColors
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -221,6 +226,11 @@ fun MoonObservatoryScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                     },
+                                    colors = if (LocalAppDarkTheme.current) FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = CosmicActionViolet,
+                                        selectedLabelColor = Color.White,
+                                        selectedLeadingIconColor = Color.White
+                                    ) else FilterChipDefaults.filterChipColors(),
                                     modifier = Modifier.testTag("hemisphere_toggle_chip")
                                 )
 
@@ -310,7 +320,7 @@ fun MoonObservatoryScreen(
                                     LinearProgressIndicator(progress = {
                                         (info.illuminationPercent / 100.0).toFloat().coerceIn(0f, 1f)
                                     }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = if (LocalAppDarkTheme.current) CosmicActionCobalt else MaterialTheme.colorScheme.primary,
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant)
                                 }
                                 // Real astronomical phenomenon badges (only shown when physically occurring on this date)
@@ -387,6 +397,9 @@ fun MoonObservatoryScreen(
                             )
                             FilledTonalIconButton(
                                 onClick = { onStepDay(-1) },
+                                colors = if (LocalAppDarkTheme.current) IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = CosmicActionViolet, contentColor = Color.White
+                                ) else IconButtonDefaults.filledTonalIconButtonColors(),
                                 modifier = Modifier.testTag("moon_step_minus_1")
                             ) {
                                 Icon(
@@ -395,18 +408,21 @@ fun MoonObservatoryScreen(
                                 )
                             }
                             Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
+                                color = if (LocalAppDarkTheme.current) CosmicActionCobalt else MaterialTheme.colorScheme.primaryContainer,
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 Text(
                                     text = relativeDayLabel,
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    color = if (LocalAppDarkTheme.current) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                 )
                             }
                             FilledTonalIconButton(
                                 onClick = { onStepDay(1) },
+                                colors = if (LocalAppDarkTheme.current) IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = CosmicActionViolet, contentColor = Color.White
+                                ) else IconButtonDefaults.filledTonalIconButtonColors(),
                                 modifier = Modifier.testTag("moon_step_plus_1")
                             ) {
                                 Icon(
@@ -558,10 +574,10 @@ fun MoonObservatoryScreen(
 
             if (referenceTab == 0) fullWidthItem("moon_more_details") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { referenceTab = 2 }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    FilledTonalButton(onClick = { referenceTab = 2 }, colors = referenceActionColors(), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Text("Fenómenos")
                     }
-                    FilledTonalButton(onClick = { referenceTab = 3 }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    FilledTonalButton(onClick = { referenceTab = 3 }, colors = referenceActionColors(violet = true), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Text("Efemérides")
                     }
                 }

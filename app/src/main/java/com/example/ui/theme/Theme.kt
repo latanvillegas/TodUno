@@ -41,6 +41,10 @@ private val CalculatorDarkColorScheme = darkColorScheme(
     error = EclipseCoral
 )
 
+// Dark-only action colors keep white labels readable; cyan remains the telemetry accent.
+internal val CosmicActionCobalt = Color(0xFF1748DF)
+internal val CosmicActionViolet = Color(0xFF4825C7)
+
 // Shared Cosmic Almanac palette: warm ivory / cobalt and AMOLED / midnight.
 internal val CosmicDarkColorScheme = darkColorScheme(
     primary = Color(0xFF6BD5FF),

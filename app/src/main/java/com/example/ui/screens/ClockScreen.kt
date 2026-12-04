@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.FilterChipDefaults
+import com.example.ui.theme.CosmicActionCobalt
+import com.example.ui.components.referenceActionColors
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalDensity
@@ -409,7 +411,11 @@ fun ClockScreen(
                     }, label = { Text(label, style = MaterialTheme.typography.labelLarge) },
                         leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         shape = RoundedCornerShape(24.dp),
-                        colors = FilterChipDefaults.filterChipColors(
+                        colors = if (LocalAppDarkTheme.current) FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CosmicActionCobalt,
+                            selectedLabelColor = Color.White,
+                            selectedLeadingIconColor = Color.White
+                        ) else FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                         ), modifier = Modifier.heightIn(min = 48.dp).testTag("clock_subtab_$id"))
@@ -764,6 +770,7 @@ private fun AstronomicalAndWorldClockContent(
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     FilledTonalButton(onClick = { showAnalog = !showAnalog },
+                        colors = referenceActionColors(),
                         modifier = Modifier.heightIn(min = 48.dp).testTag("toggle_analog_clock")) {
                         Text(if (showAnalog) "Ocultar esfera" else "Mostrar esfera")
                     }

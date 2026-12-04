@@ -94,6 +94,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import com.example.ui.theme.CosmicActionCobalt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -515,9 +516,9 @@ fun CalendarScreen(
                                     )
                                 },
                                 colors = AssistChipDefaults.assistChipColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    leadingIconContentColor = MaterialTheme.colorScheme.primary
+                                    containerColor = if (LocalAppDarkTheme.current) CosmicActionCobalt else MaterialTheme.colorScheme.primaryContainer,
+                                    labelColor = if (LocalAppDarkTheme.current) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+                                    leadingIconContentColor = if (LocalAppDarkTheme.current) Color.White else MaterialTheme.colorScheme.primary
                                 ),
                                 modifier = Modifier.testTag("calendar_today_button")
                             )

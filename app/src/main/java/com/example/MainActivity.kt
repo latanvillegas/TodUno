@@ -73,6 +73,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -285,7 +286,7 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                         header = {
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.primary)
+                                    color = if (railDark) railColors.onBackground else MaterialTheme.colorScheme.primary)
                                 SettingsEntry { showSettings = true }
                             }
                         }
@@ -306,6 +307,13 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                                     Text(stringResource(item.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         style = MaterialTheme.typography.labelSmall)
                                 },
+                                colors = if (railDark) NavigationRailItemDefaults.colors(
+                                    selectedIconColor = Color.Unspecified,
+                                    selectedTextColor = railColors.onPrimaryContainer,
+                                    indicatorColor = railColors.primaryContainer,
+                                    unselectedIconColor = Color.Unspecified,
+                                    unselectedTextColor = railColors.onBackground
+                                ) else NavigationRailItemDefaults.colors(),
                                 modifier = Modifier.testTag(item.testTag)
                             )
                         }
