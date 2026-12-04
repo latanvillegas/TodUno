@@ -53,6 +53,8 @@ import com.example.ui.SeleniaUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import com.example.ui.SeleniaViewModel
+import com.example.ui.components.rememberFestivityOptions
+import com.example.ui.components.LocalObserverCoordinates
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,6 +82,8 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
     val context = LocalContext.current
     val prefs = remember(context) { context.applicationContext.getSharedPreferences("toduno_voice", Context.MODE_PRIVATE) }
     val latestState by rememberUpdatedState(state)
+    val (festivities, _) = rememberFestivityOptions()
+    val observer = LocalObserverCoordinates.current
     val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current
     var query by remember { mutableStateOf("") }
@@ -138,6 +142,9 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
         query = text.take(256)
         val question = query
         val snapshot = latestState
+        val localFestivities = festivities
+        val lat = observer?.latitude?.value?.replace(',', '.')?.toDoubleOrNull()
+        val lon = observer?.longitude?.value?.replace(',', '.')?.toDoubleOrNull()
         val action = VoiceAction.parse(question)
         if (action != null) {
             pending = action
@@ -148,7 +155,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
         status = "Consultando los datos de TodUno…"
         work = scope.launch {
             val result = withContext(Dispatchers.Default) {
-                runCatching { VoiceQueryRouter.answer(question, snapshot) }
+                runCatching { VoiceQueryRouter.answer(question, snapshot, festivities = localFestivities, latitude = lat, longitude = lon) }
                     .getOrElse { "No se pudo completar la consulta." }
             }
             response = result
@@ -256,7 +263,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                     }
                 }
                 Text("Consultas rápidas", style = MaterialTheme.typography.titleSmall)
-                for (sample in listOf("¿Qué hora es?", "¿Qué fecha es hoy?", "¿En qué fase está la Luna?", "¿Cuándo será luna llena?", "Calcula 12 por 5")) {
+                for (sample in listOf("¿Qué hora es?", "¿Qué fecha es hoy?", "¿En qué fase está la Luna?", "¿Cuándo será luna llena?", "Calcula 12 por 5", "Convierte cinco kilómetros a metros", "Inicia un temporizador de cinco minutos")) {
                     TextButton(onClick = { submit(sample) }) { Text(sample) }
                 }
                 FilterChip(selected = showPreferences, onClick = { showPreferences = !showPreferences },

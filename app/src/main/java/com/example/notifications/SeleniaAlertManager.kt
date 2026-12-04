@@ -477,7 +477,7 @@ class LunarNotificationReceiver : BroadcastReceiver() {
 
         if (isTimer) {
             SeleniaAlertManager.vibrateAlertPattern(appCtx, longAlert = true)
-            SeleniaAlertManager.playChimeSound()
+            if (!com.example.voice.VoiceAudioStore.play(appCtx)) SeleniaAlertManager.playChimeSound()
         } else {
             SeleniaAlertManager.vibrateAlertPattern(appCtx, longAlert = false)
         }

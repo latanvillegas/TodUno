@@ -176,6 +176,16 @@ internal fun VoiceModelPanel(
             TextButton(enabled = !busy && !importing, onClick = { operation { VoiceAudioStore.remove(context) } }) { Text("Restaurar sonido original") }
         }
         Text("Los sonidos de las alarmas recurrentes se gestionan en los canales de notificación de Android.")
+        TextButton(onClick = {
+            runCatching {
+                val intent = if (android.os.Build.VERSION.SDK_INT >= 26)
+                    android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                else android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + context.packageName))
+                context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { message = "Abre los ajustes de notificaciones de Android." }
+        }) { Text("Configurar sonido de alarmas en Android") }
         if (importing) Text("Importando archivo…") else if (message.isNotBlank()) Text(message)
     }
 }
