@@ -1,13 +1,14 @@
 package com.example.domain
 
-/** Stable persisted names; absent or invalid storage follows the system; explicit legacy modes remain stable. */
+/** Stable stored names; TodUno's Automatic appearance uses the warm light palette. */
 enum class AppearanceMode {
     DARK, LIGHT, SYSTEM;
 
+    @Suppress("UNUSED_PARAMETER")
     fun isDark(systemDark: Boolean): Boolean = when (this) {
         DARK -> true
         LIGHT -> false
-        SYSTEM -> systemDark
+        SYSTEM -> false
     }
 
     companion object {

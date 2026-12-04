@@ -657,6 +657,14 @@ private fun AstronomicalAndWorldClockContent(
                     ) {
                         items(WatchDialPreset.entries, key = { it.name }) { preset ->
                             val isSelected = selectedDialPreset == preset
+                            val presetColor = when (preset) {
+                                WatchDialPreset.SAPPHIRE_ASTRAL -> Color(0xFF5931BD)
+                                WatchDialPreset.IMPERIAL_GOLD -> Color(0xFFFFCE45)
+                                WatchDialPreset.EMERALD_BOREAL -> Color(0xFF00784C)
+                                WatchDialPreset.RUBY_METEORITE -> Color(0xFFC51C45)
+                                WatchDialPreset.SIDEREAL_CYAN -> Color(0xFF00799B)
+                            }
+                            val presetText = if (preset == WatchDialPreset.IMPERIAL_GOLD) Color(0xFF241900) else Color.White
                             FilterChip(
                                 selected = isSelected,
                                 onClick = { onSelectWatchDialPreset(preset.name) },
@@ -679,7 +687,14 @@ private fun AstronomicalAndWorldClockContent(
                                         style = MaterialTheme.typography.labelSmall
                                     )
                                 },
-                                modifier = Modifier.testTag("watch_dial_chip_${preset.name.lowercase()}")
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = presetColor, labelColor = presetText,
+                                    selectedContainerColor = presetColor, selectedLabelColor = presetText
+                                ),
+                                modifier = Modifier
+                                    .then(if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary,
+                                        MaterialTheme.shapes.small) else Modifier)
+                                    .testTag("watch_dial_chip_${preset.name.lowercase()}")
                             )
                         }
                     }
@@ -687,6 +702,7 @@ private fun AstronomicalAndWorldClockContent(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     AdaptiveHeroPair(
+                        stacked = true,
                         first = {
                             // Analog Astrolabe Watch Face: deferred state read in draw phase -> 0 recompositions at 4 Hz!
                             Box(

@@ -8,7 +8,7 @@ class PremiumAppearanceTest {
     @Test fun resolvesExplicitAndSystemThemes() {
         assertTrue(AppearanceMode.DARK.isDark(false))
         assertFalse(AppearanceMode.LIGHT.isDark(true))
-        assertTrue(AppearanceMode.SYSTEM.isDark(true))
+        assertFalse(AppearanceMode.SYSTEM.isDark(true))
         assertFalse(AppearanceMode.SYSTEM.isDark(false))
     }
 

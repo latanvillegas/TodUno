@@ -12,10 +12,10 @@ import com.example.ui.theme.LocalAppDarkTheme
 
 /** Bounded, static optical depth. No texture, blur or animation. */
 internal fun instrumentSurfaceStops(base: Color, accent: Color, dark: Boolean, emphasized: Boolean): List<Color> {
-    val strength = if (dark) { if (emphasized) .16f else .10f }
-        else { if (emphasized) .10f else .035f }
-    return listOf(lerp(base, accent, strength), lerp(base, accent, strength * .34f),
-        if (dark) lerp(base, Color.Black, .28f) else lerp(base, Color(0xFFD9E2EF), .16f))
+    val strength = if (dark) { if (emphasized) .09f else .045f }
+        else { if (emphasized) .035f else .015f }
+    return listOf(lerp(base, accent, strength), base,
+        if (dark) lerp(base, Color.Black, .22f) else lerp(base, Color(0xFFE8D8C0), .18f))
 }
 
 @Composable

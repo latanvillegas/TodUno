@@ -146,7 +146,7 @@ import com.example.ui.components.SeleniaVectorIcons
 import com.example.ui.components.enterpriseCalendarColor
 import com.example.ui.components.calendarCode
 import com.example.ui.components.calendarLegendFraction
-import com.example.ui.components.CalendarMoon3D
+import com.example.ui.components.rememberLunarTexture
 import com.example.ui.components.calendarGridMinWidth
 import com.example.domain.LunarEclipseKind
 import com.example.domain.SolarEclipseKind
@@ -555,9 +555,9 @@ fun CalendarScreen(
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        LunarAstronomer.SPANISH_WEEKDAYS_SHORT.forEach { dayLabel ->
+                                        LunarAstronomer.SPANISH_WEEKDAYS_SHORT.forEachIndexed { index, dayLabel ->
                                             Text(dayLabel, style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.secondary,
+                                                color = if (index == 6) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                                                 textAlign = TextAlign.Center,
                                                 modifier = Modifier.weight(1f))
                                         }
@@ -892,8 +892,10 @@ private fun ReferenceSelectedDate(uiState: SeleniaUiState, onToday: () -> Unit, 
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(72.dp)) {
-                    CalendarMoon3D(info.phaseType, info.phaseFraction, uiState.isNorthernHemisphere,
-                        illuminationPercent = info.illuminationPercent)
+                    val texture by rememberLunarTexture(info.phaseFraction, info.illuminationPercent,
+                        uiState.isNorthernHemisphere, compact = true)
+                    NaturalLunarDisk(info.phaseFraction, info.illuminationPercent, uiState.isNorthernHemisphere,
+                        showInstrumentBezel = false, texture = texture.image)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(info.phaseType.spanishName, style = MaterialTheme.typography.titleMedium)
@@ -1166,7 +1168,9 @@ private fun CalendarDayCellItem(
     val scheme = MaterialTheme.colorScheme
     val dark = LocalAppDarkTheme.current
     val holiday = celebrations.any { it.kind.isHoliday }
-    val numberColor = com.example.ui.components.calendarDateColor(dark, holiday, celebrations.isNotEmpty())
+    val sunday = LunarAstronomer.getDayOfWeekSpanish(cell.date.year, cell.date.month, cell.date.day).equals("domingo", true)
+    val numberColor = if (!cell.isCurrentMonth && celebrations.isEmpty() && !isSelected)
+        scheme.onSurfaceVariant else com.example.ui.components.calendarDateColor(dark, holiday, celebrations.isNotEmpty(), sunday)
     val container = if (isSelected) scheme.primaryContainer else Color.Transparent
     val edge = when {
         isSelected -> scheme.primary

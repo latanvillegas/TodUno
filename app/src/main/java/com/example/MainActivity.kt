@@ -231,8 +231,7 @@ fun SeleniaApp(
     }
 }
 
-// Only explicitly selected LIGHT uses white. The navigation rail in SYSTEM
-// stays AMOLED black while the main content continues to follow Android.
+// Navigation follows the shared appearance: warm light for Claro/Automático, AMOLED for Oscuro.
 internal val NavigationRailBackgroundKey = SemanticsPropertyKey<Color>("NavigationRailBackground")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -272,9 +271,9 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                         showSettings = true
                     }
                 } else {
-                    val railDark = uiState.appearanceMode != AppearanceMode.LIGHT
-                    val railBackground = if (railDark) Color.Black else Color.White
+                    val railDark = LocalAppDarkTheme.current
                     val railColors = if (railDark) CosmicDarkColorScheme else CosmicLightColorScheme
+                    val railBackground = railColors.background
                     CompositionLocalProvider(LocalAppDarkTheme provides railDark) {
                       MaterialTheme(colorScheme = railColors) {
                         NavigationRail(
@@ -339,8 +338,7 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                 },
                 bottomBar = {
                     NavigationBar(
-                        containerColor = if (LocalInstrumentDepth.current)
-                            MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+                        containerColor = MaterialTheme.colorScheme.background,
                         tonalElevation = 0.dp
                     ) {
                         NAV_ITEMS.forEach { item ->

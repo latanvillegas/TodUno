@@ -134,7 +134,7 @@ internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Mod
         if (instrument) Box(Modifier.width(48.dp).height(4.dp)
             .clip(MaterialTheme.shapes.extraSmall).background(Brush.horizontalGradient(listOf(colors.primary, colors.secondary))))
         Text(title, style = if (instrument) MaterialTheme.typography.headlineMedium
-            else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+            else MaterialTheme.typography.titleLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif), fontWeight = FontWeight.SemiBold,
             color = colors.onSurface, modifier = Modifier.semantics { heading() })
         if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
     }
@@ -163,9 +163,9 @@ internal fun CosmicReferenceCard(
 }
 
 @Composable
-internal fun AdaptiveHeroPair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
+internal fun AdaptiveHeroPair(first: @Composable () -> Unit, second: @Composable () -> Unit, stacked: Boolean = false) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 340.dp && LocalDensity.current.fontScale <= 1.15f) {
+        if (!stacked && maxWidth >= 340.dp && LocalDensity.current.fontScale <= 1.15f) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(.42f), horizontalAlignment = Alignment.CenterHorizontally) { first() }
@@ -206,10 +206,10 @@ internal fun ReferenceTabs(labels: List<String>, selected: Int, tag: String, onS
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(
                     if (LocalInstrumentDepth.current && !LocalCalculatorTheme.current) 12.dp else 22.dp),
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = if (LocalCalculatorTheme.current)
-                        MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = if (LocalCalculatorTheme.current)
-                        MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimaryContainer),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    labelColor = MaterialTheme.colorScheme.onSurface,
+                    selectedContainerColor = Color(0xFF1646C6),
+                    selectedLabelColor = Color.White),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("${tag}_$index"))
         }
     }

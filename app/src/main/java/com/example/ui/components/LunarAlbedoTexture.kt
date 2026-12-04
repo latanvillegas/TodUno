@@ -130,6 +130,20 @@ internal fun lunarReliefIncidence(mu: Double, eastSun: Double, northSun: Double,
         sqrt(1.0 + east * east + north * north)).coerceIn(0.0, 1.0)
 }
 
+/** Artistic blue/gold color grading of the existing projected albedo, not a physical color model.
+ * The illumination mask, relief, geometry and alpha remain independent of this palette. */
+internal fun lunarDisplayRgb(rgb: Int, brightness: Double, incidence: Double): Int {
+    val amount = ((incidence.coerceAtLeast(0.0)) / .18).coerceIn(0.0, 1.0)
+    fun channel(shift: Int, nightOffset: Double, nightGain: Double, dayGain: Double): Int {
+        val gray = ((rgb ushr shift) and 255) * brightness
+        val night = nightOffset + gray * nightGain
+        val day = gray * dayGain
+        return (night + (day - night) * amount).roundToInt().coerceIn(0, 255)
+    }
+    return (channel(16, 12.0, .55, 1.18) shl 16) or
+        (channel(8, 24.0, .80, .91) shl 8) or channel(0, 49.0, 1.2, .49)
+}
+
 /** The production renderer is also exercised by release-variant resource tests. */
 internal suspend fun renderLunarTexture(
     context: Context,
@@ -182,10 +196,8 @@ internal suspend fun renderLunarTexture(
                     } else mu
                     val brightness = lunarTextureBrightness(incidence, z)
                     val alpha = ((1.0 - sqrt(r2)) * size * .5).coerceIn(0.0, 1.0)
-                    fun channel(shift: Int): Int =
-                        (((rgb ushr shift) and 255) * brightness).roundToInt().coerceIn(0, 255)
                     result[row * size + col] = ((alpha * 255).roundToInt() shl 24) or
-                        (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+                        lunarDisplayRgb(rgb, brightness, incidence)
                 }
             }
             LunarTextureState(

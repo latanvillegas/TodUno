@@ -187,7 +187,7 @@ internal fun TodUnoSettingsDialog(
                                         }
                                     }
                                 }
-                                Text("Sistema: sigue el modo claro u oscuro de Android. Oscuro: negro puro AMOLED. Claro: blanco neutro. Los colores de las teclas se conservan.",
+                                Text("Claro y Automático: marfil. Oscuro: negro puro AMOLED.",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(stringResource(R.string.premium_calculator_theme_note),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

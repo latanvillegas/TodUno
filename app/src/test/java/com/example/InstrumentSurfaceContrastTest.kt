@@ -33,6 +33,20 @@ class InstrumentSurfaceContrastTest {
         }
     }
 
+    @Test fun warmAndAmoledThemesHaveReadableCoreRoles() {
+        assertEquals(Color(0xFFF8F2E6), InstrumentLightColorScheme.background)
+        assertEquals(Color.Black, InstrumentDarkColorScheme.background)
+        for (scheme in listOf(InstrumentLightColorScheme, InstrumentDarkColorScheme)) {
+            for ((foreground, background) in listOf(
+                scheme.onBackground to scheme.background, scheme.onPrimary to scheme.primary,
+                scheme.onSecondaryContainer to scheme.secondaryContainer,
+                scheme.onSurfaceVariant to scheme.surfaceVariant,
+                scheme.onPrimaryContainer to scheme.primaryContainer)) {
+                assertTrue("Contrast ${ratio(foreground, background)}", ratio(foreground, background) >= 4.5)
+            }
+        }
+        assertTrue(ratio(Color.White, Color(0xFF1646C6)) >= 4.5)
+    }
     @Test fun selectedPrimarySurfaceKeepsItsSemanticTextContrast() {
         for ((scheme, dark) in listOf(InstrumentDarkColorScheme to true, InstrumentLightColorScheme to false)) {
             for (background in instrumentSurfaceStops(scheme.primaryContainer, scheme.primary, dark, true)) {

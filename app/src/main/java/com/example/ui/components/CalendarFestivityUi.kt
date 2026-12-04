@@ -117,8 +117,9 @@ internal fun rememberCalendarMoonTextures(cells: List<CalendarDayCell>, northern
 }
 
 /** Holiday takes precedence if multiple categories coincide. */
-internal fun calendarDateColor(dark: Boolean, holiday: Boolean, observance: Boolean): Color = when {
-    holiday -> if (dark) Color(0xFFFFB4A9) else Color(0xFF9B251C)
+internal fun calendarDateColor(dark: Boolean, holiday: Boolean, observance: Boolean, sunday: Boolean = false): Color = when {
+    holiday -> if (dark) Color(0xFFFFA5B5) else Color(0xFF9D1532)
     observance -> if (dark) Color(0xFFD2BAFF) else Color(0xFF593E91)
-    else -> if (dark) Color(0xFF73DFFF) else Color(0xFF005A80)
+    sunday -> if (dark) Color(0xFFFFA5B5) else Color(0xFF9D1532)
+    else -> if (dark) Color(0xFFF5F3EC) else Color(0xFF171C26)
 }

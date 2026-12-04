@@ -213,8 +213,13 @@ private fun WeekDayHeader(
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val phase = info?.takeIf { it.date == date }
-            if (phase != null) MoonPhaseBadgeIcon(phaseType = phase.phaseType, size = 32.dp,
-                litColor = MaterialTheme.colorScheme.onSurface, southernHemisphere = !northern)
+            if (phase != null) {
+                val texture by rememberLunarTexture(phase.phaseFraction, phase.illuminationPercent, northern, compact = true)
+                androidx.compose.foundation.layout.Box(Modifier.size(36.dp)) {
+                    NaturalLunarDisk(phase.phaseFraction, phase.illuminationPercent, northern,
+                        showInstrumentBezel = false, texture = texture.image)
+                }
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(date.formatSpanishLong(), style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold)
@@ -297,7 +302,8 @@ private fun AnnualMonthTile(year: Int, month: Int, state: SeleniaUiState, option
                         val hasNotes = options.personal && state.notesByDate[date.storageKey].orEmpty().isNotEmpty()
                         val observances = CalendarFestivities.on(date, options)
                         val holiday = observances.any { it.kind.isHoliday }
-                        withStyle(SpanStyle(color = calendarDateColor(dark, holiday, observances.isNotEmpty()),
+                        val sunday = LunarAstronomer.getDayOfWeekSpanish(date.year, date.month, date.day).equals("domingo", true)
+                        withStyle(SpanStyle(color = calendarDateColor(dark, holiday, observances.isNotEmpty(), sunday),
                             fontWeight = if (isToday || hasNotes || observances.isNotEmpty()) FontWeight.Bold else FontWeight.Normal)) {
                             append(day.toString().padStart(2, ' '))
                         }

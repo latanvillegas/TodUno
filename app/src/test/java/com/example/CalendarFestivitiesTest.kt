@@ -50,12 +50,14 @@ class CalendarFestivitiesTest {
 
     @Test fun dateColorsRemainDistinctAndReadableInBothThemes() {
         for (dark in listOf(true, false)) {
-            val backgrounds = if (dark) listOf(Color(0xFF11151E), Color(0xFF103B50), Color(0xFF29404A))
-                else listOf(Color.White, Color(0xFFC5EBFF), Color(0xFFE9EDF4))
+            val scheme = if (dark) com.example.ui.theme.InstrumentDarkColorScheme else com.example.ui.theme.InstrumentLightColorScheme
+            val backgrounds = listOf(scheme.surface, scheme.primaryContainer, scheme.surfaceVariant)
             val colors = listOf(calendarDateColor(dark,false,false), calendarDateColor(dark,true,false),
                 calendarDateColor(dark,false,true))
             assertEquals(3, colors.distinct().size)
             assertEquals(colors[1], calendarDateColor(dark,true,true))
+            assertEquals(colors[1], calendarDateColor(dark,false,false,sunday=true))
+            assertEquals(colors[2], calendarDateColor(dark,false,true,sunday=true))
             for (foreground in colors) for (background in backgrounds) {
                 val a = foreground.luminance().toDouble()
                 val b = background.luminance().toDouble()

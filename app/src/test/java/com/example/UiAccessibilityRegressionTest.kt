@@ -69,7 +69,7 @@ class UiAccessibilityRegressionTest {
     fun instrumentDepthDoesNotLeakIntoCalculatorInEitherAppearance() {
         host.setContent {
             Column {
-                for (mode in listOf(AppearanceMode.DARK, AppearanceMode.LIGHT)) {
+                for (mode in listOf(AppearanceMode.DARK, AppearanceMode.LIGHT, AppearanceMode.SYSTEM)) {
                     ApplicationTheme(mode = mode) {
                         InstrumentTheme {
                             Text(if (LocalInstrumentDepth.current) "instrument_${mode.name}" else "instrument_missing")
@@ -85,7 +85,7 @@ class UiAccessibilityRegressionTest {
                 }
             }
         }
-        for (mode in listOf(AppearanceMode.DARK, AppearanceMode.LIGHT)) {
+        for (mode in listOf(AppearanceMode.DARK, AppearanceMode.LIGHT, AppearanceMode.SYSTEM)) {
             compose.onNodeWithText("instrument_${mode.name}").assertIsDisplayed()
             compose.onNodeWithText("calculator_${mode.name}").assertIsDisplayed()
         }
@@ -329,13 +329,13 @@ class UiAccessibilityRegressionTest {
         }
         assertRailColor(Color.Black)
         compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.LIGHT) }
-        assertRailColor(Color.White)
+        assertRailColor(CosmicLightColorScheme.background)
         compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.SYSTEM) }
-        assertRailColor(Color.Black)
+        assertRailColor(CosmicLightColorScheme.background)
         compose.onNodeWithTag("nav_tab_calculator").performClick()
-        assertRailColor(Color.Black)
+        assertRailColor(CosmicLightColorScheme.background)
         compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.LIGHT) }
-        assertRailColor(Color.White)
+        assertRailColor(CosmicLightColorScheme.background)
         compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.DARK) }
         assertRailColor(Color.Black)
     }

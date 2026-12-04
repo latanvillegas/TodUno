@@ -358,7 +358,7 @@ fun MoonObservatoryScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        Text("Simulación · 12:00 UTC · orientación aproximada",
+                        Text("Simulación · 12:00 UTC · orientación aprox. · color ilustrativo",
                             style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         TextButton(onClick = { onOpenCalendar(uiState.selectedDate) },
@@ -524,6 +524,7 @@ fun MoonObservatoryScreen(
                         TelemetryStatCard(
                             label = stringResource(R.string.zodiac_constellation),
                             value = info.zodiacSign,
+                            valueColor = if (LocalAppDarkTheme.current) Color(0xFF63E6A1) else Color(0xFF176B39),
                             subtitle = "λ ${"%.1f".format(Locale.US, info.eclipticLongitudeDeg)}° (${"%.1f".format(Locale.US, info.zodiacDegreeInSign)}°)",
                             modifier = itemModifier
                         )
@@ -535,6 +536,7 @@ fun MoonObservatoryScreen(
                             label = stringResource(R.string.angular_diameter_label),
                             value = "${"%.1f".format(Locale.US, info.angularDiameterArcmin)}′",
                             subtitle = "$arcSeconds″ disco aparente",
+                            valueColor = if (LocalAppDarkTheme.current) Color(0xFF54E0DA) else Color(0xFF006C70),
                             modifier = itemModifier
                         )
                         val nodeSubtitle = when {
@@ -546,6 +548,7 @@ fun MoonObservatoryScreen(
                             label = stringResource(R.string.ecliptic_latitude_label),
                             value = "${"%+.2f".format(Locale.US, info.eclipticLatitudeDeg)}°",
                             subtitle = nodeSubtitle,
+                            valueColor = if (LocalAppDarkTheme.current) Color(0xFF54E0DA) else Color(0xFF006C70),
                             modifier = itemModifier
                         )
                     }
@@ -759,7 +762,8 @@ private fun TelemetryStatCard(
     label: String,
     value: String,
     subtitle: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    valueColor: Color = MaterialTheme.colorScheme.primary
 ) {
     Column(
         modifier = modifier.padding(horizontal = 4.dp, vertical = 6.dp),
@@ -774,7 +778,7 @@ private fun TelemetryStatCard(
                 text = value,
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                color = valueColor
             )
             Text(
                 text = subtitle,
