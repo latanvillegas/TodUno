@@ -304,7 +304,7 @@ fun MoonObservatoryScreen(
                                     Text("%.1f%%".format(Locale.US, info.illuminationPercent),
                                         style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary)
-                                    Text("Iluminación · %.2f días de edad lunar".format(Locale.US, info.lunarAgeDays),
+                                    Text("Iluminación · " + com.example.ui.components.formatLunarAge(info.lunarAgeDays),
                                         style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     LinearProgressIndicator(progress = {

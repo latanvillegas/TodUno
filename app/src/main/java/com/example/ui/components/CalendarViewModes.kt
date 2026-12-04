@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.domain.FestivityOptions
+import com.example.domain.CalendarFestivities
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -184,13 +186,14 @@ internal fun CalendarPeriodHeader(
 internal fun LazyGridScope.calendarWeekItems(
     dates: List<SimpleDate>,
     state: SeleniaUiState,
+    options: FestivityOptions,
     onOpenDay: (SimpleDate) -> Unit
 ) {
     val known = state.calendarCells.associate { it.date to it.lunarInfo }
     dates.forEach { date ->
         val entries = calendarAgendaOrder(state.notesByDate[date.storageKey].orEmpty())
         fullWidthItem("week_day_" + date.storageKey) {
-            WeekDayHeader(date, state.today, state.isNorthernHemisphere, known[date], entries.size) { onOpenDay(date) }
+            WeekDayHeader(date, state.today, state.isNorthernHemisphere, known[date], entries.size, options) { onOpenDay(date) }
         }
         entries.forEachIndexed { index, note ->
             fullWidthItem("week_entry_${date.storageKey}_${note.id}_$index") {
@@ -203,7 +206,7 @@ internal fun LazyGridScope.calendarWeekItems(
 @Composable
 private fun WeekDayHeader(
     date: SimpleDate, today: SimpleDate, northern: Boolean, cached: LunarDayInfo?,
-    count: Int, onOpen: () -> Unit
+    count: Int, options: FestivityOptions, onOpen: () -> Unit
 ) {
     val info by produceState<LunarDayInfo?>(cached, date, cached) {
         value = cached ?: withContext(Dispatchers.Default) { LunarAstronomer.getLunarInfo(date) }
@@ -221,6 +224,8 @@ private fun WeekDayHeader(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(date.formatSpanishLong(), style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold)
+                val festivities = remember(date, options) { CalendarFestivities.on(date, options) }
+                festivities.forEach { Text(it.icon + " " + it.title, style = MaterialTheme.typography.bodyMedium) }
                 Text(listOfNotNull(phase?.phaseType?.spanishName, "$count eventos",
                     "Hoy".takeIf { date == today }).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -255,7 +260,7 @@ internal fun CalendarAgendaEntry(note: CalendarNote, includeDate: Boolean, onOpe
 }
 
 @Composable
-internal fun AnnualCalendarOverview(year: Int, state: SeleniaUiState, onMonthSelected: (Int) -> Unit) {
+internal fun AnnualCalendarOverview(year: Int, state: SeleniaUiState, options: FestivityOptions, onMonthSelected: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val effective = maxWidth.value / maxOf(1f, LocalDensity.current.fontScale)
         val columns = when {
@@ -269,7 +274,7 @@ internal fun AnnualCalendarOverview(year: Int, state: SeleniaUiState, onMonthSel
             (1..12).chunked(columns).forEach { months ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     months.forEach { month ->
-                        AnnualMonthTile(year, month, state, Modifier.weight(1f)) { onMonthSelected(month) }
+                        AnnualMonthTile(year, month, state, options, Modifier.weight(1f)) { onMonthSelected(month) }
                     }
                 }
             }
@@ -278,14 +283,15 @@ internal fun AnnualCalendarOverview(year: Int, state: SeleniaUiState, onMonthSel
 }
 
 @Composable
-private fun AnnualMonthTile(year: Int, month: Int, state: SeleniaUiState, modifier: Modifier, onOpen: () -> Unit) {
+private fun AnnualMonthTile(year: Int, month: Int, state: SeleniaUiState, options: FestivityOptions, modifier: Modifier, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val name = LunarAstronomer.SPANISH_MONTHS[month - 1]
     val rows = remember(year, month) { annualMonthRows(year, month) }
     val count = remember(rows, year, month, state.notesByDate) {
         rows.flatten().filterNotNull().sumOf { day -> state.notesByDate[SimpleDate(year, month, day).storageKey].orEmpty().size }
     }
-    val grid = remember(rows, year, month, state.today, state.notesByDate, scheme.primary, scheme.secondary, scheme.onSurface) {
+    val dark = com.example.ui.theme.LocalAppDarkTheme.current
+    val grid = remember(rows, year, month, state.today, state.notesByDate, options, dark, scheme.onSurface) {
         buildAnnotatedString {
             append(" L  M  X  J  V  S  D")
             rows.forEach { week ->
@@ -296,9 +302,12 @@ private fun AnnualMonthTile(year: Int, month: Int, state: SeleniaUiState, modifi
                     else {
                         val date = SimpleDate(year, month, day)
                         val isToday = date == state.today
-                        val hasNotes = state.notesByDate[date.storageKey].orEmpty().isNotEmpty()
-                        withStyle(SpanStyle(color = if (isToday) scheme.primary else if (hasNotes) scheme.secondary else scheme.onSurface,
-                            fontWeight = if (isToday || hasNotes) FontWeight.Bold else FontWeight.Normal)) {
+                        val hasNotes = options.personal && state.notesByDate[date.storageKey].orEmpty().isNotEmpty()
+                        val observances = CalendarFestivities.on(date, options)
+                        val holiday = observances.any { it.kind == com.example.domain.FestivityKind.HOLIDAY ||
+                            it.kind == com.example.domain.FestivityKind.PROJECTED_HOLIDAY }
+                        withStyle(SpanStyle(color = calendarDateColor(dark, holiday, observances.isNotEmpty()),
+                            fontWeight = if (isToday || hasNotes || observances.isNotEmpty()) FontWeight.Bold else FontWeight.Normal)) {
                             append(day.toString().padStart(2, ' '))
                         }
                     }
