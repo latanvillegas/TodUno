@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.instrumentSurfaceBorder
+import com.example.ui.components.instrumentSurfaceBrush
 import androidx.compose.runtime.mutableStateOf
 import com.example.ui.components.ReferenceTabs
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,6 +28,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -67,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -249,17 +253,18 @@ fun MoonObservatoryScreen(
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(112.dp)
+                                        .size(164.dp)
                                         .background(
                                             Brush.radialGradient(listOf(
-                                                MaterialTheme.colorScheme.primary.copy(alpha = .16f),
+                                                MaterialTheme.colorScheme.primary.copy(alpha = .32f),
+                                                MaterialTheme.colorScheme.secondary.copy(alpha = .11f),
                                                 Color.Transparent
                                             )),
                                             shape = androidx.compose.foundation.shape.CircleShape
                                         )
                                         .testTag("hero_moon_canvas")
                                 ) {
-                                    MoonPhaseBadgeIcon(phaseType = info.phaseType, size = 104.dp,
+                                    MoonPhaseBadgeIcon(phaseType = info.phaseType, size = 144.dp,
                                         litColor = moonLitColor, southernHemisphere = !uiState.isNorthernHemisphere)
                                 }
                             },
@@ -278,7 +283,8 @@ fun MoonObservatoryScreen(
                                     Text(
                                         text = info.phaseType.spanishName,
                                         style = MaterialTheme.typography.displaySmall,
-                                        color = if (LocalAppDarkTheme.current) moonLitColor else MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -292,14 +298,24 @@ fun MoonObservatoryScreen(
         
                                 Surface(color = MaterialTheme.colorScheme.primaryContainer,
                                     shape = MaterialTheme.shapes.medium,
+                                    border = instrumentSurfaceBorder(emphasized = true),
                                     modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Column(Modifier.fillMaxWidth()
+                                        .background(instrumentSurfaceBrush(MaterialTheme.colorScheme.primaryContainer, emphasized = true))
+                                        .padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text("%.1f%%".format(Locale.US, info.illuminationPercent),
-                                            style = MaterialTheme.typography.displaySmall,
+                                            style = MaterialTheme.typography.displayMedium,
+                                            fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer)
                                         Text(stringResource(R.string.lunar_illumination_label),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                        LinearProgressIndicator(progress = {
+                                            (info.illuminationPercent / 100.0).toFloat().coerceIn(0f, 1f)
+                                        }, modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .16f))
                                     }
                                 }
                                 // Real astronomical phenomenon badges (only shown when physically occurring on this date)
@@ -490,27 +506,21 @@ fun MoonObservatoryScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.testTag("moon_telemetry_grid")
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    AdaptiveTelemetryRow {
                         TelemetryStatCard(
                             label = stringResource(R.string.lunar_illumination_label),
                             value = "${"%.1f".format(Locale.US, info.illuminationPercent)}%",
                             subtitle = if (info.phaseFraction <= 0.5) "Elongación creciente" else "Elongación menguante",
-                            modifier = Modifier.weight(1f)
+                            modifier = itemModifier
                         )
                         TelemetryStatCard(
                             label = stringResource(R.string.lunar_age_label),
                             value = "${"%.2f".format(Locale.US, info.lunarAgeDays)} d",
                             subtitle = "Desde última Luna Nueva real",
-                            modifier = Modifier.weight(1f)
+                            modifier = itemModifier
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    AdaptiveTelemetryRow {
                         TelemetryStatCard(
                             label = stringResource(R.string.distance_earth_moon),
                             value = "${info.distanceKm} km",
@@ -519,25 +529,22 @@ fun MoonObservatoryScreen(
                                 info.distanceKm >= 401000 -> "Apogeo lejano"
                                 else -> "Órbita elíptica media"
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = itemModifier
                         )
                         TelemetryStatCard(
                             label = stringResource(R.string.zodiac_constellation),
                             value = info.zodiacSign,
                             subtitle = "λ ${"%.1f".format(Locale.US, info.eclipticLongitudeDeg)}° (${"%.1f".format(Locale.US, info.zodiacDegreeInSign)}°)",
-                            modifier = Modifier.weight(1f)
+                            modifier = itemModifier
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    AdaptiveTelemetryRow {
                         val arcSeconds = (info.angularDiameterArcmin * 60.0).roundToInt()
                         TelemetryStatCard(
                             label = stringResource(R.string.angular_diameter_label),
                             value = "${"%.1f".format(Locale.US, info.angularDiameterArcmin)}′",
                             subtitle = "$arcSeconds″ disco aparente",
-                            modifier = Modifier.weight(1f)
+                            modifier = itemModifier
                         )
                         val nodeSubtitle = when {
                             abs(info.eclipticLatitudeDeg) < 1.35 -> "Cerca de nodo dracónico"
@@ -548,7 +555,7 @@ fun MoonObservatoryScreen(
                             label = stringResource(R.string.ecliptic_latitude_label),
                             value = "${"%+.2f".format(Locale.US, info.eclipticLatitudeDeg)}°",
                             subtitle = nodeSubtitle,
-                            modifier = Modifier.weight(1f)
+                            modifier = itemModifier
                         )
                     }
                 }
@@ -575,8 +582,9 @@ fun MoonObservatoryScreen(
                         uiState.upcomingMajorPhases.forEach { milestone ->
                             val deltaDays = LunarAstronomer.daysBetween(uiState.selectedDate, milestone.date)
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                color = MaterialTheme.colorScheme.surface,
                                 shape = MaterialTheme.shapes.medium,
+                                border = instrumentSurfaceBorder(accent = MaterialTheme.colorScheme.secondary),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable(role = Role.Button) { onSelectDate(milestone.date) }
@@ -585,13 +593,15 @@ fun MoonObservatoryScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        .background(instrumentSurfaceBrush(accent = MaterialTheme.colorScheme.secondary))
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Row(
+                                        modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         MoonPhaseBadgeIcon(
                                             phaseType = milestone.phaseType,
@@ -599,7 +609,7 @@ fun MoonObservatoryScreen(
                                             litColor = SELENITE_PEARL_LIT,
                                             southernHemisphere = !uiState.isNorthernHemisphere
                                         )
-                                        Column {
+                                        Column(Modifier.weight(1f)) {
                                             Text(
                                                 text = milestone.phaseType.spanishName,
                                                 style = MaterialTheme.typography.titleSmall,
@@ -787,6 +797,24 @@ private fun AstronomicalPhenomenonBadge(
     }
 }
 
+// Each card receives a slot modifier. Stack at compact widths or enlarged fonts.
+@Composable
+private fun AdaptiveTelemetryRow(content: @Composable TelemetrySlots.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 320.dp && LocalDensity.current.fontScale <= 1.15f) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TelemetrySlots(Modifier.weight(1f)).content()
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                TelemetrySlots(Modifier.fillMaxWidth()).content()
+            }
+        }
+    }
+}
+
+private class TelemetrySlots(val itemModifier: Modifier)
+
 @Composable
 private fun TelemetryStatCard(
     label: String,
@@ -797,16 +825,16 @@ private fun TelemetryStatCard(
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = MaterialTheme.shapes.medium,
-        modifier = modifier.border(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-            shape = MaterialTheme.shapes.medium
-        )
+        border = instrumentSurfaceBorder(accent = MaterialTheme.colorScheme.secondary),
+        modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.fillMaxWidth()
+                .background(instrumentSurfaceBrush(accent = MaterialTheme.colorScheme.secondary)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            Box(Modifier.size(width = 24.dp, height = 3.dp)
+                .clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.secondary))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
@@ -814,9 +842,9 @@ private fun TelemetryStatCard(
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.primary
             )
             Text(
                 text = subtitle,

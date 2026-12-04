@@ -90,7 +90,8 @@ internal fun PremiumDashboard(
         val width = maxWidth
         val densePanels = referencePanels && columns == 5 && maxWidth < 840.dp
         val panelPadding = if (densePanels) minOf(horizontalPadding, 8.dp) else horizontalPadding
-        val panelGap = if (densePanels) minOf(spacing, 8.dp) else spacing
+        val instrument = LocalInstrumentDepth.current && !LocalCalculatorTheme.current
+        val panelGap = if (densePanels) minOf(spacing, 8.dp) else if (instrument) maxOf(spacing, 12.dp) else spacing
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.widthIn(max = width).fillMaxSize()
@@ -130,8 +131,8 @@ internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Mod
     val instrument = LocalInstrumentDepth.current && !LocalCalculatorTheme.current
     Column(modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(if (instrument) 4.dp else 2.dp)) {
-        if (instrument) Box(Modifier.width(32.dp).height(3.dp)
-            .clip(MaterialTheme.shapes.extraSmall).background(colors.primary))
+        if (instrument) Box(Modifier.width(48.dp).height(4.dp)
+            .clip(MaterialTheme.shapes.extraSmall).background(Brush.horizontalGradient(listOf(colors.primary, colors.secondary))))
         Text(title, style = if (instrument) MaterialTheme.typography.headlineMedium
             else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
             color = colors.onSurface, modifier = Modifier.semantics { heading() })
@@ -148,23 +149,13 @@ internal fun CosmicReferenceCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val instrument = LocalInstrumentDepth.current && !LocalCalculatorTheme.current
-    val scheme = MaterialTheme.colorScheme
-    val dark = LocalAppDarkTheme.current
-    val accent = scheme.primary
     val panelModifier = if (instrument) Modifier.fillMaxWidth().background(
-        Brush.verticalGradient(listOf(
-            lerp(colors.containerColor, accent, if (rgbHighlight) .12f else .04f),
-            colors.containerColor
-        ))
+        instrumentSurfaceBrush(base = colors.containerColor, emphasized = rgbHighlight)
     ) else Modifier.fillMaxWidth()
-    val edge = if (instrument) BorderStroke(1.dp, Brush.verticalGradient(listOf(
-        if (rgbHighlight) accent.copy(alpha = if (dark) .65f else .50f)
-        else scheme.outlineVariant,
-        scheme.outlineVariant.copy(alpha = .55f)
-    ))) else null
+    val edge = if (instrument) instrumentSurfaceBorder(emphasized = rgbHighlight) else null
     Card(modifier = modifier, shape = shape, colors = colors, border = edge,
         elevation = CardDefaults.cardElevation(defaultElevation =
-            if (!instrument) 0.dp else if (rgbHighlight) 4.dp else 2.dp)) {
+            if (!instrument) 0.dp else if (rgbHighlight) 6.dp else 3.dp)) {
         Column(panelModifier, content = content)
     }
 }

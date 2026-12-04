@@ -1,5 +1,12 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
@@ -156,7 +163,7 @@ internal fun TodUnoSettingsDialog(
                         mainPanelItem("settings_preferences") {
                           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SettingsSection(stringResource(R.string.premium_appearance)) {
-                                Column(Modifier.selectableGroup()) {
+                                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     AppearanceMode.entries.forEach { mode ->
                                         val selected = mode == state.appearanceMode
                                         val label = stringResource(when (mode) {
@@ -166,15 +173,22 @@ internal fun TodUnoSettingsDialog(
                                         })
                                         Row(
                                             Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                                .clip(MaterialTheme.shapes.medium)
+                                                .background(instrumentSurfaceBrush(
+                                                    base = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                                    emphasized = selected))
+                                                .border(instrumentSurfaceBorder(emphasized = selected), MaterialTheme.shapes.medium)
                                                 .selectable(selected = selected, role = Role.RadioButton,
                                                     onClick = { viewModel.setAppearanceMode(mode) })
-                                                .padding(vertical = 6.dp)
+                                                .padding(horizontal = 10.dp, vertical = 6.dp)
                                                 .testTag("appearance_" + mode.name.lowercase(java.util.Locale.ROOT)),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                                         ) {
                                             RadioButton(selected = selected, onClick = null)
-                                            Text(label, style = MaterialTheme.typography.bodyLarge)
+                                            Text(label, style = MaterialTheme.typography.bodyLarge,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                                         }
                                     }
                                 }
@@ -183,7 +197,7 @@ internal fun TodUnoSettingsDialog(
                                 Text(stringResource(R.string.premium_calculator_theme_note),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            SettingsSection(stringResource(R.string.premium_feedback)) {
+                            SettingsSection(stringResource(R.string.premium_feedback), MaterialTheme.colorScheme.secondary) {
                                 SettingsToggle(stringResource(R.string.premium_animations), state.animationsEnabled,
                                     "settings_animations", viewModel::setAnimationsEnabled)
                                 SettingsToggle(stringResource(R.string.premium_haptics), state.hapticsEnabled,
@@ -191,7 +205,7 @@ internal fun TodUnoSettingsDialog(
                                 Text(stringResource(R.string.premium_feedback_note), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            SettingsSection(stringResource(R.string.premium_settings_astronomy)) {
+                            SettingsSection(stringResource(R.string.premium_settings_astronomy), MaterialTheme.colorScheme.secondary) {
                                 SettingsToggle(stringResource(R.string.settings_hemisphere), state.isNorthernHemisphere,
                                     "settings_northern_hemisphere") { if (it != state.isNorthernHemisphere) viewModel.toggleHemisphere() }
                                 SettingsToggle(stringResource(R.string.settings_lunar_alerts), state.lunarAlertsEnabled,
@@ -209,13 +223,13 @@ internal fun TodUnoSettingsDialog(
                                         color = MaterialTheme.colorScheme.error)
                                 }
                             }
-                            SettingsSection(stringResource(R.string.premium_settings_formats)) {
+                            SettingsSection(stringResource(R.string.premium_settings_formats), MaterialTheme.colorScheme.primary) {
                                 SettingsToggle(stringResource(R.string.settings_24h), state.is24HourFormat,
                                     "settings_format_24h") { if (it != state.is24HourFormat) viewModel.toggle24HourFormat() }
                                 SettingsToggle(stringResource(R.string.settings_radians), state.isRadiansMode,
                                     "settings_radians") { if (it != state.isRadiansMode) viewModel.toggleRadiansMode() }
                             }
-                            SettingsSection(stringResource(R.string.premium_settings_information)) {
+                            SettingsSection(stringResource(R.string.premium_settings_information), MaterialTheme.colorScheme.tertiary) {
                                 Text(stringResource(R.string.premium_settings_local_data), style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 LocalTransferPanel(state, viewModel)
@@ -249,15 +263,19 @@ internal fun TodUnoSettingsDialog(
 
 
 @Composable
-private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+private fun SettingsSection(title: String, accent: Color = MaterialTheme.colorScheme.primary,
+    content: @Composable () -> Unit) {
     CosmicReferenceCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.semantics { heading() })
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.width(4.dp).height(26.dp).clip(MaterialTheme.shapes.extraSmall).background(accent))
+                Text(title, style = MaterialTheme.typography.titleLarge, color = accent,
+                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
+            }
             content()
         }
     }
@@ -267,8 +285,11 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
 private fun SettingsToggle(label: String, checked: Boolean, tag: String, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(instrumentSurfaceBrush(accent = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
+            .border(instrumentSurfaceBorder(), MaterialTheme.shapes.medium)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(vertical = 8.dp).testTag(tag),
+            .padding(horizontal = 12.dp, vertical = 8.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {

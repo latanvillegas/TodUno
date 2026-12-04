@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -107,23 +111,25 @@ internal fun LocalTransferPanel(state: SeleniaUiState, viewModel: SeleniaViewMod
     val jsonOpen = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { read(it, false) }
     val icsOpen = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { read(it, true) }
     Column(Modifier.fillMaxWidth().padding(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Respaldo y agenda", style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(enabled = !busy, onClick = {
+        Text("Respaldo y agenda", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        FilledTonalButton(enabled = !busy, onClick = {
             viewModel.exportBackupJson { json ->
                 payload = json
                 busy = true
                 jsonSave.launch("TodUno-respaldo.json")
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Exportar JSON") }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Exportar JSON") }
         OutlinedButton(enabled = !busy, onClick = {
             busy = true
             try { partsSave.launch(null) } catch (_: Exception) {
                 busy = false
                 status = "No se pudo abrir el selector de carpetas."
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Exportar JSON por partes") }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Exportar JSON por partes") }
         OutlinedButton(enabled = !busy, onClick = { jsonOpen.launch(arrayOf("application/json", "text/plain")) },
-            modifier = Modifier.fillMaxWidth()) { Text("Restaurar JSON") }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Restaurar JSON") }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Text("ICS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
         OutlinedButton(enabled = !busy, onClick = {
             scope.launch {
                 busy = true
@@ -135,9 +141,9 @@ internal fun LocalTransferPanel(state: SeleniaUiState, viewModel: SeleniaViewMod
                 } catch (cancelled: CancellationException) { busy = false; throw cancelled }
                 catch (_: Exception) { busy = false; status = "No se pudo generar la agenda ICS." }
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Exportar agenda ICS") }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Exportar agenda ICS") }
         OutlinedButton(enabled = !busy, onClick = { icsOpen.launch(arrayOf("text/calendar", "text/plain", "application/octet-stream")) },
-            modifier = Modifier.fillMaxWidth()) { Text("Importar agenda ICS") }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Importar agenda ICS") }
         Text("ICS: día completo, horarios UTC/locales y RRULE finitas compatibles. Exporta RRULE cuando la serie se puede reconstruir sin pérdida; en otros casos exporta ocurrencias individuales. No transfiere alertas; usa JSON para conservar también la memoria científica y los temporizadores. Los temporizadores importados quedan pausados.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.let { Text(it) }

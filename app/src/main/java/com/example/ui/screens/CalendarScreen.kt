@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.LocalAppDarkTheme
+import androidx.compose.ui.graphics.lerp
+import com.example.ui.components.instrumentSurfaceBorder
+import com.example.ui.components.instrumentSurfaceBrush
 import com.example.ui.components.ReferenceTabs
 import androidx.compose.material3.LinearProgressIndicator
 import com.example.ui.components.CosmicReferenceCard
@@ -378,7 +382,8 @@ fun CalendarScreen(
                                     Text(
                                         text = "$monthTitle ▾",
                                         textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.headlineMedium,
+                                        style = MaterialTheme.typography.headlineLarge,
+                                        fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.testTag("calendar_month_title")
                                     )
@@ -1004,12 +1009,14 @@ private fun ReferenceSelectedDate(uiState: SeleniaUiState, onToday: () -> Unit) 
                 stringResource(R.string.ecliptic_latitude_label) to "%+.2f°".format(Locale.US, info.eclipticLatitudeDeg)
             )
             metrics.forEach { (label, value) ->
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f),
-                    shape = MaterialTheme.shapes.small) {
-                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Surface(color = MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.small, border = instrumentSurfaceBorder()) {
+                    Row(Modifier.fillMaxWidth().background(instrumentSurfaceBrush()).padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        Text(value, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                        Text(value, color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1304,14 +1311,19 @@ private fun CalendarDayCellItem(
         else -> Color.Transparent
     }
 
+    val dark = LocalAppDarkTheme.current
+    val special = (info.isExactMajorPhaseDay || hasEclipse || hasSupermoon) && cell.isCurrentMonth
+    val scheme = MaterialTheme.colorScheme
     val containerColor = when {
-        isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-        cell.isToday -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
-        (info.isExactMajorPhaseDay || hasEclipse || hasSupermoon) && cell.isCurrentMonth ->
-            effectiveCellMoonColor.copy(alpha = 0.14f)
-        cell.isCurrentMonth -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        else -> MaterialTheme.colorScheme.background.copy(alpha = 0.25f)
+        isSelected -> scheme.primaryContainer
+        cell.isToday -> scheme.secondaryContainer
+        special -> lerp(scheme.surface, effectiveCellMoonColor, if (dark) .14f else .08f)
+        cell.isCurrentMonth -> scheme.surface
+        else -> scheme.background
     }
+    val cellAccent = if (isSelected) scheme.primary else if (cell.isToday) scheme.secondary else effectiveCellMoonColor
+    val cellBrush = instrumentSurfaceBrush(base = containerColor, accent = cellAccent,
+        emphasized = selection || special)
 
     val textAlpha = if (cell.isCurrentMonth) 1f else 0.85f
     val dayDescription = buildList {
@@ -1333,12 +1345,9 @@ private fun CalendarDayCellItem(
             .heightIn(min = 64.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(containerColor)
-            .background(Brush.verticalGradient(listOf(
-                effectiveCellMoonColor.copy(alpha = if (selection) .20f else .08f),
-                Color.Transparent
-            )))
+            .then(if (cell.isCurrentMonth || selection) Modifier.background(cellBrush) else Modifier)
             .border(
-                width = if (isSelected || cell.isToday) 1.8.dp else 1.dp,
+                width = if (isSelected || cell.isToday) 2.dp else 1.dp,
                 color = borderColor,
                 shape = RoundedCornerShape(12.dp)
             )

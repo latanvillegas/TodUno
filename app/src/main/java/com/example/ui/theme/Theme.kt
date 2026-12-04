@@ -92,14 +92,14 @@ internal val CosmicLightColorScheme = lightColorScheme(
 
 // Instrument-only surfaces: leave both legacy schemes untouched for the calculator.
 internal val InstrumentDarkColorScheme = CosmicDarkColorScheme.copy(
-    surface = Color(0xFF151C27),
-    surfaceVariant = Color(0xFF233044),
-    outlineVariant = Color(0xFF40536C)
+    surface = Color(0xFF11151E),
+    surfaceVariant = Color(0xFF202837),
+    outlineVariant = Color(0xFF47556D)
 )
 
 internal val InstrumentLightColorScheme = CosmicLightColorScheme.copy(
-    background = Color(0xFFF1F5FA),
-    surfaceVariant = Color(0xFFE4ECF6),
+    background = Color.White,
+    surfaceVariant = Color(0xFFE9EDF4),
     outlineVariant = Color(0xFF9CACBF)
 )
 
