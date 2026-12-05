@@ -117,7 +117,7 @@ class EngineActivity : ComponentActivity() {
         }
     }
     private fun text(value: String, size: Float): TextView = TextView(this).apply {
-        text = value; textSize = size; setPadding(0, 8, 0, 12); layout.addView(this)
+        text = value; textSize = size; setPadding(0, 8, 0, 12); this@EngineActivity.layout.addView(this)
     }
     private fun button(label: String, click: () -> Unit) {
         layout.addView(Button(this).apply { text = label; setOnClickListener { click() } })
