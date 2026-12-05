@@ -1,6 +1,13 @@
 package com.example.voice
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.speech.RecognizerIntent
+import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import androidx.compose.runtime.LaunchedEffect
 import android.content.Context
 import android.content.pm.PackageManager
 import android.speech.tts.Voice
@@ -98,44 +105,27 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
     var session by remember { mutableStateOf<LocalVoiceSession?>(null) }
     var work by remember { mutableStateOf<Job?>(null) }
     var showPreferences by remember { mutableStateOf(startInSettings) }
-    var neuralAsr by remember { mutableStateOf(prefs.getBoolean("neural_asr", false)) }
-    var neuralTts by remember { mutableStateOf(prefs.getBoolean("neural_tts", false)) }
-    var ttsPack by remember { mutableStateOf(if (prefs.getString("neural_tts_pack", null) == "PIPER") NeuralPack.PIPER else NeuralPack.SUPERTONIC) }
-    var speaker by remember { mutableStateOf(prefs.getInt("neural_speaker", 0).coerceIn(0, 9)) }
-    var neuralWork by remember { mutableStateOf<Job?>(null) }
-    var neuralBusy by remember { mutableStateOf(false) }
-    var audioEpoch by remember { mutableStateOf(0L) }
+    var provider by remember { mutableStateOf(ExternalVoiceProvider.saved(prefs.getString("recognition_provider", null))) }
+    var language by remember { mutableStateOf(ExternalVoiceProvider.language(prefs.getString("recognition_language", null))) }
+    var hasFuto by remember { mutableStateOf(ExternalVoiceProvider.hasFuto(context)) }
+    var externalTranscript by remember { mutableStateOf<String?>(null) }
+    var permissionReady by remember { mutableStateOf(false) }
+    var externalPending by remember { mutableStateOf(false) }
+    var refreshVoiceOnResume by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<VoiceAction?>(null) }
     var announcementInterval by remember { mutableStateOf(prefs.getInt("announcement_interval", 0)) }
     var active by remember { mutableStateOf(true) }
 
     fun stopAudio() {
-        audioEpoch++
-        neuralWork?.cancel()
-        neuralWork = null
-        neuralBusy = false
         listening = false
+        permissionReady = false
         session?.stop()
+        VoiceAudioStore.stopPreview()
     }
     fun speak(text: String) {
         if (!active) return
         stopAudio()
-        if (!neuralTts) {
-            session?.speak(text, voiceName, speed, pitch)
-            return
-        }
-        val epoch = audioEpoch
-        neuralBusy = true
-        status = "Generando voz neuronal…"
-        neuralWork = scope.launch {
-            try {
-                NeuralVoiceEngine.speak(context.applicationContext, text, speed, ttsPack, speaker)
-                if (audioEpoch == epoch) status = "Respuesta reproducida."
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { if (audioEpoch == epoch) status = failure.message?.take(180) ?: "No se pudo generar la voz neuronal." }
-            catch (_: LinkageError) { if (audioEpoch == epoch) status = "Motor neuronal no disponible en este dispositivo." }
-            finally { if (audioEpoch == epoch) neuralBusy = false }
-        }
+        session?.speak(text, voiceName, speed, pitch)
     }
     fun submit(text: String) {
         if (!active || text.isBlank()) return
@@ -166,32 +156,12 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
             if (spoken) speak(result)
         }
     }
-    fun startListening() {
+    fun startLocalListening() {
         if (!active) return
         work?.cancel()
         pending = null
         stopAudio()
-        if (!neuralAsr) { session?.listen(); return }
-        val epoch = audioEpoch
-        listening = true
-        neuralBusy = true
-        status = "Escuchando mediante Whisper…"
-        neuralWork = scope.launch {
-            var transcript: String? = null
-            try {
-                transcript = NeuralVoiceEngine.listen(context.applicationContext) {
-                    withContext(Dispatchers.Main) { if (audioEpoch == epoch) { listening = false; status = "Interpretando localmente…" } }
-                }
-                if (audioEpoch == epoch && transcript.isNullOrBlank()) status = "No se reconoció ninguna pregunta."
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { if (audioEpoch == epoch) status = failure.message?.take(180) ?: "No se pudo reconocer la voz." }
-            catch (_: LinkageError) { if (audioEpoch == epoch) status = "Motor neuronal no disponible en este dispositivo." }
-            finally { if (audioEpoch == epoch) { listening = false; neuralBusy = false } }
-            if (audioEpoch == epoch && !transcript.isNullOrBlank() && active) {
-                neuralWork = null
-                submit(transcript)
-            }
-        }
+        session?.listen(language)
     }
     val submitLatest by rememberUpdatedState<(String) -> Unit>({ submit(it) })
     DisposableEffect(context, lifecycle) {
@@ -204,21 +174,86 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                 work?.cancel()
                 stopAudio()
                 pending = null
-            } else if (event == Lifecycle.Event.ON_RESUME) active = true
+            } else if (event == Lifecycle.Event.ON_RESUME) {
+                active = true
+                hasFuto = ExternalVoiceProvider.hasFuto(context)
+                if (refreshVoiceOnResume) {
+                    refreshVoiceOnResume = false
+                    controller.refreshTts()
+                }
+            }
         }
         lifecycle.lifecycle.addObserver(observer)
         onDispose {
             active = false
             work?.cancel()
-            neuralWork?.cancel()
             lifecycle.lifecycle.removeObserver(observer)
             controller.close()
             session = null
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted && active) startListening()
-        else status = if (granted) "Pulsa el micrófono de nuevo." else "Permiso de micrófono denegado. Puedes escribir."
+        permissionReady = granted
+        if (!granted) status = "Permiso de micrófono denegado. Abre los permisos de TodUno o utiliza FUTO."
+    }
+    val externalVoice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        externalPending = false
+        val transcript = if (result.resultCode == Activity.RESULT_OK)
+            result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()?.take(256)
+        else null
+        if (!transcript.isNullOrBlank()) externalTranscript = transcript
+        else status = "FUTO no devolvió texto. Comprueba su micrófono, idioma y modelo instalado."
+    }
+    LaunchedEffect(active, externalTranscript) {
+        if (active) externalTranscript?.let {
+            externalTranscript = null
+            submit(it)
+        }
+    }
+    LaunchedEffect(active, permissionReady) {
+        if (active && permissionReady) {
+            permissionReady = false
+            startLocalListening()
+        }
+    }
+    fun openExternal(intent: Intent, refreshTts: Boolean = false) {
+        stopAudio()
+        refreshVoiceOnResume = refreshTts
+        try { context.startActivity(intent) }
+        catch (_: Exception) {
+            refreshVoiceOnResume = false
+            status = "No se pudo abrir la aplicación o configuración externa."
+        }
+    }
+    fun startMicrophone() {
+        if (!active || externalPending) return
+        if (listening) { stopAudio(); status = "Escucha cancelada."; return }
+        work?.cancel()
+        pending = null
+        stopAudio()
+        when (ExternalVoiceProvider.resolve(provider, hasFuto)) {
+            VoiceProvider.FUTO -> {
+                if (!ExternalVoiceProvider.hasFuto(context)) {
+                    status = "Instala FUTO Voice Input y su modelo de español desde Ajustes de voz."
+                    showPreferences = true
+                    return
+                }
+                try {
+                    externalPending = true
+                    status = "Escuchando en FUTO Voice Input…"
+                    externalVoice.launch(ExternalVoiceProvider.futoIntent(language))
+                } catch (_: Exception) {
+                    externalPending = false
+                    status = "No se pudo iniciar FUTO Voice Input. Abre FUTO y configura el modelo."
+                }
+            }
+            else -> {
+                if (android.os.Build.VERSION.SDK_INT < 31) startLocalListening()
+                else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                    startLocalListening()
+                else permission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
     }
 
     AlertDialog(
@@ -235,13 +270,8 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                     label = { Text("Pregunta") }, modifier = Modifier.fillMaxWidth().testTag("voice_query"),
                     minLines = 1, maxLines = 3)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = {
-                        if (listening || neuralBusy) stopAudio()
-                        else if (!neuralAsr && android.os.Build.VERSION.SDK_INT < 31) startListening()
-                        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-                            startListening()
-                        else permission.launch(Manifest.permission.RECORD_AUDIO)
-                    }, modifier = Modifier.testTag("voice_microphone")) { Text(if (listening || neuralBusy) "Cancelar" else "Escuchar") }
+                    Button(onClick = { startMicrophone() }, enabled = !externalPending,
+                        modifier = Modifier.testTag("voice_microphone")) { Text(if (listening) "Cancelar" else "Escuchar") }
                     Button(onClick = { submit(query) }, enabled = query.isNotBlank(),
                         modifier = Modifier.testTag("voice_submit")) { Text("Consultar") }
                 }
@@ -286,8 +316,8 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                     Text("Velocidad: " + String.format(java.util.Locale.US, "%.1f", speed))
                     Slider(value = speed, onValueChange = { speed = it }, valueRange = .5f..2f,
                         onValueChangeFinished = { prefs.edit().putFloat("speed", speed).apply() })
-                    Text("Tono (solo voz de Android): " + String.format(java.util.Locale.US, "%.1f", pitch))
-                    Slider(value = pitch, onValueChange = { pitch = it }, valueRange = .7f..1.3f, enabled = !neuralTts,
+                    Text("Tono: " + String.format(java.util.Locale.US, "%.1f", pitch))
+                    Slider(value = pitch, onValueChange = { pitch = it }, valueRange = .7f..1.3f,
                         onValueChangeFinished = { prefs.edit().putFloat("pitch", pitch).apply() })
                     Text("Voces españolas locales instaladas", style = MaterialTheme.typography.titleSmall)
                     if (voices.isEmpty()) Text("No se ha encontrado una voz local. Consulta los ajustes de síntesis de Android.")
@@ -301,17 +331,53 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                     }
                     TextButton(onClick = { speak("Hola. Soy el asistente de voz de TodUno.") }) { Text("Probar voz") }
                     TextButton(onClick = { stopAudio() }) { Text("Detener audio") }
-                    VoiceModelPanel(neuralAsr, neuralTts, ttsPack,
-                        onAsr = { neuralAsr = it; prefs.edit().putBoolean("neural_asr", it).apply() },
-                        onTts = { neuralTts = it; prefs.edit().putBoolean("neural_tts", it).apply() },
-                        onTtsPack = { ttsPack = it; prefs.edit().putString("neural_tts_pack", it.name).apply() },
-                        busy = neuralBusy || listening, onStop = { stopAudio() })
-                    if (neuralTts && ttsPack == NeuralPack.SUPERTONIC) {
-                        Text("Voz neuronal ${speaker + 1}")
-                        Slider(value = speaker.toFloat(), onValueChange = { speaker = it.toInt() },
-                            valueRange = 0f..9f, steps = 8,
-                            onValueChangeFinished = { prefs.edit().putInt("neural_speaker", speaker).apply() })
+                    Text("Reconocimiento externo", style = MaterialTheme.typography.titleMedium)
+                    for ((choice, label) in listOf(VoiceProvider.AUTOMATIC to "Automático (FUTO si está instalado)",
+                        VoiceProvider.FUTO to "FUTO Voice Input", VoiceProvider.ANDROID to "Android local")) {
+                        FilterChip(selected = provider == choice, onClick = {
+                            stopAudio()
+                            provider = choice
+                            prefs.edit().putString("recognition_provider", choice.name).apply()
+                        }, label = { Text(label) }, modifier = Modifier.testTag("voice_provider_" + choice.name.lowercase(java.util.Locale.ROOT)))
                     }
+                    Text("FUTO: " + if (hasFuto) "Disponible" else "No instalado o incompatible")
+                    TextButton(onClick = {
+                        val intent = context.packageManager.getLaunchIntentForPackage(ExternalVoiceProvider.FUTO_PACKAGE)
+                            ?: Intent(Intent.ACTION_VIEW, Uri.parse(ExternalVoiceProvider.FUTO_SITE))
+                        openExternal(intent)
+                    }, modifier = Modifier.testTag("voice_external_futo")) {
+                        Text(if (hasFuto) "Abrir FUTO: cargar modelo e idioma" else "Obtener FUTO Voice Input")
+                    }
+                    Text("Idioma de reconocimiento", style = MaterialTheme.typography.titleSmall)
+                    for ((code, label) in ExternalVoiceProvider.languages) {
+                        FilterChip(selected = language == code, onClick = {
+                            stopAudio()
+                            language = code
+                            prefs.edit().putString("recognition_language", code).apply()
+                        }, label = { Text(label) })
+                    }
+                    TextButton(onClick = { session?.downloadLanguage(language) }) {
+                        Text("Instalar idioma offline en Android")
+                    }
+                    TextButton(onClick = { openExternal(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + context.packageName))) }) { Text("Permisos del micrófono de TodUno") }
+                    Text("Motor de voz externo", style = MaterialTheme.typography.titleMedium)
+                    Text("Selecciona un motor TTS instalado en Android (incluidos motores neuronales externos), importa sus voces desde su propia aplicación y regresa aquí. TodUno solo utiliza voces que declaran funcionar sin conexión.")
+                    TextButton(onClick = {
+                        val settingsIntent = Intent("com.android.settings.TTS_SETTINGS")
+                        val intent = if (settingsIntent.resolveActivity(context.packageManager) != null)
+                            settingsIntent else Intent(Settings.ACTION_SETTINGS)
+                        openExternal(intent, refreshTts = true)
+                    }, modifier = Modifier.testTag("voice_external_tts")) { Text("Seleccionar motor TTS en Android") }
+                    TextButton(onClick = {
+                        openExternal(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA), refreshTts = true)
+                    }) { Text("Instalar datos de voz del motor") }
+                    TextButton(onClick = { openExternal(Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/woheller69/ttsEngine"))) }) {
+                        Text("Ver SherpaTTS externo")
+                    }
+                    TextButton(onClick = { session?.refreshTts() }) { Text("Actualizar voces instaladas") }
+                    VoiceAudioPanel(busy = listening || externalPending, onStop = { stopAudio() })
                     Text("Anunciar la hora con TodUno abierto", style = MaterialTheme.typography.titleSmall)
                     for ((minutes, title) in listOf(0 to "Desactivado", 30 to "Cada media hora", 60 to "Cada hora")) {
                         FilterChip(selected = announcementInterval == minutes, onClick = {
@@ -322,7 +388,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                     Text("Los anuncios se suspenden al salir de la aplicación o al abrir el asistente.",
                         style = MaterialTheme.typography.bodySmall)
                 }
-                Text("No se guardan preguntas ni grabaciones. Los modelos neuronales importados funcionan sin conexión; no se usa un servicio remoto como alternativa.",
+                Text("TodUno no incluye modelos ni motores neuronales. El proveedor externo gestiona sus archivos y permisos. No se guardan consultas ni grabaciones en TodUno ni se usa reconocimiento remoto como alternativa automática.",
                     style = MaterialTheme.typography.bodySmall)
             }
         },

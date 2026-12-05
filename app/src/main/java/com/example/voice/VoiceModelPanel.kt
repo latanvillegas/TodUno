@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,7 +31,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal object VoiceAudioStore {
@@ -133,18 +131,15 @@ internal object VoiceAudioStore {
 }
 
 @Composable
-internal fun VoiceModelPanel(
-    neuralAsr: Boolean, neuralTts: Boolean, ttsPack: NeuralPack,
-    onAsr: (Boolean) -> Unit, onTts: (Boolean) -> Unit, onTtsPack: (NeuralPack) -> Unit,
-    busy: Boolean, onStop: () -> Unit
-) {
+internal fun VoiceAudioPanel(busy: Boolean, onStop: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     DisposableEffect(Unit) { onDispose { VoiceAudioStore.stopPreview() } }
     var version by remember { mutableStateOf(0) }
     var importing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    val packs = remember(version) { NeuralPack.entries.associateWith { VoiceModelStore.selected(context, it) } }
+    var confirmCleanup by remember { mutableStateOf(false) }
+    val legacyModels = remember(version) { File(context.noBackupFilesDir, "voice_models").isDirectory }
     val audio = remember(version) { VoiceAudioStore.selected(context) }
     fun operation(block: suspend () -> Unit) {
         if (importing || busy) return
@@ -153,7 +148,7 @@ internal fun VoiceModelPanel(
         VoiceAudioStore.stopPreview()
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { VoiceModelStore.access.withLock { block() } }
+                withContext(Dispatchers.IO) { block() }
                 version++
                 message = "Archivo actualizado."
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -161,61 +156,19 @@ internal fun VoiceModelPanel(
             finally { importing = false }
         }
     }
-    val whisperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { operation { VoiceModelStore.importZip(context, it, NeuralPack.WHISPER) } }
-    }
-    val piperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { operation { VoiceModelStore.importZip(context, it, NeuralPack.PIPER) } }
-    }
-    val supertonicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { operation { VoiceModelStore.importZip(context, it, NeuralPack.SUPERTONIC) } }
-    }
-    val noticesPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        if (uri != null) scope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    context.assets.open("licenses/voice-native-notices.txt").use { input ->
-                        val output = context.contentResolver.openOutputStream(uri, "w") ?: error("Destino no disponible")
-                        output.use { input.copyTo(it) }
-                    }
-                }
-                message = "Avisos de terceros exportados."
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { message = "No se pudieron exportar los avisos de terceros." }
-        }
-    }
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { operation { VoiceAudioStore.importAudio(context, it) } }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Motores neuronales offline", style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = { noticesPicker.launch("TodUno-licencias-voz.txt") },
-            modifier = Modifier.testTag("voice_export_notices")) { Text("Exportar licencias y avisos de voz") }
-        Text("Importa únicamente modelos de fuentes confiables. Whisper necesita un encoder, un decoder y tokens; Piper requiere ONNX, tokens y léxico compatible; Supertonic 3 necesita cuatro ONNX, tts.json, unicode_indexer.bin y voice.bin. Empaqueta los archivos en ZIP, sin scripts ni APK.")
-        FilterChip(selected = neuralAsr, enabled = !busy && !importing && packs[NeuralPack.WHISPER] != null,
-            onClick = { onAsr(!neuralAsr) }, label = { Text("Whisper ONNX") }, modifier = Modifier.testTag("voice_neural_asr"))
-        FilterChip(selected = neuralTts, enabled = !busy && !importing && packs[ttsPack] != null,
-            onClick = { onTts(!neuralTts) }, label = { Text("Síntesis neuronal") }, modifier = Modifier.testTag("voice_neural_tts"))
-        for (kind in listOf(NeuralPack.SUPERTONIC, NeuralPack.PIPER)) {
-            FilterChip(selected = ttsPack == kind, enabled = !busy && !importing && packs[kind] != null,
-                onClick = { onTtsPack(kind) }, label = { Text(if (kind == NeuralPack.SUPERTONIC) "Supertonic 3" else "Piper con léxico") })
-        }
-        for (kind in NeuralPack.entries) {
-            val pack = packs[kind]
-            Text(if (pack == null) "${kind.name}: sin modelo" else "${kind.name}: modelo instalado · " +
-                File(pack, "sha256.txt").readText().take(12), style = MaterialTheme.typography.bodySmall)
-            Button(enabled = !busy && !importing, onClick = {
-                val types = arrayOf("application/zip", "application/octet-stream")
-                when (kind) {
-                    NeuralPack.WHISPER -> whisperPicker.launch(types)
-                    NeuralPack.PIPER -> piperPicker.launch(types)
-                    NeuralPack.SUPERTONIC -> supertonicPicker.launch(types)
-                }
-            }, modifier = Modifier.testTag("voice_import_${kind.folder}")) { Text("Importar / reemplazar ${kind.name}") }
-            if (pack != null) TextButton(enabled = !busy && !importing, onClick = {
-                if (kind == NeuralPack.WHISPER) onAsr(false) else if (kind == ttsPack) onTts(false)
-                operation { VoiceModelStore.remove(context, kind) }
-            }) { Text("Eliminar ${kind.name}") }
+        if (legacyModels) {
+            Text("Hay modelos antiguos de Preview-33 que ya no se utilizan. Puedes liberar ese espacio sin borrar tus notas ni sonidos.")
+            if (confirmCleanup) {
+                TextButton(enabled = !busy && !importing, onClick = {
+                    confirmCleanup = false
+                    operation { check(File(context.noBackupFilesDir, "voice_models").deleteRecursively()) }
+                }) { Text("Confirmar eliminación de modelos antiguos") }
+                TextButton(onClick = { confirmCleanup = false }) { Text("Conservar archivos") }
+            } else TextButton(onClick = { confirmCleanup = true }) { Text("Liberar espacio de modelos antiguos") }
         }
         Text("Sonido personalizado del temporizador", style = MaterialTheme.typography.titleSmall)
         Button(enabled = !busy && !importing, onClick = { audioPicker.launch(arrayOf("audio/*")) },

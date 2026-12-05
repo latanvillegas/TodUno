@@ -2,13 +2,12 @@ package com.example
 
 import com.example.domain.SimpleDate
 import com.example.voice.VoiceAction
-import com.example.voice.VoiceModelStore
-import com.example.voice.NeuralPack
+import com.example.voice.ExternalVoiceProvider
+import com.example.voice.VoiceProvider
 import com.example.voice.VoiceQueryRouter
 import com.example.ui.SeleniaUiState
 import org.junit.Assert.*
 import org.junit.Test
-import java.io.File
 import java.util.TimeZone
 
 class NeuralVoiceIntegrationTest {
@@ -21,19 +20,13 @@ class NeuralVoiceIntegrationTest {
         assertEquals(VoiceAction.Reminder(SimpleDate(2026,12,5), "Reunión técnica", 9, 0),
             VoiceAction.parse("Recuérdame Reunión técnica mañana a las 09:00", SimpleDate(2026,12,4)))
     }
-    @Test fun rejectsTraversalAndValidatesRequiredModelFiles() {
-        assertFalse(VoiceModelStore.safeEntry("../model.onnx"))
-        assertFalse(VoiceModelStore.safeEntry("/model.onnx"))
-        assertFalse(VoiceModelStore.safeEntry("a/../../model.onnx"))
-        assertFalse(VoiceModelStore.safeEntry("a//model.onnx"))
-        assertTrue(VoiceModelStore.safeEntry("models/tiny-encoder.int8.onnx"))
-        val root = kotlin.io.path.createTempDirectory("toduno-model-layout").toFile()
-        try {
-            assertTrue(runCatching { VoiceModelStore.modelRoot(root, NeuralPack.SUPERTONIC) }.isFailure)
-            for (name in VoiceModelStore.supertonicFiles) File(root,name).writeText("test layout")
-            assertEquals(root, VoiceModelStore.modelRoot(root, NeuralPack.SUPERTONIC))
-            assertTrue(runCatching { VoiceModelStore.modelRoot(root, NeuralPack.PIPER) }.isFailure)
-        } finally { root.deleteRecursively() }
+    @Test fun externalProviderPolicyNeverSilentlySelectsRemoteRecognition() {
+        assertEquals(VoiceProvider.FUTO, ExternalVoiceProvider.resolve(VoiceProvider.AUTOMATIC, true))
+        assertEquals(VoiceProvider.ANDROID, ExternalVoiceProvider.resolve(VoiceProvider.AUTOMATIC, false))
+        assertEquals(VoiceProvider.FUTO, ExternalVoiceProvider.resolve(VoiceProvider.FUTO, false))
+        assertEquals(VoiceProvider.ANDROID, ExternalVoiceProvider.resolve(VoiceProvider.ANDROID, true))
+        assertEquals("es-ES", ExternalVoiceProvider.language("unsupported"))
+        assertTrue(ExternalVoiceProvider.errorMessage(13).contains("modelo"))
     }
     @Test fun advancedQueriesUseExistingEngines() {
         val state = SeleniaUiState()

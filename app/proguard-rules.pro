@@ -13,9 +13,6 @@
     public static ** valueOf(java.lang.String);
 }
 
-# Sherpa JNI accesses Kotlin data fields and classes by their exact names.
--keep class com.k2fsa.sherpa.onnx.** { *; }
-
 # Keep BroadcastReceiver & AppWidgetProvider entrypoints
 -keep class com.example.notifications.** { *; }
 -keep class com.example.widget.** { *; }

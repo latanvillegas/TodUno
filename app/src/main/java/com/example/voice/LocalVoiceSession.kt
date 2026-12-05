@@ -1,13 +1,11 @@
 package com.example.voice
 
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
@@ -27,24 +25,32 @@ internal class LocalVoiceSession(
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ready = false
+    private var ttsEpoch = 0L
     private val timeout = Runnable {
         cancelListening()
         onStatus("Tiempo de escucha agotado.")
     }
 
-    init {
+    init { refreshTts() }
+
+    fun refreshTts() {
+        if (closed) return
+        val epoch = ++ttsEpoch
+        ready = false
+        runCatching { tts?.stop(); tts?.shutdown() }
+        onVoices(emptyList())
         tts = runCatching {
             TextToSpeech(context.applicationContext) { status ->
                 handler.post {
-                    if (!closed) {
+                    if (!closed && ttsEpoch == epoch) {
                         ready = status == TextToSpeech.SUCCESS
                         onVoices(if (ready) localSpanishVoices() else emptyList())
-                        if (!ready) onStatus("No se pudo iniciar la síntesis de voz.")
+                        // Keep recognition status independent of asynchronous TTS initialization.
                     }
                 }
             }
         }.getOrNull()
-        if (tts == null) handler.post { if (!closed) onStatus("Síntesis de voz no disponible.") }
+
     }
 
     private fun localSpanishVoices(): List<Voice> = runCatching {
@@ -74,23 +80,23 @@ internal class LocalVoiceSession(
         if (!success) onStatus("No se pudo reproducir la voz local.")
     }
 
-    fun listen() {
+    fun listen(language: String = "es-ES") {
         if (closed) return
         cancelListening()
         tts?.stop()
         if (Build.VERSION.SDK_INT < 31) {
-            onStatus("El reconocimiento local de Android requiere Android 12 o superior. Puedes escribir la consulta.")
+            onStatus("El reconocedor local de Android requiere Android 12+. Selecciona FUTO Voice Input para usar voz externa o escribe.")
             return
         }
         if (!runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)) {
-            onStatus("No hay servicio de reconocimiento local disponible. Puedes escribir la consulta.")
+            onStatus("Android no tiene un servicio de reconocimiento local disponible. Instala FUTO Voice Input o escribe.")
             return
         }
-        startOnDevice()
+        startOnDevice(language)
     }
 
     @RequiresApi(31)
-    private fun startOnDevice() {
+    private fun startOnDevice(language: String) {
         val active = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }.getOrNull()
         if (active == null) {
             onStatus("No se pudo abrir el reconocedor local.")
@@ -115,7 +121,7 @@ internal class LocalVoiceSession(
                 override fun onError(error: Int) {
                     if (!current()) return
                     finish()
-                    onStatus("No se pudo reconocer la voz local (código $error). Comprueba el idioma instalado o escribe la consulta.")
+                    onStatus(ExternalVoiceProvider.errorMessage(error))
                 }
                 override fun onResults(results: Bundle?) {
                     if (!current()) return
@@ -129,15 +135,38 @@ internal class LocalVoiceSession(
             onListening(true)
             onStatus("Preparando micrófono local…")
             handler.postDelayed(timeout, 20_000L)
-            active.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-PE")
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            })
+            active.startListening(ExternalVoiceProvider.recognitionIntent(language))
         } catch (_: RuntimeException) {
             finish()
             onStatus("No se pudo iniciar la escucha local.")
+        }
+    }
+
+    fun downloadLanguage(language: String) {
+        if (closed) return
+        stop()
+        if (Build.VERSION.SDK_INT < 33) {
+            onStatus("Instala los datos de reconocimiento en los ajustes de Android o utiliza FUTO.")
+            return
+        }
+        if (!runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)) {
+            onStatus("No hay un servicio local que pueda instalar ese idioma. Utiliza FUTO.")
+            return
+        }
+        requestLocalModel(language)
+    }
+
+    @RequiresApi(33)
+    private fun requestLocalModel(language: String) {
+        val active = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }.getOrNull()
+        if (active == null) { onStatus("No se pudo acceder al servicio local."); return }
+        recognizer = active
+        try {
+            active.triggerModelDownload(ExternalVoiceProvider.recognitionIntent(language))
+            onStatus("Solicitud de descarga enviada al servicio de Android. Puede requerir Internet y confirmación. Prueba después de instalar el idioma.")
+        } catch (_: RuntimeException) {
+            cancelListening()
+            onStatus("El servicio no admite instalar el idioma desde aquí. Configúralo externamente o usa FUTO.")
         }
     }
 

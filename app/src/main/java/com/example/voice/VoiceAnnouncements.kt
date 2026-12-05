@@ -16,7 +16,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.ui.SeleniaUiState
 import java.util.Calendar
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 /** Foreground-only announcements; no background service or wakeup alarm. */
@@ -54,22 +53,13 @@ internal fun VoiceAnnouncements(state: SeleniaUiState, suspended: Boolean) {
                     if (audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL || !prefs.getBoolean("spoken", true)) continue
                     val answer = VoiceQueryRouter.answer("hora", latest)
                     val rate = prefs.getFloat("speed", 1f)
-                    if (prefs.getBoolean("neural_tts", false)) {
-                        try { NeuralVoiceEngine.speak(context, answer, rate,
-                            if (prefs.getString("neural_tts_pack", null) == "PIPER") NeuralPack.PIPER else NeuralPack.SUPERTONIC,
-                            prefs.getInt("neural_speaker", 0)) }
-                        catch (cancelled: CancellationException) { throw cancelled }
-                        catch (_: Exception) { }
-                        catch (_: LinkageError) { }
-                    } else {
-                        if (local == null) {
-                            local = LocalVoiceSession(context, {}, {}, {}, {})
-                            session = local
-                            delay(1000)
-                        }
-                        local.speak(answer, prefs.getString("voice", "").orEmpty(),
-                            rate, prefs.getFloat("pitch", 1f))
+                    if (local == null) {
+                        local = LocalVoiceSession(context, {}, {}, {}, {})
+                        session = local
+                        delay(1000)
                     }
+                    local.speak(answer, prefs.getString("voice", "").orEmpty(),
+                        rate, prefs.getFloat("pitch", 1f))
                 }
             } finally { local?.close(); session = null }
         }
