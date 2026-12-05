@@ -20,6 +20,9 @@ import java.io.ByteArrayOutputStream
 import java.text.Normalizer
 import java.util.Locale
 import java.util.zip.GZIPInputStream
+import kotlin.math.abs
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /** Limited deterministic grammar. Never speak a partially understood answer. */
 internal object BasicVoiceGrammar {
@@ -83,6 +86,11 @@ internal class BasicVoicePlayer(private val context: Context, private val onStat
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
     private var epoch = 0L
+    private val decode = IntArray(256) { code ->
+        val q = (code - 128).coerceIn(-127, 127)
+        val magnitude = ((256.0.pow(abs(q) / 127.0) - 1) / 255 * 32768).roundToInt()
+        (if (q < 0) -magnitude else magnitude).coerceIn(-32768,32767)
+    }
     fun play(text: String): Boolean {
         stop()
         val clips = BasicVoiceGrammar.clips(text) ?: return false
@@ -94,14 +102,18 @@ internal class BasicVoicePlayer(private val context: Context, private val onStat
                     val buffer = ByteArray(8192)
                     for (clip in clips) {
                         currentCoroutineContext().ensureActive()
-                        context.assets.open("voice_basic/$clip.pcm.gz").use { asset ->
+                        context.assets.open("voice_basic/$clip.ulaw.gz").use { asset ->
                             GZIPInputStream(asset).use { pcm ->
                                 while (true) {
                                     currentCoroutineContext().ensureActive()
                                     val n = pcm.read(buffer)
                                     if (n < 0) break
-                                    require(out.size() + n <= 1_920_000)
-                                    out.write(buffer, 0, n)
+                                    require(out.size() + n * 2 <= 1_920_000)
+                                    repeat(n) { index ->
+                                        val sample = decode[buffer[index].toInt() and 255]
+                                        out.write(sample and 255)
+                                        out.write((sample shr 8) and 255)
+                                    }
                                 }
                             }
                         }

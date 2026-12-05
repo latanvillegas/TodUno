@@ -11,17 +11,17 @@ from generate_basic_voice import clips, MAX_BANK, RATE
 with zipfile.ZipFile(Path(sys.argv[1])) as z:
     prefix = "assets/voice_basic/"
     manifest = json.loads(z.read(prefix+"manifest.json"))
-    assert manifest["sample_rate"] == RATE
-    expected = {name+".pcm.gz" for name in clips}
+    assert manifest["sample_rate"] == RATE and manifest["encoding"] == "mu-law-centered-8"
+    expected = {name+".ulaw.gz" for name in clips}
     assert set(manifest["clips"]) == expected
-    actual = {name[len(prefix):] for name in z.namelist() if name.startswith(prefix) and name.endswith(".pcm.gz")}
+    actual = {name[len(prefix):] for name in z.namelist() if name.startswith(prefix) and name.endswith(".ulaw.gz")}
     assert actual == expected
     total = 0
     for name, digest in manifest["clips"].items():
         data = z.read(prefix+name)
         assert hashlib.sha256(data).hexdigest() == digest
         pcm = gzip.decompress(data)
-        assert 0 < len(pcm) <= RATE*6*2 and len(pcm)%2 == 0
+        assert 0 < len(pcm) <= RATE*6
         total += len(data)
     assert total <= MAX_BANK
     print(f"Verified basic offline speech: {len(expected)} clips, {total} bytes")

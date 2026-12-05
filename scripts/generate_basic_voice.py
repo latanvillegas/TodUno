@@ -3,6 +3,7 @@
 import gzip
 import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import struct
@@ -21,6 +22,7 @@ def key(word):
 clips = {"w_" + key(word): word for word in WORDS.split()}
 for n in list(range(30)) + list(range(30,100,10)) + list(range(100,1000,100)):
     clips[f"n{n}"] = str(n)
+LUT = [round(128 + 127 * math.copysign(math.log1p(255 * abs(x) / 32768) / math.log(256), x)) for x in range(-32768, 32768)]
 def convert(wav_path):
     with wave.open(str(wav_path), "rb") as w:
         assert w.getnchannels() == 1 and w.getsampwidth() == 2
@@ -39,7 +41,7 @@ def convert(wav_path):
         out.append((a*(RATE-frac)+b*frac)//RATE)
     if not out or len(out) > RATE*6:
         raise ValueError("Unexpected voice clip duration")
-    return struct.pack("<" + "h"*len(out), *out)
+    return bytes(LUT[x + 32768] for x in out)
 def main():
     synth = shutil.which("espeak")
     if not synth:
@@ -51,15 +53,15 @@ def main():
             path = Path(tmp)/"clip.wav"
             subprocess.run([synth, "-v", "es-la", "-s", "155", "-w", str(path), phrase], check=True)
             data = gzip.compress(convert(path), compresslevel=9, mtime=0)
-            (OUT / (name+".pcm.gz")).write_bytes(data)
-            manifest[name+".pcm.gz"] = hashlib.sha256(data).hexdigest()
-    for path in OUT.glob("*.pcm.gz"):
+            (OUT / (name+".ulaw.gz")).write_bytes(data)
+            manifest[name+".ulaw.gz"] = hashlib.sha256(data).hexdigest()
+    for path in OUT.glob("*.gz"):
         if path.name not in manifest:
             path.unlink()
     total = sum((OUT/name).stat().st_size for name in manifest)
     if total > MAX_BANK:
         raise ValueError(f"Basic voice exceeds {MAX_BANK}: {total}")
-    (OUT/"manifest.json").write_text(json.dumps({"sample_rate":RATE,"clips":manifest}, sort_keys=True)+"\n", encoding="utf-8")
+    (OUT/"manifest.json").write_text(json.dumps({"sample_rate":RATE,"encoding":"mu-law-centered-8","clips":manifest}, sort_keys=True)+"\n", encoding="utf-8")
     print(f"Basic Spanish speech bank: {len(manifest)} clips, {total} compressed bytes")
 if __name__ == "__main__":
     main()
