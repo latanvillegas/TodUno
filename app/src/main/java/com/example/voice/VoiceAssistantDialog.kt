@@ -338,6 +338,19 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                 FilterChip(selected = showPreferences, onClick = { showPreferences = !showPreferences },
                     label = { Text("Ajustes de voz") }, modifier = Modifier.testTag("voice_preferences"))
                 if (showPreferences) {
+                    Text("Cargar modelos neuronales externos", style = MaterialTheme.typography.titleMedium)
+                    Text(if (hasEngine) "Complemento TodUno Voice Engine instalado."
+                        else "Instala el APK independiente TodUno Voice Engine para cargar modelos desde Descargas. TodUno seguirá siendo ligero.")
+                    Button(onClick = { importModel("WHISPER") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_whisper")) { Text("Cargar modelo Whisper (reconocimiento)") }
+                    Button(onClick = { importModel("SUPERTONIC") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_supertonic")) { Text("Cargar modelo Supertonic 3 (voz)") }
+                    Button(onClick = { importModel("PIPER") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_piper")) { Text("Cargar modelo Piper (voz)") }
+                    TextButton(onClick = {
+                        val intent = if (hasEngine) ExternalVoiceProvider.engineIntent(Intent.ACTION_MAIN)
+                            else Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/latanvillegas/TodUno/actions"))
+                        openExternal(intent, refreshTts = true)
+                    }) { Text(if (hasEngine) "Administrar modelos externos" else "Obtener complemento independiente") }
+                    Text("Modelos ZIP compatibles con ONNX. Los archivos no se copian al APK ni al almacenamiento de TodUno.",
+                        style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Respuestas habladas", Modifier.weight(1f))
                         Switch(checked = spoken, onCheckedChange = {
@@ -364,19 +377,6 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                     }
                     TextButton(onClick = { speak("Hola. Soy el asistente de voz de TodUno.") }) { Text("Probar voz") }
                     TextButton(onClick = { stopAudio() }) { Text("Detener audio") }
-                    Text("Cargar modelos neuronales externos", style = MaterialTheme.typography.titleMedium)
-                    Text(if (hasEngine) "Complemento TodUno Voice Engine instalado."
-                        else "Instala el APK independiente TodUno Voice Engine para cargar modelos desde Descargas. TodUno seguirá siendo ligero.")
-                    Button(onClick = { importModel("WHISPER") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_whisper")) { Text("Cargar modelo Whisper (reconocimiento)") }
-                    Button(onClick = { importModel("SUPERTONIC") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_supertonic")) { Text("Cargar modelo Supertonic 3 (voz)") }
-                    Button(onClick = { importModel("PIPER") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_piper")) { Text("Cargar modelo Piper (voz)") }
-                    TextButton(onClick = {
-                        val intent = if (hasEngine) ExternalVoiceProvider.engineIntent(Intent.ACTION_MAIN)
-                            else Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/latanvillegas/TodUno/actions"))
-                        openExternal(intent, refreshTts = true)
-                    }) { Text(if (hasEngine) "Administrar modelos externos" else "Obtener complemento independiente") }
-                    Text("Modelos ZIP compatibles con ONNX. Los archivos no se copian al APK ni al almacenamiento de TodUno.",
-                        style = MaterialTheme.typography.bodySmall)
                     Text("Reconocimiento externo", style = MaterialTheme.typography.titleMedium)
                     for ((choice, label) in listOf(VoiceProvider.AUTOMATIC to "Automático (FUTO / complemento / Android)",
                         VoiceProvider.FUTO to "FUTO Voice Input", VoiceProvider.ANDROID to "Android local",

@@ -65,9 +65,16 @@ class EngineActivity : ComponentActivity() {
         val pad = (20 * resources.displayMetrics.density).toInt()
         layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad * 3, pad, pad * 2)
+            setPadding(pad, pad, pad, pad)
         }
-        setContentView(ScrollView(this).apply { addView(layout) })
+        setContentView(ScrollView(this).apply {
+            addView(layout)
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+                val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                layout.setPadding(pad + bars.left, pad + bars.top, pad + bars.right, pad + bars.bottom)
+                insets
+            }
+        })
         text("TodUno Voice Engine", 24f)
         status = text(if (recognized) "Pulsa Escuchar para iniciar el reconocimiento offline." else "Selecciona archivos ZIP de modelos compatibles.", 16f)
         summary = text("", 16f)

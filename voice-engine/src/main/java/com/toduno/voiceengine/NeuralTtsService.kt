@@ -35,6 +35,7 @@ class NeuralTtsService : TextToSpeechService() {
     override fun onGetDefaultVoiceNameFor(lang: String?, country: String?, variant: String?): String? =
         if (onIsLanguageAvailable(lang, country, variant) >= 0) "toduno-es" else null
     override fun onStop() { current.get()?.cancel() }
+    override fun onDestroy() { onStop(); super.onDestroy() }
     override fun onSynthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
         if (!installed()) { callback.error(TextToSpeech.ERROR_NOT_INSTALLED_YET); return }
         val job = Job()
@@ -42,6 +43,8 @@ class NeuralTtsService : TextToSpeechService() {
         try {
             val text = request.charSequenceText.toString()
             if (text.isBlank()) { callback.error(); return }
+            // Limit work per synthesis request; do not silently truncate.
+            require(text.length <= TextToSpeech.getMaxSpeechInputLength())
             val chunks = text.chunked(380)
             var started = false
             var rate = 0
@@ -55,7 +58,7 @@ class NeuralTtsService : TextToSpeechService() {
                         started = true
                     }
                     check(rate == pcm.sampleRate)
-                    val limit = callback.maxBufferSize
+                    val limit = callback.maxBufferSize and -2
                     check(limit > 0)
                     var offset = 0
                     while (offset < pcm.bytes.size && job.isActive) {
