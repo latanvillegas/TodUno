@@ -40,6 +40,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/toduno-holiday-venv"
           "$RUNNER_TEMP/toduno-holiday-venv/bin/pip" install --disable-pip-version-check --require-hashes --only-binary=:all: -r tools/holiday_catalog/requirements.txt
           PYTHONTZPATH="" "$RUNNER_TEMP/toduno-holiday-venv/bin/python" tools/holiday_catalog/generate.py app/src/main/assets/toduno_holidays
+      - name: Test lightweight voice verification
+        run: python3 -m unittest discover -s scripts/tests -p test_lightweight_voice.py -v
       - name: Verify release tests and lint without signing or publication
         env:
           TODUNO_CI_UNSIGNED_RELEASE: 'true'
