@@ -234,7 +234,7 @@ internal fun TodUnoSettingsDialog(
                                     "settings_radians") { if (it != state.isRadiansMode) viewModel.toggleRadiansMode() }
                             }
                             SettingsSection("Voz y asistente", MaterialTheme.colorScheme.secondary) {
-                                Text("Consulta la hora, fecha, Luna y cálculos mediante voz o texto. Solo reconocimiento local; respuestas con voces instaladas.",
+                                Text("Asistente ligero para hora, fecha, Luna y cálculos. Reconocimiento local de Android, voz básica integrada y motores externos opcionales.",
                                     style = MaterialTheme.typography.bodySmall)
                                 FilledTonalButton(onClick = { showVoice = true },
                                     modifier = Modifier.fillMaxWidth().testTag("settings_voice_assistant")) { Text("Abrir asistente y ajustes de voz") }

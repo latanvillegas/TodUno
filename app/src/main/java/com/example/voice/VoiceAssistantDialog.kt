@@ -96,6 +96,11 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
     var query by remember { mutableStateOf("") }
     var response by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Procesamiento local. El micrófono solo escucha al pulsarlo.") }
+    var voiceEnabled by remember { mutableStateOf(prefs.getBoolean("voice_enabled", true)) }
+    var basicOnly by remember { mutableStateOf(prefs.getBoolean("basic_voice_only", false)) }
+    var advanced by remember { mutableStateOf(false) }
+    var androidLocal by remember { mutableStateOf(ExternalVoiceProvider.localAvailable(context)) }
+    var preparing by remember { mutableStateOf(false) }
     var spoken by remember { mutableStateOf(prefs.getBoolean("spoken", true)) }
     var voiceName by remember { mutableStateOf(prefs.getString("voice", "").orEmpty()) }
     var speed by remember { mutableStateOf(prefs.getFloat("speed", 1f).coerceIn(.5f, 2f)) }
@@ -124,7 +129,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
         VoiceAudioStore.stopPreview()
     }
     fun speak(text: String) {
-        if (!active) return
+        if (!active || !voiceEnabled) return
         stopAudio()
         session?.speak(text, voiceName, speed, pitch)
     }
@@ -179,6 +184,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                 active = true
                 hasFuto = ExternalVoiceProvider.hasFuto(context)
                 hasEngine = ExternalVoiceProvider.hasEngine(context)
+                androidLocal = ExternalVoiceProvider.localAvailable(context)
                 if (refreshVoiceOnResume) {
                     refreshVoiceOnResume = false
                     controller.refreshTts()
@@ -196,7 +202,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionReady = granted
-        if (!granted) status = "Permiso de micrófono denegado. Abre los permisos de TodUno o utiliza FUTO."
+        if (!granted) { preparing = false; status = "Permiso de micrófono denegado. Puedes seguir consultando por escrito." }
     }
     val externalVoice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         externalPending = false
@@ -232,10 +238,19 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
             submit(it)
         }
     }
+    fun prepareLocal() {
+        if (!active || !voiceEnabled) return
+        preparing = false
+        session?.refreshTts()
+        session?.prepareRecognition(language) { chosen ->
+            language = ExternalVoiceProvider.language(chosen)
+            prefs.edit().putString("recognition_language", language).apply()
+        }
+    }
     LaunchedEffect(active, permissionReady) {
         if (active && permissionReady) {
             permissionReady = false
-            startLocalListening()
+            if (preparing) prepareLocal() else startLocalListening()
         }
     }
     fun openExternal(intent: Intent, refreshTts: Boolean = false) {
@@ -248,12 +263,13 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
         }
     }
     fun startMicrophone() {
-        if (!active || externalPending) return
+        if (!active || !voiceEnabled || externalPending) return
         if (listening) { stopAudio(); status = "Escucha cancelada."; return }
         work?.cancel()
         pending = null
         stopAudio()
-        when (ExternalVoiceProvider.resolve(provider, hasFuto, hasEngine)) {
+        preparing = false
+        when (ExternalVoiceProvider.resolve(provider, hasFuto, androidLocal)) {
             VoiceProvider.TODUNO_ENGINE -> {
                 if (!ExternalVoiceProvider.hasEngine(context)) {
                     status = "Instala TodUno Voice Engine y carga Whisper desde Ajustes de voz."
@@ -291,7 +307,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Asistente de voz TodUno") },
+        title = { Text("Asistente Smart Voice Lite") },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -303,14 +319,14 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                     label = { Text("Pregunta") }, modifier = Modifier.fillMaxWidth().testTag("voice_query"),
                     minLines = 1, maxLines = 3)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { startMicrophone() }, enabled = !externalPending,
+                    Button(onClick = { startMicrophone() }, enabled = voiceEnabled && !externalPending,
                         modifier = Modifier.testTag("voice_microphone")) { Text(if (listening) "Cancelar" else "Escuchar") }
                     Button(onClick = { submit(query) }, enabled = query.isNotBlank(),
                         modifier = Modifier.testTag("voice_submit")) { Text("Consultar") }
                 }
                 if (response.isNotBlank()) {
                     Text(response, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("voice_response"))
-                    TextButton(onClick = { speak(response) }) { Text("Leer respuesta") }
+                    TextButton(onClick = { speak(response) }, enabled = voiceEnabled) { Text("Leer respuesta") }
                 }
                 pending?.let { action ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -338,27 +354,47 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                 FilterChip(selected = showPreferences, onClick = { showPreferences = !showPreferences },
                     label = { Text("Ajustes de voz") }, modifier = Modifier.testTag("voice_preferences"))
                 if (showPreferences) {
-                    Text("Cargar modelos neuronales externos", style = MaterialTheme.typography.titleMedium)
-                    Text(if (hasEngine) "Complemento TodUno Voice Engine instalado."
-                        else "Instala el APK independiente TodUno Voice Engine para cargar modelos desde Descargas. TodUno seguirá siendo ligero.")
-                    TextButton(onClick = { openExternal(Intent(Intent.ACTION_VIEW, Uri.parse(ExternalVoiceProvider.WHISPER_TINY_URL))) },
-                        modifier = Modifier.fillMaxWidth().testTag("voice_download_whisper_tiny")) { Text("Descargar Whisper Tiny · 116 MB (recomendado)") }
-                    TextButton(onClick = { openExternal(Intent(Intent.ACTION_VIEW, Uri.parse(ExternalVoiceProvider.WHISPER_BASE_URL))) },
-                        modifier = Modifier.fillMaxWidth().testTag("voice_download_whisper_base")) { Text("Descargar Whisper Base · 208 MB") }
-                    Button(onClick = { importModel("WHISPER") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_whisper")) { Text("Cargar modelo Whisper (reconocimiento)") }
-                    TextButton(onClick = { openExternal(Intent(Intent.ACTION_VIEW, Uri.parse(ExternalVoiceProvider.SUPERTONIC_URL))) },
-                        modifier = Modifier.fillMaxWidth().testTag("voice_download_supertonic")) { Text("Descargar Supertonic 3 INT8 · 129 MB") }
-                    Button(onClick = { importModel("SUPERTONIC") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_supertonic")) { Text("Cargar modelo Supertonic 3 (voz)") }
-                    TextButton(onClick = { openExternal(Intent(Intent.ACTION_VIEW, Uri.parse(ExternalVoiceProvider.PIPER_GUIDE))) },
-                        modifier = Modifier.fillMaxWidth().testTag("voice_piper_guide")) { Text("Piper: guía de modelos con léxico compatible") }
-                    Button(onClick = { importModel("PIPER") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_piper")) { Text("Cargar modelo Piper (voz)") }
-                    TextButton(onClick = {
-                        val intent = if (hasEngine) ExternalVoiceProvider.engineIntent(Intent.ACTION_MAIN)
-                            else Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/latanvillegas/TodUno/actions"))
-                        openExternal(intent, refreshTts = true)
-                    }) { Text(if (hasEngine) "Administrar modelos externos" else "Obtener complemento independiente") }
-                    Text("Descarga con el navegador y carga el TAR.BZ2 sin descomprimir (Voice Engine 1.0.1 o superior). También admite ZIP preparado; Piper requiere léxico. No se incorporan modelos al APK de TodUno.",
-                        style = MaterialTheme.typography.bodySmall)
+                    Text("Configuración rápida", style = MaterialTheme.typography.titleMedium)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Activar funciones de voz", Modifier.weight(1f))
+                        Switch(checked = voiceEnabled, onCheckedChange = {
+                            voiceEnabled = it
+                            prefs.edit().putBoolean("voice_enabled", it).apply()
+                            if (!it) stopAudio()
+                        }, modifier = Modifier.testTag("voice_enabled"))
+                    }
+                    Text(if (androidLocal) "Micrófono: servicio local de Android disponible"
+                        else "Micrófono: sin servicio local compatible. Consulta por texto o usa un proveedor opcional.",
+                        modifier = Modifier.testTag("voice_microphone_status"))
+                    Text(if (voices.isNotEmpty() && !basicOnly) "Voz: síntesis local de Android disponible"
+                        else "Voz: respaldo básico integrado para hora, fecha, Luna y cálculos sencillos.",
+                        modifier = Modifier.testTag("voice_speech_status"))
+                    Text("Idioma: " + language)
+                    Button(enabled = voiceEnabled && !externalPending, onClick = {
+                        stopAudio()
+                        provider = VoiceProvider.AUTOMATIC
+                        prefs.edit().putString("recognition_provider", provider.name).apply()
+                        if (androidLocal && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                            preparing = true
+                            permission.launch(Manifest.permission.RECORD_AUDIO)
+                        } else prepareLocal()
+                    }, modifier = Modifier.fillMaxWidth().testTag("voice_prepare")) { Text("Preparar asistente") }
+                    Text("Comprueba el idioma local; si falta y Android lo permite, solicita instalarlo. Puede necesitar una descarga del sistema, nunca modelos pesados de TodUno.", style = MaterialTheme.typography.bodySmall)
+                    TextButton(enabled = voiceEnabled && !externalPending, onClick = { startMicrophone() },
+                        modifier = Modifier.testTag("voice_test_microphone")) { Text("Probar micrófono") }
+                    TextButton(enabled = voiceEnabled, onClick = { speak("Hola. Soy el asistente de voz de TodUno.") },
+                        modifier = Modifier.testTag("voice_test_speech")) { Text("Probar voz") }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Usar solo voz básica integrada", Modifier.weight(1f))
+                        Switch(checked = basicOnly, onCheckedChange = {
+                            basicOnly = it
+                            prefs.edit().putBoolean("basic_voice_only", it).apply()
+                            stopAudio()
+                        }, modifier = Modifier.testTag("voice_basic_only"))
+                    }
+                    if (voices.isEmpty()) TextButton(onClick = {
+                        openExternal(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA), refreshTts = true)
+                    }) { Text("Instalar voz española del sistema (opcional)") }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Respuestas habladas", Modifier.weight(1f))
                         Switch(checked = spoken, onCheckedChange = {
@@ -383,10 +419,33 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                             voiceName = voice.name; prefs.edit().putString("voice", voice.name).apply()
                         }, label = { Text("${voice.locale.toLanguageTag()} · ${voice.name}") })
                     }
-                    TextButton(onClick = { speak("Hola. Soy el asistente de voz de TodUno.") }) { Text("Probar voz") }
                     TextButton(onClick = { stopAudio() }) { Text("Detener audio") }
+                    FilterChip(selected = advanced, onClick = { advanced = !advanced },
+                        label = { Text("Opciones avanzadas (opcionales)") }, modifier = Modifier.testTag("voice_advanced"))
+                    if (advanced) {
+                    Text("Cargar modelos neuronales externos", style = MaterialTheme.typography.titleMedium)
+                    Text(if (hasEngine) "Complemento TodUno Voice Engine instalado."
+                        else "Instala el APK independiente TodUno Voice Engine para cargar modelos desde Descargas. TodUno seguirá siendo ligero.")
+                    TextButton(onClick = { openExternal(Intent(Intent.ACTION_VIEW, Uri.parse(ExternalVoiceProvider.WHISPER_TINY_URL))) },
+                        modifier = Modifier.fillMaxWidth().testTag("voice_download_whisper_tiny")) { Text("Descargar Whisper Tiny · 116 MB (recomendado)") }
+                    TextButton(onClick = { openExternal(Intent(Intent.ACTION_VIEW, Uri.parse(ExternalVoiceProvider.WHISPER_BASE_URL))) },
+                        modifier = Modifier.fillMaxWidth().testTag("voice_download_whisper_base")) { Text("Descargar Whisper Base · 208 MB") }
+                    Button(onClick = { importModel("WHISPER") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_whisper")) { Text("Cargar modelo Whisper (reconocimiento)") }
+                    TextButton(onClick = { openExternal(Intent(Intent.ACTION_VIEW, Uri.parse(ExternalVoiceProvider.SUPERTONIC_URL))) },
+                        modifier = Modifier.fillMaxWidth().testTag("voice_download_supertonic")) { Text("Descargar Supertonic 3 INT8 · 129 MB") }
+                    Button(onClick = { importModel("SUPERTONIC") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_supertonic")) { Text("Cargar modelo Supertonic 3 (voz)") }
+                    TextButton(onClick = { openExternal(Intent(Intent.ACTION_VIEW, Uri.parse(ExternalVoiceProvider.PIPER_GUIDE))) },
+                        modifier = Modifier.fillMaxWidth().testTag("voice_piper_guide")) { Text("Piper: guía de modelos con léxico compatible") }
+                    Button(onClick = { importModel("PIPER") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_piper")) { Text("Cargar modelo Piper (voz)") }
+                    TextButton(onClick = {
+                        val intent = if (hasEngine) ExternalVoiceProvider.engineIntent(Intent.ACTION_MAIN)
+                            else Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/latanvillegas/TodUno/actions"))
+                        openExternal(intent, refreshTts = true)
+                    }) { Text(if (hasEngine) "Administrar modelos externos" else "Obtener complemento independiente") }
+                    Text("Descarga con el navegador y carga el TAR.BZ2 sin descomprimir (Voice Engine 1.0.1 o superior). También admite ZIP preparado; Piper requiere léxico. No se incorporan modelos al APK de TodUno.",
+                        style = MaterialTheme.typography.bodySmall)
                     Text("Reconocimiento externo", style = MaterialTheme.typography.titleMedium)
-                    for ((choice, label) in listOf(VoiceProvider.AUTOMATIC to "Automático (FUTO / complemento / Android)",
+                    for ((choice, label) in listOf(VoiceProvider.AUTOMATIC to "Automático (Android primero)",
                         VoiceProvider.FUTO to "FUTO Voice Input", VoiceProvider.ANDROID to "Android local",
                         VoiceProvider.TODUNO_ENGINE to "TodUno Voice Engine (Whisper)")) {
                         FilterChip(selected = provider == choice, onClick = {
@@ -432,6 +491,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                         Text("Ver SherpaTTS externo")
                     }
                     TextButton(onClick = { session?.refreshTts() }) { Text("Actualizar voces instaladas") }
+                    }
                     VoiceAudioPanel(busy = listening || externalPending, onStop = { stopAudio() })
                     Text("Anunciar la hora con TodUno abierto", style = MaterialTheme.typography.titleSmall)
                     for ((minutes, title) in listOf(0 to "Desactivado", 30 to "Cada media hora", 60 to "Cada hora")) {
@@ -443,7 +503,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                     Text("Los anuncios se suspenden al salir de la aplicación o al abrir el asistente.",
                         style = MaterialTheme.typography.bodySmall)
                 }
-                Text("TodUno no incluye modelos ni motores neuronales. El proveedor externo gestiona sus archivos y permisos. No se guardan consultas ni grabaciones en TodUno ni se usa reconocimiento remoto como alternativa automática.",
+                Text("TodUno usa reconocimiento local de Android cuando está disponible y una voz básica integrada de respaldo. Los motores externos son opcionales. No se guardan consultas ni grabaciones ni se activa reconocimiento remoto automáticamente.",
                     style = MaterialTheme.typography.bodySmall)
             }
         },

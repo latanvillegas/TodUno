@@ -50,7 +50,7 @@ internal fun VoiceAnnouncements(state: SeleniaUiState, suspended: Boolean) {
                     delay((next - now).coerceAtLeast(1000))
                     if (kotlin.math.abs(System.currentTimeMillis() - next) > 5000) continue
                     val audio = context.getSystemService(AudioManager::class.java)
-                    if (audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL || !prefs.getBoolean("spoken", true)) continue
+                    if (audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL || (!prefs.getBoolean("spoken", true) || !prefs.getBoolean("voice_enabled", true))) continue
                     val answer = VoiceQueryRouter.answer("hora", latest)
                     val rate = prefs.getFloat("speed", 1f)
                     if (local == null) {
