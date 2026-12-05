@@ -1,0 +1,64 @@
+name: AstroTime 4D experimental APK
+
+on:
+  push:
+    branches: [feature/astrotime-4d]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: astrotime-4d-experimental
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/feature/astrotime-4d'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Prepare SDK
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-36.1/android.jar" || sdkmanager --install 'platforms;android-36.1'
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager --install 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          validate-wrappers: true
+          cache-read-only: true
+          dependency-graph: disabled
+      - name: Build isolated debug APK
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          rm -f debug.keystore
+          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=AstroTime Experimental,O=Local Testing,C=PE' -storetype JKS
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --no-configuration-cache :app:assembleDebug
+      - name: Verify APK identity and signature
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep -F "package: name='com.aistudio.selenialunar.kxmpzq.astrotime4d'"
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          mkdir -p experimental
+          cp "$apk" experimental/TodUno-AstroTime4D-debug.apk
+          cd experimental
+          sha256sum TodUno-AstroTime4D-debug.apk | tee SHA256SUMS.txt
+          git rev-parse HEAD > COMMIT.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TodUno-AstroTime4D-debug
+          path: experimental/
+          retention-days: 7
+          if-no-files-found: error
