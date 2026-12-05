@@ -59,6 +59,7 @@ internal object BasicVoiceGrammar {
             q = "la hora local es $h horas y $m minutos" +
                 when (match.groupValues[3]) { "a" -> " a eme"; "p" -> " pe eme"; else -> "" }
         }
+        if (q.startsWith("el resultado") && q.none { it.isDigit() }) return null
         val tokens = Regex("[+-]?\\d+(?:[.,]\\d+)?|[a-z]+|[^\\s]").findAll(q).map { it.value }.toList()
         val result = mutableListOf<String>()
         for (token in tokens) {

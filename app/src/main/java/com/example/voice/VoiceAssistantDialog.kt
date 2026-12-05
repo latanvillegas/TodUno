@@ -347,12 +347,14 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                         TextButton(onClick = { pending = null; status = "Acción cancelada." }) { Text("Cancelar") }
                     }
                 }
+                FilterChip(selected = showPreferences, onClick = { showPreferences = !showPreferences },
+                    label = { Text("Ajustes de voz") }, modifier = Modifier.testTag("voice_preferences"))
+                if (!showPreferences) {
                 Text("Consultas rápidas", style = MaterialTheme.typography.titleSmall)
                 for (sample in listOf("¿Qué hora es?", "¿Qué fecha es hoy?", "¿En qué fase está la Luna?", "¿Cuándo será luna llena?", "Calcula 12 por 5", "Convierte cinco kilómetros a metros", "Inicia un temporizador de cinco minutos")) {
                     TextButton(onClick = { submit(sample) }) { Text(sample) }
                 }
-                FilterChip(selected = showPreferences, onClick = { showPreferences = !showPreferences },
-                    label = { Text("Ajustes de voz") }, modifier = Modifier.testTag("voice_preferences"))
+                }
                 if (showPreferences) {
                     Text("Configuración rápida", style = MaterialTheme.typography.titleMedium)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -403,10 +405,10 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                             if (!it) stopAudio()
                         }, modifier = Modifier.testTag("voice_spoken"))
                     }
-                    Text("Velocidad: " + String.format(java.util.Locale.US, "%.1f", speed))
+                    Text("Velocidad de voz Android: " + String.format(java.util.Locale.US, "%.1f", speed))
                     Slider(value = speed, onValueChange = { speed = it }, valueRange = .5f..2f,
                         onValueChangeFinished = { prefs.edit().putFloat("speed", speed).apply() })
-                    Text("Tono: " + String.format(java.util.Locale.US, "%.1f", pitch))
+                    Text("Tono de voz Android: " + String.format(java.util.Locale.US, "%.1f", pitch))
                     Slider(value = pitch, onValueChange = { pitch = it }, valueRange = .7f..1.3f,
                         onValueChangeFinished = { prefs.edit().putFloat("pitch", pitch).apply() })
                     Text("Voces españolas locales instaladas", style = MaterialTheme.typography.titleSmall)
@@ -439,9 +441,9 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                     Button(onClick = { importModel("PIPER") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_piper")) { Text("Cargar modelo Piper (voz)") }
                     TextButton(onClick = {
                         val intent = if (hasEngine) ExternalVoiceProvider.engineIntent(Intent.ACTION_MAIN)
-                            else Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/latanvillegas/TodUno/actions"))
+                            else Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/latanvillegas/TodUno/actions/runs/47459565527"))
                         openExternal(intent, refreshTts = true)
-                    }) { Text(if (hasEngine) "Administrar modelos externos" else "Obtener complemento independiente") }
+                    }) { Text(if (hasEngine) "Administrar modelos externos" else "Ver última compilación del complemento") }
                     Text("Descarga con el navegador y carga el TAR.BZ2 sin descomprimir (Voice Engine 1.0.1 o superior). También admite ZIP preparado; Piper requiere léxico. No se incorporan modelos al APK de TodUno.",
                         style = MaterialTheme.typography.bodySmall)
                     Text("Reconocimiento externo", style = MaterialTheme.typography.titleMedium)

@@ -3,6 +3,7 @@ name: Android PR validation
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
@@ -145,3 +146,71 @@ jobs:
           path: app/src/main/assets/toduno_holidays
           if-no-files-found: error
           retention-days: 7
+
+  voice-engine:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' && contains(github.event.pull_request.labels.*.name, 'build-voice-engine') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Prepare SDK
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-36.1/android.jar" || sdkmanager --install 'platforms;android-36.1'
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager --install 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          validate-wrappers: true
+          cache-read-only: true
+          dependency-graph: disabled
+      - name: Provision separate voice engine and notices
+        run: |
+          python3 scripts/provision_voice_runtime.py
+          python3 scripts/collect_voice_native_notices.py
+      - name: Assemble and lint optional voice engine
+        run: |
+          cp .env.example .env
+          chmod +x gradlew
+          ./gradlew --no-daemon --no-configuration-cache -PtodunoVoiceEngine=true :voice-engine:lintRelease :voice-engine:testReleaseUnitTest :voice-engine:assembleRelease
+      - name: Verify and sign independent voice engine
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          apk=voice-engine/build/outputs/apk/release/voice-engine-release-unsigned.apk
+          python3 scripts/verify_release.py --apk "$apk" --expected-package com.toduno.voiceengine --expected-version 1.0.1 --expected-version-code 2 --manifest-only
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.getinfo("assets/licenses/voice-native-notices.txt").file_size > 300000
+              assert "lib/arm64-v8a/libsherpa-onnx-jni.so" in z.namelist()
+              assert not any(n.lower().endswith((".onnx", ".ggml", ".gguf", ".tflite")) for n in z.namelist())
+          PY
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          umask 077
+          export PREVIEW_PASSWORD="$(openssl rand -hex 32)"
+          keytool -genkeypair -keystore "$tmp/voice.p12" -storetype PKCS12 -storepass:env PREVIEW_PASSWORD -alias voice-engine -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=TodUno Voice Engine Test" -noprompt
+          keytool -exportcert -keystore "$tmp/voice.p12" -storepass:env PREVIEW_PASSWORD -alias voice-engine -file "$tmp/voice.der"
+          cert="$(sha256sum "$tmp/voice.der" | cut -d ' ' -f 1)"
+          zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
+          mkdir -p "$RUNNER_TEMP/voice-engine-preview"
+          out="$RUNNER_TEMP/voice-engine-preview/TodUno-Voice-Engine-1.0.1.apk"
+          apksigner sign --ks "$tmp/voice.p12" --ks-key-alias voice-engine --ks-pass env:PREVIEW_PASSWORD --key-pass env:PREVIEW_PASSWORD --v4-signing-enabled false --out "$out" "$tmp/aligned.apk"
+          unset PREVIEW_PASSWORD
+          python3 scripts/verify_release.py --apk "$out" --expected-package com.toduno.voiceengine --expected-version 1.0.1 --expected-version-code 2 --expected-cert "$cert"
+          wc -c "$out"
+      - name: Upload separate optional voice engine
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TodUno-Voice-Engine-1.0.1
+          path: ${{ runner.temp }}/voice-engine-preview/TodUno-Voice-Engine-1.0.1.apk
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
