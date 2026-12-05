@@ -1,6 +1,6 @@
 package com.example.domain
 
-/** Stable persisted names; absent or invalid storage follows the system; explicit legacy modes remain stable. */
+/** Stable stored names; Automatic appearance follows Android's system theme. */
 enum class AppearanceMode {
     DARK, LIGHT, SYSTEM;
 

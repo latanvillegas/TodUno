@@ -34,11 +34,174 @@ jobs:
           validate-wrappers: true
           cache-read-only: true
           dependency-graph: disabled
+      - name: Generate pinned offline country calendar catalog
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/toduno-holiday-venv"
+          "$RUNNER_TEMP/toduno-holiday-venv/bin/pip" install --disable-pip-version-check --require-hashes --only-binary=:all: -r tools/holiday_catalog/requirements.txt
+          PYTHONTZPATH="" "$RUNNER_TEMP/toduno-holiday-venv/bin/python" tools/holiday_catalog/generate.py app/src/main/assets/toduno_holidays
+      - name: Test lightweight voice verification
+        run: python3 -m unittest discover -s scripts/tests -p test_lightweight_voice.py -v
       - name: Verify release tests and lint without signing or publication
         env:
           TODUNO_CI_UNSIGNED_RELEASE: 'true'
+          BRANCH_PREVIEW: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+          TODUNO_CI_PREVIEW: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
         run: |
           set -euo pipefail
           cp .env.example .env
           chmod +x ./gradlew
-          ./gradlew --no-daemon --no-configuration-cache --continue --init-script .github/release-tools/release-only.init.gradle :app:testReleaseUnitTest :app:lintRelease
+          tasks=(:app:testReleaseUnitTest :app:lintRelease)
+          if [[ "$BRANCH_PREVIEW" == "true" ]]; then
+            tasks+=(:app:assembleRelease)
+          fi
+          ./gradlew --no-daemon --no-configuration-cache --continue --init-script .github/release-tools/release-only.init.gradle "${tasks[@]}"
+
+      - name: Verify lightweight preview and absence of bundled voice engines
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          python3 scripts/verify_release.py --apk "$apk" --expected-package com.aistudio.selenialunar.kxmpzq.preview --expected-version "$(python3 scripts/release_identity.py versionName)" --expected-version-code "$(python3 scripts/release_identity.py versionCode)" --manifest-only
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
+          zipalign -c -P 16 -v 4 "$tmp/aligned.apk"
+          python3 scripts/verify_lightweight_voice.py "$apk"
+          echo "External voice architecture: no native voice runtime or model embedded." >> "$GITHUB_STEP_SUMMARY"
+
+      # TEMPORARY preview only. Revert before merging. No production credentials.
+      # Signing requires lightweight APK checks and Release validation.
+      - name: Sign and verify isolated preview APK
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+        env:
+          REVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$apk"
+          test "$(find app/build/outputs/apk/release -type f -name '*.apk' | wc -l)" -eq 1
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          package=com.aistudio.selenialunar.kxmpzq.preview
+          version="$(python3 scripts/release_identity.py versionName)"
+          code="$(python3 scripts/release_identity.py versionCode)"
+          python3 scripts/verify_release.py --apk "$apk" --expected-package "$package" --expected-version "$version" --expected-version-code "$code" --manifest-only
+          if apksigner verify "$apk" > /dev/null 2>&1; then
+            echo "Unexpected pre-signed input"
+            exit 1
+          fi
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          export PREVIEW_PASSWORD="$(openssl rand -hex 32)"
+          keytool -genkeypair -keystore "$tmp/preview.p12" -storetype PKCS12 -storepass:env PREVIEW_PASSWORD -alias toduno-preview -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=TodUno Preview, O=TodUno Test" -noprompt
+          keytool -exportcert -keystore "$tmp/preview.p12" -storepass:env PREVIEW_PASSWORD -alias toduno-preview -file "$tmp/preview.der"
+          expected_cert="$(sha256sum "$tmp/preview.der" | cut -d ' ' -f 1)"
+          test "$expected_cert" != 8388ac50c1cfba89cff8d0df9c08f196e612d91f4836ef425ce5b14138778afe
+          zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
+          mkdir -p "$RUNNER_TEMP/verified-preview"
+          output="$RUNNER_TEMP/verified-preview/TodUno-0.0.4-preview-36.apk"
+          apksigner sign --ks "$tmp/preview.p12" --ks-key-alias toduno-preview --ks-pass env:PREVIEW_PASSWORD --key-pass env:PREVIEW_PASSWORD --v4-signing-enabled false --out "$output" "$tmp/aligned.apk"
+          unset PREVIEW_PASSWORD
+          python3 scripts/verify_release.py --apk "$output" --expected-package "$package" --expected-version "$version" --expected-version-code "$code" --expected-cert "$expected_cert"
+          aapt2 dump badging "$output" > "$tmp/badging.txt"
+          grep -Fx "application-label:'TodUno Preview'" "$tmp/badging.txt"
+          printf 'Isolated preview with ephemeral test signer; not a production update.\nPR head: %s\nBuild commit: %s\n' "$REVIEW_HEAD" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "$output" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'Preview certificate SHA-256: %s\n' "$expected_cert" >> "$GITHUB_STEP_SUMMARY"
+          wc -c "$output"
+      - name: Upload installable preview APK
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TodUno-0.0.4-preview-36
+          path: ${{ runner.temp }}/verified-preview/TodUno-0.0.4-preview-36.apk
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload generated Room v6 schema
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TodUno-Room-v6-schema
+          path: app/schemas/com.example.data.SeleniaDatabase/6.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload reproducible country calendar data
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TodUno-holiday-catalog-2026-2030
+          path: app/src/main/assets/toduno_holidays
+          if-no-files-found: error
+          retention-days: 7
+
+  voice-engine:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Prepare SDK
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-36.1/android.jar" || sdkmanager --install 'platforms;android-36.1'
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager --install 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          validate-wrappers: true
+          cache-read-only: true
+          dependency-graph: disabled
+      - name: Provision separate voice engine and notices
+        run: |
+          python3 scripts/provision_voice_runtime.py
+          python3 scripts/collect_voice_native_notices.py
+      - name: Assemble and lint optional voice engine
+        run: |
+          cp .env.example .env
+          chmod +x gradlew
+          ./gradlew --no-daemon --no-configuration-cache -PtodunoVoiceEngine=true :voice-engine:lintRelease :voice-engine:testReleaseUnitTest :voice-engine:assembleRelease
+      - name: Verify and sign independent voice engine
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          apk=voice-engine/build/outputs/apk/release/voice-engine-release-unsigned.apk
+          python3 scripts/verify_release.py --apk "$apk" --expected-package com.toduno.voiceengine --expected-version 1.0.1 --expected-version-code 2 --manifest-only
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.getinfo("assets/licenses/voice-native-notices.txt").file_size > 300000
+              assert "lib/arm64-v8a/libsherpa-onnx-jni.so" in z.namelist()
+              assert not any(n.lower().endswith((".onnx", ".ggml", ".gguf", ".tflite")) for n in z.namelist())
+          PY
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          umask 077
+          export PREVIEW_PASSWORD="$(openssl rand -hex 32)"
+          keytool -genkeypair -keystore "$tmp/voice.p12" -storetype PKCS12 -storepass:env PREVIEW_PASSWORD -alias voice-engine -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=TodUno Voice Engine Test" -noprompt
+          keytool -exportcert -keystore "$tmp/voice.p12" -storepass:env PREVIEW_PASSWORD -alias voice-engine -file "$tmp/voice.der"
+          cert="$(sha256sum "$tmp/voice.der" | cut -d ' ' -f 1)"
+          zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
+          mkdir -p "$RUNNER_TEMP/voice-engine-preview"
+          out="$RUNNER_TEMP/voice-engine-preview/TodUno-Voice-Engine-1.0.1.apk"
+          apksigner sign --ks "$tmp/voice.p12" --ks-key-alias voice-engine --ks-pass env:PREVIEW_PASSWORD --key-pass env:PREVIEW_PASSWORD --v4-signing-enabled false --out "$out" "$tmp/aligned.apk"
+          unset PREVIEW_PASSWORD
+          python3 scripts/verify_release.py --apk "$out" --expected-package com.toduno.voiceengine --expected-version 1.0.1 --expected-version-code 2 --expected-cert "$cert"
+          wc -c "$out"
+      - name: Upload separate optional voice engine
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TodUno-Voice-Engine-1.0.1
+          path: ${{ runner.temp }}/voice-engine-preview/TodUno-Voice-Engine-1.0.1.apk
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

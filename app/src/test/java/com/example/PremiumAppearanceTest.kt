@@ -7,7 +7,9 @@ import org.junit.Test
 class PremiumAppearanceTest {
     @Test fun resolvesExplicitAndSystemThemes() {
         assertTrue(AppearanceMode.DARK.isDark(false))
+        assertTrue(AppearanceMode.DARK.isDark(true))
         assertFalse(AppearanceMode.LIGHT.isDark(true))
+        assertFalse(AppearanceMode.LIGHT.isDark(false))
         assertTrue(AppearanceMode.SYSTEM.isDark(true))
         assertFalse(AppearanceMode.SYSTEM.isDark(false))
     }

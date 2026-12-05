@@ -1,5 +1,12 @@
 package com.example.ui.components
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.TextButton
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +59,42 @@ internal fun LocalTransferPanel(state: SeleniaUiState, viewModel: SeleniaViewMod
     }
     val jsonSave = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json"), ::write)
     val icsSave = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar"), ::write)
+    val partsSave = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree == null) {
+            busy = false
+        } else {
+            scope.launch {
+                var written = 0
+                try {
+                    val resolver = context.contentResolver
+                    val parent = DocumentsContract.buildDocumentUriUsingTree(
+                        tree, DocumentsContract.getTreeDocumentId(tree))
+                    val group = "TodUno-respaldo-" + java.util.UUID.randomUUID().toString()
+                    val total = viewModel.exportBackupJsonParts { number, json ->
+                        val name = "$group-parte-" + "%04d".format(java.util.Locale.US, number) + ".json"
+                        val file = DocumentsContract.createDocument(resolver, parent, "application/json", name)
+                            ?: error("Sin destino para la parte")
+                        try {
+                            val stream = resolver.openOutputStream(file, "wt") ?: error("Sin destino")
+                            stream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                            written++
+                        } catch (failure: Exception) {
+                            // Only remove the newly-created incomplete file, never previous parts.
+                            runCatching { DocumentsContract.deleteDocument(resolver, file) }
+                            throw failure
+                        }
+                    }
+                    status = "$total archivos JSON guardados. Restaura todas las partes del mismo respaldo, empezando por la parte 0001."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    status = "Respaldo incompleto: $written archivos guardados. Vuelve a exportar todas las partes."
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
     fun read(uri: android.net.Uri?, ics: Boolean) {
         if (uri == null) return
         busy = true
@@ -70,33 +113,45 @@ internal fun LocalTransferPanel(state: SeleniaUiState, viewModel: SeleniaViewMod
     val jsonOpen = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { read(it, false) }
     val icsOpen = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { read(it, true) }
     Column(Modifier.fillMaxWidth().padding(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Respaldo y agenda", style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(enabled = !busy, onClick = {
+        Text("Respaldo y agenda", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        FilledTonalButton(enabled = !busy, onClick = {
             viewModel.exportBackupJson { json ->
                 payload = json
                 busy = true
                 jsonSave.launch("TodUno-respaldo.json")
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Exportar JSON") }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("export_backup_button")) { Text("Exportar JSON") }
+        OutlinedButton(enabled = !busy, onClick = {
+            busy = true
+            try { partsSave.launch(null) } catch (_: Exception) {
+                busy = false
+                status = "No se pudo abrir el selector de carpetas."
+            }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Exportar JSON por partes") }
         OutlinedButton(enabled = !busy, onClick = { jsonOpen.launch(arrayOf("application/json", "text/plain")) },
-            modifier = Modifier.fillMaxWidth()) { Text("Restaurar JSON") }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("import_backup_button")) { Text("Restaurar JSON") }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Text("ICS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
         OutlinedButton(enabled = !busy, onClick = {
             scope.launch {
                 busy = true
                 try {
                     payload = withContext(Dispatchers.Default) {
-                        CalendarIcs.export(state.notesByDate.values.flatten().map { CalendarIcs.Event(it.date, it.title, it.eventStart, it.eventEnd, it.eventZone, it.seriesId) })
+                        CalendarIcs.export(state.notesByDate.values.flatten().map { CalendarIcs.Event(it.date, it.title, it.eventStart, it.eventEnd, it.eventZone, it.seriesId, it.externalUid) })
                     }
                     icsSave.launch("TodUno-agenda.ics")
                 } catch (cancelled: CancellationException) { busy = false; throw cancelled }
                 catch (_: Exception) { busy = false; status = "No se pudo generar la agenda ICS." }
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Exportar agenda ICS") }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Exportar agenda ICS") }
         OutlinedButton(enabled = !busy, onClick = { icsOpen.launch(arrayOf("text/calendar", "text/plain", "application/octet-stream")) },
-            modifier = Modifier.fillMaxWidth()) { Text("Importar agenda ICS") }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Importar agenda ICS") }
         Text("ICS: día completo, horarios UTC/locales y RRULE finitas compatibles. Exporta RRULE cuando la serie se puede reconstruir sin pérdida; en otros casos exporta ocurrencias individuales. No transfiere alertas; usa JSON para conservar también la memoria científica y los temporizadores. Los temporizadores importados quedan pausados.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.let { Text(it) }
-        state.backupStatusMessage?.let { Text(it) }
+        state.backupStatusMessage?.let {
+            Text(it)
+            TextButton(onClick = viewModel::dismissBackupStatusMessage) { Text("Cerrar aviso") }
+        }
     }
 }

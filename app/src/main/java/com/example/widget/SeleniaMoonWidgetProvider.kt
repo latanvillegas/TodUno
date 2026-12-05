@@ -46,10 +46,12 @@ class SeleniaMoonWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        if (appWidgetIds.isEmpty()) return
         val appCtx = context.applicationContext
+        val ids = ownedWidgetIds(appWidgetIds, appWidgetManager.getAppWidgetIds(
+            ComponentName(appCtx, SeleniaMoonWidgetProvider::class.java)))
+        if (ids.isEmpty()) return
         val isNorthern = SeleniaRepository.readWidgetNorthernHemisphere(appCtx)
-        updateWidgetsBatch(appCtx, appWidgetManager, appWidgetIds, isNorthern)
+        updateWidgetsBatch(appCtx, appWidgetManager, ids, isNorthern)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -60,8 +62,12 @@ class SeleniaMoonWidgetProvider : AppWidgetProvider() {
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
         val appCtx = context.applicationContext
-        updateWidgetsBatch(appCtx, appWidgetManager, intArrayOf(appWidgetId),
-            SeleniaRepository.readWidgetNorthernHemisphere(appCtx))
+        val ids = ownedWidgetIds(intArrayOf(appWidgetId), appWidgetManager.getAppWidgetIds(
+            ComponentName(appCtx, SeleniaMoonWidgetProvider::class.java)))
+        if (ids.isNotEmpty()) {
+            updateWidgetsBatch(appCtx, appWidgetManager, ids,
+                SeleniaRepository.readWidgetNorthernHemisphere(appCtx))
+        }
     }
 
     companion object {

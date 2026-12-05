@@ -25,3 +25,5 @@ dependencyResolutionManagement {
 rootProject.name = "TodUno"
 
 include(":app")
+// Optional separately installed application; never a dependency of :app.
+if (providers.gradleProperty("todunoVoiceEngine").orNull == "true") include(":voice-engine")

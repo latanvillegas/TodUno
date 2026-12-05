@@ -44,15 +44,15 @@
 | Estable pública | 0.0.1 · 20001 | [GitHub Releases](https://github.com/latanvillegas/TodUno/releases/tag/v0.0.1) |
 | Foundation | 0.0.2 · 20002 | [APK firmado y verificado en CI](https://github.com/latanvillegas/TodUno/actions/runs/46367685081); aún no publicado |
 | Candidata Cosmic Premium | 0.0.3 · 20003 | [Ejecución CI completada correctamente](https://github.com/latanvillegas/TodUno/actions/runs/46441283939); aún no publicada |
-| Midnight Sapphire AMOLED RGB 3D | 0.0.4 · 20004 | [PR #36](https://github.com/latanvillegas/TodUno/pull/36); identidad preparada en código, reserva privada y CI pendientes |
+| Scientific Instrument Premium | 0.0.4 · 20004 | [PR #38](https://github.com/latanvillegas/TodUno/pull/38); diseño integrado en main; estabilización, reserva privada y CI de la candidata pendientes |
 
 Foundation 0.0.2 integra mejoras de estabilidad, precisión numérica, accesibilidad y gestión de datos. La compilación Release, las pruebas automatizadas, lint y la validación de firma e integridad finalizaron correctamente el 30 de noviembre de 2026. La publicación y las pruebas de actualización en dispositivos físicos son etapas independientes.
 
 ## Cosmic Premium — siguiente iteración
 
-La candidata 0.0.3 mantiene la secuencia 0.0.x y la identidad de TodUno, con diseños adaptables, temas claro, oscuro y automático, la paleta original de la calculadora, Ajustes agrupados, preferencias de animación y respuesta háptica, textura lunar ilustrativa y widget adaptable. La ejecución de CI del commit `8e72492d6832285a83ca524012222e3bbdb20489` concluyó correctamente el 30 de noviembre de 2026. La siguiente candidata 0.0.4 / 20004 incorpora Midnight Sapphire AMOLED RGB 3D, calendario con fases diferenciadas, observatorio y reloj con textura lunar derivada de LROC y relieve visual LOLA. La identidad está preparada en el código del PR; aún no existe un APK de esta versión ni una reserva privada confirmada.
+La candidata 0.0.3 mantiene la secuencia 0.0.x y la identidad de TodUno, con diseños adaptables, temas claro, oscuro y automático, la paleta original de la calculadora, Ajustes agrupados, preferencias de animación y respuesta háptica, textura lunar ilustrativa y widget adaptable. La ejecución de CI del commit `8e72492d6832285a83ca524012222e3bbdb20489` concluyó correctamente el 30 de noviembre de 2026. La siguiente candidata 0.0.4 / 20004 incorpora Scientific Instrument Premium sobre la evolución Midnight Sapphire AMOLED RGB 3D, calendario con fases diferenciadas, observatorio y reloj con textura lunar derivada de LROC y relieve visual LOLA. El diseño del PR #38 está integrado en main. La rama de estabilización añade correcciones de integridad, sin afirmar una compilación Release ni una reserva privada confirmada.
 
-No hay publicación nueva. Las capturas conceptuales no son evidencia de la interfaz instalada. Consulta [contrato visual y pruebas pendientes](docs/COSMIC_REFERENCE_DESIGN.md), [alcance anterior](docs/COSMIC_PREMIUM.md) y [preparación de 0.0.4](docs/RELEASE_0_0_4_PREPARATION.md).
+Consulta el [registro de estabilización](docs/FOUNDATION_INTEGRITY_CHECKPOINT.md). No hay publicación nueva. Las capturas conceptuales no son evidencia de la interfaz instalada. Consulta [contrato visual y pruebas pendientes](docs/COSMIC_REFERENCE_DESIGN.md), [alcance anterior](docs/COSMIC_PREMIUM.md) y [preparación de 0.0.4](docs/RELEASE_0_0_4_PREPARATION.md).
 
 ## Cuatro herramientas. Una experiencia renovada.
 
@@ -94,7 +94,7 @@ No hay publicación nueva. Las capturas conceptuales no son evidencia de la inte
 | Datos y respaldo | Deduplicación transaccional de notas e historial al restaurar JSON, validación de datos y avisos cuando una restauración de preferencias es parcial. |
 | Rendimiento | Cachés astronómicas acotadas, reutilización de mapas de bits del widget y actualizaciones del reloj más localizadas. |
 
-Se conserva el identificador de aplicación, la firma original, el esquema Room v4 y el formato de respaldo JSON v1. Esto mantiene las condiciones de compatibilidad de la actualización; no sustituye una prueba real de instalación sobre 0.0.1.
+Se conserva el identificador de aplicación, la firma original, la base Room v6 candidata con migraciones 3→4→5→6 (pendiente de validación Release) y el formato de respaldo JSON v1. Esto mantiene las condiciones de compatibilidad de la actualización; no sustituye una prueba real de instalación sobre 0.0.1.
 
 **Límites conocidos:** las predicciones astronómicas son estimaciones y no determinan la visibilidad local de eclipses. Android puede diferir alarmas durante Doze. No se afirman mejoras porcentuales de rendimiento o batería sin mediciones físicas. Consulta el [registro de cambios](CHANGELOG.md) y los documentos de [ciencia](docs/STABILITY_SCIENCE.md), [alarmas](docs/STABILITY_ALARMS.md) y [rendimiento](docs/STABILITY_PERFORMANCE.md).
 

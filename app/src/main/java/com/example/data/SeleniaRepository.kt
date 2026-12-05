@@ -1,6 +1,11 @@
 package com.example.data
 
+import com.example.ui.screens.CalculatorExperience
+import com.example.ui.screens.CalculatorExperienceStore
+import com.example.domain.ScientificCalculatorEngine
+
 import com.example.domain.AppearanceMode
+import com.example.domain.AgendaPolicy
 import com.example.notifications.RecurringAlarmStore
 import android.content.Context
 import androidx.compose.runtime.Immutable
@@ -19,6 +24,7 @@ import com.example.ui.CalendarNote
 import com.example.ui.StopwatchLap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -116,7 +122,8 @@ class SeleniaRepository(
                     reminderEnabled = entity.reminderEnabled,
                     reminderHour = entity.reminderHour.coerceIn(0, 23),
                     reminderMinute = entity.reminderMinute.coerceIn(0, 59),
-                    eventStart = entity.eventStart, eventEnd = entity.eventEnd, eventZone = entity.eventZone, seriesId = entity.seriesId
+                    eventStart = entity.eventStart, eventEnd = entity.eventEnd, eventZone = entity.eventZone, seriesId = entity.seriesId,
+                    externalUid = entity.externalUid
                 )
             }.groupBy { it.date.storageKey }
         }
@@ -201,7 +208,7 @@ class SeleniaRepository(
     }
 
     suspend fun createAgendaRepetitions(dates: List<SimpleDate>, title: String, category: String): Int {
-        require(dates.size in 1..366 && title.isNotBlank() && title.length <= 240 && category.length in 1..48)
+        require(dates.size in 1..366 && AgendaPolicy.validTitle(title) && category.length in 1..48)
         val series = java.util.UUID.nameUUIDFromBytes((dates.joinToString(",") { it.storageKey } + "|" + title + "|" + category).toByteArray(Charsets.UTF_8)).toString()
         val rows = dates.map { date ->
             CalendarNoteEntity(dateKey = date.storageKey, year = date.year, month = date.month,
@@ -211,19 +218,22 @@ class SeleniaRepository(
     }
 
     suspend fun importCalendarEvents(events: List<com.example.domain.CalendarIcs.Event>): Int {
-        require(events.size <= 2000)
+        require(events.size <= 2000 && events.all {
+            it.externalUid == null || com.example.domain.CalendarIcs.validExternalUid(it.externalUid)
+        })
         val rows = events.map { event ->
             CalendarNoteEntity(dateKey = event.date.storageKey, year = event.date.year,
                 month = event.date.month, day = event.date.day, title = event.title,
                 category = "Calendario", reminderEnabled = false, eventStart = event.startTime,
-                eventEnd = event.endTime, eventZone = event.zone, seriesId = event.seriesId)
+                eventEnd = event.endTime, eventZone = event.zone, seriesId = event.seriesId,
+                externalUid = event.externalUid)
         }
         return dao.mergeBackupRecords(rows, emptyList()).notesImported
     }
 
     suspend fun changeAgendaSeries(seriesId: String, title: String?): List<CalendarNoteEntity> {
         require(java.util.UUID.fromString(seriesId).toString() == seriesId)
-        require(title == null || (title.isNotBlank() && title.length <= 240))
+        require(title == null || AgendaPolicy.validTitle(title))
         return dao.changeSeries(seriesId, title)
     }
 
@@ -235,7 +245,8 @@ class SeleniaRepository(
         reminderHour: Int = 9,
         reminderMinute: Int = 0
     ): Long {
-        return dao.insertNote(
+        require(AgendaPolicy.validTitle(title.take(240)))
+        return dao.insertManualNoteIfAbsent(
             CalendarNoteEntity(
                 dateKey = date.storageKey,
                 year = date.year,
@@ -258,6 +269,7 @@ class SeleniaRepository(
         reminderHour: Int,
         reminderMinute: Int
     ) {
+        require(AgendaPolicy.validTitle(title.take(240)))
         dao.updateNoteFields(
             noteId = noteId,
             title = title.take(240),
@@ -276,7 +288,7 @@ class SeleniaRepository(
         dao.insertAndPruneHistoryRecord(
             CalculationHistoryEntity(
                 expression = expression.take(256),
-                result = result.take(64),
+                result = result.take(ScientificCalculatorEngine.MAX_EXPRESSION_LENGTH),
                 badgeLabel = badgeLabel?.take(64)
             )
         )
@@ -300,6 +312,7 @@ class SeleniaRepository(
             prefs[Keys.IS_RADIANS_MODE] = defaults.isRadiansMode
             prefs[Keys.LUNAR_ALERTS_ENABLED] = defaults.lunarAlertsEnabled
         }
+        withContext(Dispatchers.IO) { CalculatorExperienceStore.saveChecked(appContext, CalculatorExperience()) }
         syncWidgetHemispherePref(appContext, defaults.isNorthernHemisphere)
     }
 
@@ -387,6 +400,21 @@ class SeleniaRepository(
      * into a portable offline JSON string (Storage Access Framework compatible, 0 permissions).
      */
     suspend fun exportBackupJson(): String = withContext(Dispatchers.IO) {
+        BackupJsonParts.single(buildBackupRoot())
+    }
+
+    /** Streams individually bounded v1 documents from one captured notes snapshot. */
+    suspend fun exportBackupJsonParts(onPart: suspend (Int, String) -> Unit): Int = withContext(Dispatchers.IO) {
+        val root = buildBackupRoot()
+        var number = 0
+        for (payload in BackupJsonParts.split(root)) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            onPart(++number, payload)
+        }
+        number
+    }
+
+    private suspend fun buildBackupRoot(): JSONObject {
         val settings = getPersistedSettingsSnapshot()
         val notes = dao.getAllNotesSnapshot()
         val history = dao.getAllHistorySnapshot()
@@ -396,6 +424,8 @@ class SeleniaRepository(
             put("animationsEnabled", settings.animationsEnabled)
             put("hapticsEnabled", settings.hapticsEnabled)
             put("scientificMemory", settings.scientificMemory)
+            put("calculatorExperience", CalculatorExperienceStore.encode(
+                CalculatorExperienceStore.read(CalculatorExperienceStore.preferences(appContext))))
             put("isNorthernHemisphere", settings.isNorthernHemisphere)
             put("is24HourFormat", settings.is24HourFormat)
             put("isRadiansMode", settings.isRadiansMode)
@@ -422,6 +452,7 @@ class SeleniaRepository(
                     n.eventEnd?.let { put("eventEnd", it) }
                     n.eventZone?.let { put("eventZone", it) }
                     n.seriesId?.let { put("seriesId", it) }
+                    n.externalUid?.let { put("externalUid", it) }
                 }
             )
         }
@@ -440,7 +471,7 @@ class SeleniaRepository(
             )
         }
 
-        JSONObject().apply {
+        return JSONObject().apply {
             put("app", "TodUno")
             put("backupFormatVersion", 1)
             put("exportedAtEpochMs", System.currentTimeMillis())
@@ -449,7 +480,7 @@ class SeleniaRepository(
             put("calculationHistory", historyArray)
             put("recurringAlarms", RecurringAlarmStore.exportBackup(appContext))
             put("parallelTimers", com.example.notifications.ParallelTimerStore.exportBackup(appContext))
-        }.toString(2).replace("\\/", "/")
+        }
     }
 
     /**
@@ -465,6 +496,7 @@ class SeleniaRepository(
         if (importedAlarms != null) RecurringAlarmStore.preflightBackup(appContext, importedAlarms)
         val currentSettings = getPersistedSettingsSnapshot()
         val settingsObj = root.getJSONObject("settings")
+        val importedExperience = settingsObj.optJSONObject("calculatorExperience")?.let(CalculatorExperienceStore::decode)
         var mergedWorldCities = currentSettings.selectedWorldCityIds
 
         val isNorthern = settingsObj.optBoolean("isNorthernHemisphere", currentSettings.isNorthernHemisphere)
@@ -508,7 +540,8 @@ class SeleniaRepository(
                     eventStart = if (obj.has("eventStart")) obj.getString("eventStart") else null,
                     eventEnd = if (obj.has("eventEnd")) obj.getString("eventEnd") else null,
                     eventZone = if (obj.has("eventZone")) obj.getString("eventZone") else null,
-                    seriesId = if (obj.has("seriesId")) obj.getString("seriesId") else null
+                    seriesId = if (obj.has("seriesId")) obj.getString("seriesId") else null,
+                    externalUid = if (obj.has("externalUid")) obj.getString("externalUid") else null
                 )
             )
         }
@@ -563,6 +596,7 @@ class SeleniaRepository(
                     prefs[Keys.TIMER_REMAINING_PAUSED_MS] = timerSec * 1000L
                 }
             }
+            if (importedExperience != null) CalculatorExperienceStore.saveChecked(appContext, importedExperience)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {

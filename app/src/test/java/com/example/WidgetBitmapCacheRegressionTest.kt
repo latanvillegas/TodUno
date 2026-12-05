@@ -36,4 +36,20 @@ class WidgetBitmapCacheRegressionTest {
         assertFalse(south.isRecycled)
         assertFalse(eclipse.isRecycled)
     }
+    @Test
+    fun widgetUpdatesRejectUnregisteredAndRepeatedIds() {
+        assertArrayEquals(intArrayOf(2, 7), com.example.widget.ownedWidgetIds(
+            intArrayOf(2, 999, 2, 7), intArrayOf(7, 2, 4)))
+        assertArrayEquals(intArrayOf(), com.example.widget.ownedWidgetIds(intArrayOf(7), intArrayOf()))
+    }
+
+    @Test
+    fun widgetProvidersAreNotExported() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        for (provider in listOf(SeleniaMoonWidgetProvider::class.java,
+            com.example.widget.TodUnoClockWidgetProvider::class.java)) {
+            val info = context.packageManager.getReceiverInfo(android.content.ComponentName(context, provider), 0)
+            assertFalse(info.exported)
+        }
+    }
 }

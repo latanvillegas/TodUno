@@ -1,6 +1,10 @@
 package com.example.data
 
+import com.example.ui.screens.CalculatorExperienceStore
+import com.example.domain.ScientificCalculatorEngine
+
 import com.example.domain.AppearanceMode
+import com.example.domain.AgendaPolicy
 import com.example.notifications.RecurringAlarmStore
 import java.util.UUID
 import com.example.domain.LunarAstronomer
@@ -64,6 +68,11 @@ internal object BackupImportValidator {
                 require(settings.opt(name) is Boolean) { "Preferencia booleana inválida: $name" }
             }
         }
+        if (settings.has("calculatorExperience")) {
+            val experience = settings.optJSONObject("calculatorExperience")
+                ?: throw IllegalArgumentException("Preferencias de calculadora inválidas")
+            CalculatorExperienceStore.decode(experience)
+        }
         if (settings.has("scientificMemory")) {
             val memory = settings.opt("scientificMemory")
             require(memory is Number && memory.toDouble().isFinite()) { "Memoria científica inválida" }
@@ -97,10 +106,11 @@ internal object BackupImportValidator {
         val notes = requireArray(root, "notes", MAX_NOTES)
         for (i in 0 until notes.length()) {
             val note = requireObject(notes, i)
-            val year = intInRange(note, "year", 1900, 2150)
+            val year = intInRange(note, "year", AgendaPolicy.MIN_YEAR, AgendaPolicy.MAX_YEAR)
             val month = intInRange(note, "month", 1, 12)
             intInRange(note, "day", 1, LunarAstronomer.daysInMonth(year, month))
-            boundedString(note, "title", 1, 240)
+            val title = note.opt("title")
+            require(title is String && AgendaPolicy.validTitle(title)) { "Campo de texto inválido: title" }
             boundedString(note, "category", 1, 48)
             if (note.has("reminderEnabled")) {
                 require(note.opt("reminderEnabled") is Boolean) { "Recordatorio inválido" }
@@ -111,13 +121,19 @@ internal object BackupImportValidator {
             fun optional(key: String): String? = if (note.has(key)) boundedString(note, key, 1, 128) else null
             require(com.example.domain.CalendarIcs.validMetadata(optional("eventStart"), optional("eventEnd"),
                 optional("eventZone"), optional("seriesId"))) { "Horario o serie inválidos" }
+            if (note.has("externalUid")) {
+                val uid = note.opt("externalUid")
+                require(uid is String && com.example.domain.CalendarIcs.validExternalUid(uid)) {
+                    "UID externo inválido"
+                }
+            }
         }
 
         val history = requireArray(root, "calculationHistory", MAX_HISTORY)
         for (i in 0 until history.length()) {
             val row = requireObject(history, i)
             boundedString(row, "expression", 1, 256)
-            boundedString(row, "result", 1, 64)
+            boundedString(row, "result", 1, ScientificCalculatorEngine.MAX_EXPRESSION_LENGTH)
             if (row.has("badgeLabel") && row.opt("badgeLabel") != JSONObject.NULL) {
                 boundedString(row, "badgeLabel", 1, 64)
             }

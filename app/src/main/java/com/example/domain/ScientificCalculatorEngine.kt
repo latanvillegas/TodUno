@@ -103,6 +103,17 @@ object ScientificCalculatorEngine {
         }
     }
 
+    /** Keep the existing scientific evaluator API; decimal-only expressions gain
+     * bounded exact rational evaluation and a DECIMAL128 representation for repeating divisions. */
+    fun evaluateFormatted(rawExpression: String, isRadians: Boolean = false): Result<String> {
+        if (rawExpression.length <= MAX_EXPRESSION_LENGTH) {
+            DecimalCalculatorEngine.evaluateNormalized(normalizeExpression(rawExpression))?.let {
+                return Result.success(it)
+            }
+        }
+        return evaluate(rawExpression, isRadians).map(::formatNumber)
+    }
+
     private fun normalizeExpression(raw: String): String {
         val compact = buildString(raw.length) {
             for (ch in raw) {
