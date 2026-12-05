@@ -341,15 +341,23 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                     Text("Cargar modelos neuronales externos", style = MaterialTheme.typography.titleMedium)
                     Text(if (hasEngine) "Complemento TodUno Voice Engine instalado."
                         else "Instala el APK independiente TodUno Voice Engine para cargar modelos desde Descargas. TodUno seguirá siendo ligero.")
+                    TextButton(onClick = { openExternal(Intent(Intent.ACTION_VIEW, Uri.parse(ExternalVoiceProvider.WHISPER_TINY_URL))) },
+                        modifier = Modifier.fillMaxWidth().testTag("voice_download_whisper_tiny")) { Text("Descargar Whisper Tiny · 116 MB (recomendado)") }
+                    TextButton(onClick = { openExternal(Intent(Intent.ACTION_VIEW, Uri.parse(ExternalVoiceProvider.WHISPER_BASE_URL))) },
+                        modifier = Modifier.fillMaxWidth().testTag("voice_download_whisper_base")) { Text("Descargar Whisper Base · 208 MB") }
                     Button(onClick = { importModel("WHISPER") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_whisper")) { Text("Cargar modelo Whisper (reconocimiento)") }
+                    TextButton(onClick = { openExternal(Intent(Intent.ACTION_VIEW, Uri.parse(ExternalVoiceProvider.SUPERTONIC_URL))) },
+                        modifier = Modifier.fillMaxWidth().testTag("voice_download_supertonic")) { Text("Descargar Supertonic 3 INT8 · 129 MB") }
                     Button(onClick = { importModel("SUPERTONIC") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_supertonic")) { Text("Cargar modelo Supertonic 3 (voz)") }
+                    TextButton(onClick = { openExternal(Intent(Intent.ACTION_VIEW, Uri.parse(ExternalVoiceProvider.PIPER_GUIDE))) },
+                        modifier = Modifier.fillMaxWidth().testTag("voice_piper_guide")) { Text("Piper: guía de modelos con léxico compatible") }
                     Button(onClick = { importModel("PIPER") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_piper")) { Text("Cargar modelo Piper (voz)") }
                     TextButton(onClick = {
                         val intent = if (hasEngine) ExternalVoiceProvider.engineIntent(Intent.ACTION_MAIN)
                             else Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/latanvillegas/TodUno/actions"))
                         openExternal(intent, refreshTts = true)
                     }) { Text(if (hasEngine) "Administrar modelos externos" else "Obtener complemento independiente") }
-                    Text("Modelos ZIP compatibles con ONNX. Los archivos no se copian al APK ni al almacenamiento de TodUno.",
+                    Text("Descarga con el navegador y carga el TAR.BZ2 sin descomprimir (Voice Engine 1.0.1 o superior). También admite ZIP preparado; Piper requiere léxico. No se incorporan modelos al APK de TodUno.",
                         style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Respuestas habladas", Modifier.weight(1f))

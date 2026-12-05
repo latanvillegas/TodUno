@@ -13,6 +13,10 @@ internal object ExternalVoiceProvider {
     const val ENGINE_ACTIVITY = "com.toduno.voiceengine.EngineActivity"
     const val ENGINE_IMPORT = "com.toduno.voiceengine.IMPORT_MODEL"
     const val FUTO_SITE = "https://voiceinput.futo.tech/"
+    const val WHISPER_TINY_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2"
+    const val WHISPER_BASE_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.tar.bz2"
+    const val SUPERTONIC_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2"
+    const val PIPER_GUIDE = "https://k2-fsa.github.io/sherpa/onnx/faqs/update-v1.x-to-v2.x-espeak-ng.html"
     val languages = listOf("es-PE" to "Español (Perú)", "es-ES" to "Español (España)",
         "es-MX" to "Español (México)", "es-US" to "Español (EE. UU.)", "es" to "Español")
 

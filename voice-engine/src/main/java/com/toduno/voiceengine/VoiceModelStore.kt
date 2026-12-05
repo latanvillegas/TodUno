@@ -60,7 +60,7 @@ internal object VoiceModelStore {
             file in setOf("LICENSE", "README", "README.md", "MODEL_CARD", "MODEL_CARD.md")
     }
 
-    suspend fun importZip(context: Context, uri: Uri, kind: NeuralPack): String {
+    suspend fun importArchive(context: Context, uri: Uri, kind: NeuralPack): String {
         val base = File(root(context), kind.folder).apply { mkdirs() }
         val id = UUID.randomUUID().toString()
         val staging = File(base, id).apply { check(mkdir()) }
@@ -70,8 +70,10 @@ internal object VoiceModelStore {
         val paths = HashSet<String>()
         try {
             val input = context.contentResolver.openInputStream(uri) ?: error("No se puede abrir el archivo")
-            input.use { source ->
-                ZipInputStream(source.buffered()).use { zip ->
+            input.buffered().use { source ->
+                if (OfficialModelArchive.isBzip2(source)) {
+                    OfficialModelArchive.extract(source, staging, kind, digest)
+                } else ZipInputStream(source).use { zip ->
                     while (true) {
                         currentCoroutineContext().ensureActive()
                         val entry = zip.nextEntry ?: break

@@ -40,7 +40,7 @@ class EngineActivity : ComponentActivity() {
             job = lifecycleScope.launch {
                 try {
                     val hash = withContext(Dispatchers.IO) {
-                        VoiceModelStore.access.withLock { VoiceModelStore.importZip(applicationContext, uri, requested) }
+                        VoiceModelStore.access.withLock { VoiceModelStore.importArchive(applicationContext, uri, requested) }
                     }
                     if (requested != NeuralPack.WHISPER) prefs.edit().putString("tts_pack", requested.name).apply()
                     status.text = "Modelo cargado: " + hash.take(12)
@@ -76,13 +76,17 @@ class EngineActivity : ComponentActivity() {
             }
         })
         text("TodUno Voice Engine", 24f)
-        status = text(if (recognized) "Pulsa Escuchar para iniciar el reconocimiento offline." else "Selecciona archivos ZIP de modelos compatibles.", 16f)
+        status = text(if (recognized) "Pulsa Escuchar para iniciar el reconocimiento offline." else "Selecciona archivos oficiales TAR.BZ2 o ZIP compatibles.", 16f)
         summary = text("", 16f)
         updateSummary()
         if (recognized) {
             button("Escuchar") { listen() }
             button("Cancelar") { job?.cancel(); setResult(Activity.RESULT_CANCELED); finish() }
         } else {
+            button("Descargar Whisper Tiny (116 MB)") { openDownload("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2") }
+            button("Descargar Whisper Base (208 MB)") { openDownload("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.tar.bz2") }
+            button("Descargar Supertonic 3 (129 MB)") { openDownload("https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2") }
+            text("Después de descargar, selecciona el archivo TAR.BZ2 sin descomprimir. Piper requiere ZIP con léxico compatible.", 14f)
             text("Whisper: encoder y decoder ONNX multilingües, tokens. Supertonic 3: cuatro ONNX INT8, tts.json, unicode_indexer.bin y voice.bin. Piper: ONNX, tokens.txt y lexicon.txt. Solo fuentes confiables.", 14f)
             NeuralPack.entries.forEach { pack ->
                 button("Cargar / reemplazar " + pack.name) { choose(pack) }
@@ -127,10 +131,14 @@ class EngineActivity : ComponentActivity() {
             it.name + ": " + if (VoiceModelStore.selected(this, it) != null) "Instalado" else "Sin modelo"
         } + "\nVoz seleccionada: " + prefs.getString("tts_pack", "SUPERTONIC")
     }
+    private fun openDownload(url: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+        catch (_: Exception) { status.text = "No hay un navegador disponible." }
+    }
     private fun choose(pack: NeuralPack) {
         if (job?.isActive == true) return
         kind = pack
-        picker.launch(arrayOf("application/zip", "application/octet-stream"))
+        picker.launch(arrayOf("application/zip", "application/x-bzip2", "application/x-bzip", "application/x-compressed-tar", "application/octet-stream", "application/x-tar", "*/*"))
     }
     private fun remove(pack: NeuralPack) {
         if (job?.isActive == true) return
