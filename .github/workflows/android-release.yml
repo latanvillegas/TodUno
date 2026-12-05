@@ -67,6 +67,12 @@ jobs:
           warn-only: false
       - name: Test verification tooling
         run: python3 -m unittest discover -s scripts/tests -v
+      - name: Generate pinned offline country calendar catalog
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/toduno-holiday-venv"
+          "$RUNNER_TEMP/toduno-holiday-venv/bin/pip" install --disable-pip-version-check --require-hashes --only-binary=:all: -r tools/holiday_catalog/requirements.txt
+          PYTHONTZPATH="" "$RUNNER_TEMP/toduno-holiday-venv/bin/python" tools/holiday_catalog/generate.py app/src/main/assets/toduno_holidays
       - name: Generate built-in basic Spanish audio
         run: |
           if ! command -v espeak >/dev/null; then

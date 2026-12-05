@@ -224,3 +224,7 @@ La validación automatizada no garantiza la compatibilidad en todos los equipos.
   <strong>TodUno</strong><br />
   <sub>Cuatro herramientas. Una experiencia.</sub>
 </p>
+
+### TodUno 0.0.4 — Release validation
+
+Production identity remains `com.aistudio.selenialunar.kxmpzq`, version `0.0.4` (20004). PR CI generates the offline holiday catalog and basic Spanish voice bank, runs Release unit tests/lint, and verifies the unsigned APK identity, size, native alignment and audio hashes. Production signing remains a separate explicit workflow requiring the reviewed default-branch SHA and protected environment. For local development, generate the calendar with the pinned requirements in `tools/holiday_catalog/` and run `python3 scripts/generate_basic_voice.py` (build-time eSpeak). The optional `voice-engine` module is not linked into the main APK; its source and native notice verification remain available, and its unsigned PR check is opt-in via `build-voice-engine`. No neural model weights are shipped.

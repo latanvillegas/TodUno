@@ -3,7 +3,7 @@ name: Android PR validation
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -52,87 +52,31 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts/tests -p test_lightweight_voice.py -v
           python3 -m unittest discover -s scripts/tests -p test_basic_voice_bank.py -v
-      - name: Verify release tests and lint without signing or publication
+      - name: Verify Release tests lint and unsigned APK
         env:
           TODUNO_CI_UNSIGNED_RELEASE: 'true'
-          BRANCH_PREVIEW: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
-          TODUNO_CI_PREVIEW: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
         run: |
           set -euo pipefail
           cp .env.example .env
           chmod +x ./gradlew
-          tasks=(:app:testReleaseUnitTest :app:lintRelease)
-          if [[ "$BRANCH_PREVIEW" == "true" ]]; then
-            tasks+=(:app:assembleRelease)
-          fi
-          ./gradlew --no-daemon --no-configuration-cache --continue --init-script .github/release-tools/release-only.init.gradle "${tasks[@]}"
-
-      - name: Verify lightweight preview and absence of bundled voice engines
-        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
+          ./gradlew --no-daemon --no-configuration-cache --continue --init-script .github/release-tools/release-only.init.gradle :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+      - name: Verify lightweight production identity and audio assets
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
-          python3 scripts/verify_release.py --apk "$apk" --expected-package com.aistudio.selenialunar.kxmpzq.preview --expected-version "$(python3 scripts/release_identity.py versionName)" --expected-version-code "$(python3 scripts/release_identity.py versionCode)" --manifest-only
+          python3 scripts/verify_release.py --apk "$apk" --expected-package com.aistudio.selenialunar.kxmpzq --expected-version "$(python3 scripts/release_identity.py versionName)" --expected-version-code "$(python3 scripts/release_identity.py versionCode)" --manifest-only
+          if apksigner verify "$apk" >/dev/null 2>&1; then
+            echo "::error::Unexpected signed input in PR validation"
+            exit 1
+          fi
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
           zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
           zipalign -c -P 16 -v 4 "$tmp/aligned.apk"
           python3 scripts/verify_lightweight_voice.py "$apk"
           python3 scripts/verify_basic_voice_bank.py "$apk"
-          echo "External voice architecture: no native voice runtime or model embedded." >> "$GITHUB_STEP_SUMMARY"
-
-      # TEMPORARY preview only. Revert before merging. No production credentials.
-      # Signing requires lightweight APK checks and Release validation.
-      - name: Sign and verify isolated preview APK
-        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
-        env:
-          REVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          umask 077
-          apk=app/build/outputs/apk/release/app-release-unsigned.apk
-          test -s "$apk"
-          test "$(find app/build/outputs/apk/release -type f -name '*.apk' | wc -l)" -eq 1
-          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
-          package=com.aistudio.selenialunar.kxmpzq.preview
-          version="$(python3 scripts/release_identity.py versionName)"
-          code="$(python3 scripts/release_identity.py versionCode)"
-          python3 scripts/verify_release.py --apk "$apk" --expected-package "$package" --expected-version "$version" --expected-version-code "$code" --manifest-only
-          if apksigner verify "$apk" > /dev/null 2>&1; then
-            echo "Unexpected pre-signed input"
-            exit 1
-          fi
-          tmp="$(mktemp -d)"
-          trap 'rm -rf "$tmp"' EXIT
-          export PREVIEW_PASSWORD="$(openssl rand -hex 32)"
-          keytool -genkeypair -keystore "$tmp/preview.p12" -storetype PKCS12 -storepass:env PREVIEW_PASSWORD -alias toduno-preview -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=TodUno Preview, O=TodUno Test" -noprompt
-          keytool -exportcert -keystore "$tmp/preview.p12" -storepass:env PREVIEW_PASSWORD -alias toduno-preview -file "$tmp/preview.der"
-          expected_cert="$(sha256sum "$tmp/preview.der" | cut -d ' ' -f 1)"
-          test "$expected_cert" != 8388ac50c1cfba89cff8d0df9c08f196e612d91f4836ef425ce5b14138778afe
-          zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
-          mkdir -p "$RUNNER_TEMP/verified-preview"
-          output="$RUNNER_TEMP/verified-preview/TodUno-0.0.4-preview-37.apk"
-          apksigner sign --ks "$tmp/preview.p12" --ks-key-alias toduno-preview --ks-pass env:PREVIEW_PASSWORD --key-pass env:PREVIEW_PASSWORD --v4-signing-enabled false --out "$output" "$tmp/aligned.apk"
-          unset PREVIEW_PASSWORD
-          python3 scripts/verify_release.py --apk "$output" --expected-package "$package" --expected-version "$version" --expected-version-code "$code" --expected-cert "$expected_cert"
-          aapt2 dump badging "$output" > "$tmp/badging.txt"
-          grep -Fx "application-label:'TodUno Preview'" "$tmp/badging.txt"
-          printf 'Isolated preview with ephemeral test signer; not a production update.\nPR head: %s\nBuild commit: %s\n' "$REVIEW_HEAD" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-          sha256sum "$output" | tee -a "$GITHUB_STEP_SUMMARY"
-          printf 'Preview certificate SHA-256: %s\n' "$expected_cert" >> "$GITHUB_STEP_SUMMARY"
-          wc -c "$output"
-      - name: Upload installable preview APK
-        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: TodUno-0.0.4-preview-37
-          path: ${{ runner.temp }}/verified-preview/TodUno-0.0.4-preview-37.apk
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
       - name: Upload generated Room v6 schema
-        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: TodUno-Room-v6-schema
@@ -141,7 +85,6 @@ jobs:
           retention-days: 7
 
       - name: Upload reproducible country calendar data
-        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: TodUno-holiday-catalog-2026-2030
@@ -150,7 +93,7 @@ jobs:
           retention-days: 7
 
   voice-engine:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/0.0.4-foundation-integrity' && contains(github.event.pull_request.labels.*.name, 'build-voice-engine') }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'build-voice-engine') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -181,7 +124,7 @@ jobs:
           cp .env.example .env
           chmod +x gradlew
           ./gradlew --no-daemon --no-configuration-cache -PtodunoVoiceEngine=true :voice-engine:lintRelease :voice-engine:testReleaseUnitTest :voice-engine:assembleRelease
-      - name: Verify and sign independent voice engine
+      - name: Validate unsigned companion and packaged notices
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
@@ -196,23 +139,5 @@ jobs:
           PY
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
-          umask 077
-          export PREVIEW_PASSWORD="$(openssl rand -hex 32)"
-          keytool -genkeypair -keystore "$tmp/voice.p12" -storetype PKCS12 -storepass:env PREVIEW_PASSWORD -alias voice-engine -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=TodUno Voice Engine Test" -noprompt
-          keytool -exportcert -keystore "$tmp/voice.p12" -storepass:env PREVIEW_PASSWORD -alias voice-engine -file "$tmp/voice.der"
-          cert="$(sha256sum "$tmp/voice.der" | cut -d ' ' -f 1)"
           zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
-          mkdir -p "$RUNNER_TEMP/voice-engine-preview"
-          out="$RUNNER_TEMP/voice-engine-preview/TodUno-Voice-Engine-1.0.1.apk"
-          apksigner sign --ks "$tmp/voice.p12" --ks-key-alias voice-engine --ks-pass env:PREVIEW_PASSWORD --key-pass env:PREVIEW_PASSWORD --v4-signing-enabled false --out "$out" "$tmp/aligned.apk"
-          unset PREVIEW_PASSWORD
-          python3 scripts/verify_release.py --apk "$out" --expected-package com.toduno.voiceengine --expected-version 1.0.1 --expected-version-code 2 --expected-cert "$cert"
-          wc -c "$out"
-      - name: Upload separate optional voice engine
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: TodUno-Voice-Engine-1.0.1
-          path: ${{ runner.temp }}/voice-engine-preview/TodUno-Voice-Engine-1.0.1.apk
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
+          zipalign -c -P 16 -v 4 "$tmp/aligned.apk"
