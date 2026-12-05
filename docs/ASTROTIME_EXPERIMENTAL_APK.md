@@ -1,5 +1,5 @@
-# APK experimental — AstroTime 4D
+# AstroTime 4D Release Premium experimental
 
-Solo en feature/astrotime-4d. Compilación debug independiente con paquete com.aistudio.selenialunar.kxmpzq.astrotime4d y sufijo de versión -astrotime4d. No reemplaza la aplicación de producción; datos y permisos separados. No usa credenciales de producción, reserva de release ni workflow de firma protegida. No publicar como release.
+Solo en feature/astrotime-4d. Variante Release con R8, reducción de recursos, firma experimental independiente, paquete com.aistudio.selenialunar.kxmpzq.astrotime4d y versión 0.0.4-astrotime4d-premium. Sin compilación Debug ni AAB. La validación reutiliza las pruebas Release, lint, la política de tareas Release-only y el verificador de manifiesto, ZIP/ELF, alineación y firma. No sustituye la APK de producción, no usa credenciales de producción y no publica una release. El término Premium identifica esta candidata experimental y no añade funciones de pago.
 
-Cada ejecución utiliza una clave de prueba efímera: una actualización de una APK experimental previa firmada con otra clave requerirá desinstalar únicamente la edición experimental, con pérdida de sus datos. Artefacto de GitHub Actions: TodUno-AstroTime4D-debug, incluye APK, SHA256SUMS.txt y COMMIT.txt. No fusionar esta configuración experimental en main o dev.
+La clave efímera no permite actualizar una edición experimental firmada con otra clave; puede ser necesaria la desinstalación de esa edición exclusivamente, con pérdida de sus datos. El artefacto de Actions contiene únicamente la APK firmada; SHA-256 y certificado se registran en el log. No fusionar esta configuración en main ni dev.

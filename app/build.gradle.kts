@@ -60,6 +60,8 @@ android {
 
   buildTypes {
     release {
+      applicationIdSuffix = ".astrotime4d"
+      versionNameSuffix = "-astrotime4d-premium"
       isCrunchPngs = false
       isMinifyEnabled = true
       isShrinkResources = true
@@ -78,8 +80,6 @@ android {
       }
     }
     debug {
-      applicationIdSuffix = ".astrotime4d"
-      versionNameSuffix = "-astrotime4d"
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")

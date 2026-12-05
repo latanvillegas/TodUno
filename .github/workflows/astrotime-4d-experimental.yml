@@ -1,4 +1,4 @@
-name: AstroTime 4D experimental APK
+name: AstroTime 4D Release Premium
 
 on:
   push:
@@ -15,7 +15,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/feature/astrotime-4d'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -30,35 +30,44 @@ jobs:
           set -euo pipefail
           test -f "$ANDROID_HOME/platforms/android-36.1/android.jar" || sdkmanager --install 'platforms;android-36.1'
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager --install 'build-tools;36.0.0'
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
         with:
           validate-wrappers: true
           cache-read-only: true
           dependency-graph: disabled
-      - name: Build isolated debug APK
+      - name: Test lint and assemble Release only
+        env:
+          TODUNO_CI_UNSIGNED_RELEASE: 'true'
         run: |
           set -euo pipefail
           cp .env.example .env
-          rm -f debug.keystore
-          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=AstroTime Experimental,O=Local Testing,C=PE' -storetype JKS
           chmod +x ./gradlew
-          ./gradlew --no-daemon --no-configuration-cache :app:assembleDebug
-      - name: Verify APK identity and signature
+          ./gradlew --no-daemon --no-configuration-cache --continue --init-script .github/release-tools/release-only.init.gradle :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+      - name: Sign and verify independent Release Premium APK
         run: |
           set -euo pipefail
-          tools="$ANDROID_HOME/build-tools/36.0.0"
-          apk=app/build/outputs/apk/debug/app-debug.apk
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
           test -s "$apk"
-          "$tools/aapt2" dump badging "$apk" | grep -F "package: name='com.aistudio.selenialunar.kxmpzq.astrotime4d'"
-          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          test "$(find app/build/outputs/apk/release -type f -name '*.apk' | wc -l)" -eq 1
+          export EXPERIMENTAL_PASS="$(openssl rand -hex 24)"
+          keytool -genkeypair -keystore "$tmp/preview.p12" -storetype PKCS12 -storepass:env EXPERIMENTAL_PASS -keypass:env EXPERIMENTAL_PASS -alias preview -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=AstroTime 4D Release Preview,O=Experimental,C=PE'
+          keytool -exportcert -keystore "$tmp/preview.p12" -storepass:env EXPERIMENTAL_PASS -alias preview -file "$tmp/cert.der"
+          cert=$(sha256sum "$tmp/cert.der" | cut -d ' ' -f 1)
+          zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
           mkdir -p experimental
-          cp "$apk" experimental/TodUno-AstroTime4D-debug.apk
-          cd experimental
-          sha256sum TodUno-AstroTime4D-debug.apk | tee SHA256SUMS.txt
-          git rev-parse HEAD > COMMIT.txt
+          out=experimental/TodUno-AstroTime4D-Release-Premium.apk
+          apksigner sign --ks "$tmp/preview.p12" --ks-key-alias preview --ks-pass env:EXPERIMENTAL_PASS --key-pass env:EXPERIMENTAL_PASS --out "$out" "$tmp/aligned.apk"
+          unset EXPERIMENTAL_PASS
+          python3 scripts/verify_release.py --apk "$out" --expected-package com.aistudio.selenialunar.kxmpzq.astrotime4d --expected-version 0.0.4-astrotime4d-premium --expected-version-code 20004 --expected-cert "$cert"
+          rm -f "$out.idsig"
+          sha256sum "$out"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: TodUno-AstroTime4D-debug
-          path: experimental/
+          name: TodUno-AstroTime4D-Release-Premium
+          path: experimental/TodUno-AstroTime4D-Release-Premium.apk
           retention-days: 7
           if-no-files-found: error
