@@ -5,10 +5,13 @@ import android.content.Intent
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 
-internal enum class VoiceProvider { AUTOMATIC, FUTO, ANDROID }
+internal enum class VoiceProvider { AUTOMATIC, FUTO, ANDROID, TODUNO_ENGINE }
 
 internal object ExternalVoiceProvider {
     const val FUTO_PACKAGE = "org.futo.voiceinput"
+    const val ENGINE_PACKAGE = "com.toduno.voiceengine"
+    const val ENGINE_ACTIVITY = "com.toduno.voiceengine.EngineActivity"
+    const val ENGINE_IMPORT = "com.toduno.voiceengine.IMPORT_MODEL"
     const val FUTO_SITE = "https://voiceinput.futo.tech/"
     val languages = listOf("es-PE" to "Español (Perú)", "es-ES" to "Español (España)",
         "es-MX" to "Español (México)", "es-US" to "Español (EE. UU.)", "es" to "Español")
@@ -31,8 +34,16 @@ internal object ExternalVoiceProvider {
         futoIntent("es").resolveActivity(context.packageManager) != null
     }.getOrDefault(false)
 
-    fun resolve(provider: VoiceProvider, hasFuto: Boolean): VoiceProvider = when (provider) {
-        VoiceProvider.AUTOMATIC -> if (hasFuto) VoiceProvider.FUTO else VoiceProvider.ANDROID
+    fun engineIntent(action: String, model: String? = null) = Intent(action)
+        .setClassName(ENGINE_PACKAGE, ENGINE_ACTIVITY)
+        .apply { if (model != null) putExtra("model_kind", model) }
+
+    fun hasEngine(context: Context): Boolean = runCatching {
+        engineIntent(ENGINE_IMPORT).resolveActivity(context.packageManager) != null
+    }.getOrDefault(false)
+
+    fun resolve(provider: VoiceProvider, hasFuto: Boolean, hasEngine: Boolean = false): VoiceProvider = when (provider) {
+        VoiceProvider.AUTOMATIC -> if (hasFuto) VoiceProvider.FUTO else if (hasEngine) VoiceProvider.TODUNO_ENGINE else VoiceProvider.ANDROID
         else -> provider
     }
 

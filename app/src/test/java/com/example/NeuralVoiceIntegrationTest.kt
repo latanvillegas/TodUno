@@ -25,6 +25,8 @@ class NeuralVoiceIntegrationTest {
         assertEquals(VoiceProvider.ANDROID, ExternalVoiceProvider.resolve(VoiceProvider.AUTOMATIC, false))
         assertEquals(VoiceProvider.FUTO, ExternalVoiceProvider.resolve(VoiceProvider.FUTO, false))
         assertEquals(VoiceProvider.ANDROID, ExternalVoiceProvider.resolve(VoiceProvider.ANDROID, true))
+        assertEquals(VoiceProvider.TODUNO_ENGINE, ExternalVoiceProvider.resolve(VoiceProvider.AUTOMATIC, false, true))
+        assertEquals(VoiceProvider.TODUNO_ENGINE, ExternalVoiceProvider.resolve(VoiceProvider.TODUNO_ENGINE, false, false))
         assertEquals("es-ES", ExternalVoiceProvider.language("unsupported"))
         assertTrue(ExternalVoiceProvider.errorMessage(13).contains("modelo"))
     }

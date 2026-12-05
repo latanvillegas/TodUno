@@ -24,8 +24,9 @@ debug.keystore
 *.pfx
 
 # Pinned neural runtime is provisioned, not committed.
-/app/libs/sherpa-onnx-2.0.3.aar
-/app/src/main/assets/licenses/voice-native-notices.txt
+/voice-engine/libs/sherpa-onnx-2.0.3.aar
+/voice-engine/src/main/assets/licenses/voice-native-notices.txt
+/voice-engine/build/
 
 # Local distribution output
 /dist/

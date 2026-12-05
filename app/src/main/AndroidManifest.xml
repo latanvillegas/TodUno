@@ -8,6 +8,7 @@
 
     <queries>
         <package android:name="org.futo.voiceinput" />
+        <package android:name="com.toduno.voiceengine" />
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
         <intent><action android:name="android.speech.tts.engine.INSTALL_TTS_DATA" /></intent>
         <intent><action android:name="com.android.settings.TTS_SETTINGS" /></intent>

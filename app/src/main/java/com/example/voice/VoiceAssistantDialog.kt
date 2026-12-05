@@ -108,6 +108,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
     var provider by remember { mutableStateOf(ExternalVoiceProvider.saved(prefs.getString("recognition_provider", null))) }
     var language by remember { mutableStateOf(ExternalVoiceProvider.language(prefs.getString("recognition_language", null))) }
     var hasFuto by remember { mutableStateOf(ExternalVoiceProvider.hasFuto(context)) }
+    var hasEngine by remember { mutableStateOf(ExternalVoiceProvider.hasEngine(context)) }
     var externalTranscript by remember { mutableStateOf<String?>(null) }
     var permissionReady by remember { mutableStateOf(false) }
     var externalPending by remember { mutableStateOf(false) }
@@ -177,6 +178,7 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
             } else if (event == Lifecycle.Event.ON_RESUME) {
                 active = true
                 hasFuto = ExternalVoiceProvider.hasFuto(context)
+                hasEngine = ExternalVoiceProvider.hasEngine(context)
                 if (refreshVoiceOnResume) {
                     refreshVoiceOnResume = false
                     controller.refreshTts()
@@ -202,7 +204,27 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
             result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()?.take(256)
         else null
         if (!transcript.isNullOrBlank()) externalTranscript = transcript
-        else status = "FUTO no devolvió texto. Comprueba su micrófono, idioma y modelo instalado."
+        else status = "El proveedor no devolvió texto. Comprueba su micrófono, idioma y modelo instalado."
+    }
+    val modelImporter = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val model = result.data?.getStringExtra("model_kind").orEmpty()
+            if (model == "WHISPER") {
+                provider = VoiceProvider.TODUNO_ENGINE
+                prefs.edit().putString("recognition_provider", provider.name).apply()
+                status = "Whisper cargado. Pulsa Escuchar."
+            } else status = "Voz neuronal cargada. Selecciona TodUno Voice Engine como motor TTS en Android."
+            session?.refreshTts()
+        } else status = "Importación cerrada o cancelada. Verifica el estado del complemento."
+    }
+    fun importModel(model: String) {
+        stopAudio()
+        if (!ExternalVoiceProvider.hasEngine(context)) {
+            status = "Instala primero el APK separado TodUno Voice Engine; después vuelve a cargar el modelo."
+            return
+        }
+        try { modelImporter.launch(ExternalVoiceProvider.engineIntent(ExternalVoiceProvider.ENGINE_IMPORT, model)) }
+        catch (_: Exception) { status = "No se pudo abrir el importador del complemento." }
     }
     LaunchedEffect(active, externalTranscript) {
         if (active) externalTranscript?.let {
@@ -231,7 +253,18 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
         work?.cancel()
         pending = null
         stopAudio()
-        when (ExternalVoiceProvider.resolve(provider, hasFuto)) {
+        when (ExternalVoiceProvider.resolve(provider, hasFuto, hasEngine)) {
+            VoiceProvider.TODUNO_ENGINE -> {
+                if (!ExternalVoiceProvider.hasEngine(context)) {
+                    status = "Instala TodUno Voice Engine y carga Whisper desde Ajustes de voz."
+                    showPreferences = true
+                    return
+                }
+                try {
+                    externalPending = true
+                    externalVoice.launch(ExternalVoiceProvider.engineIntent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH))
+                } catch (_: Exception) { externalPending = false; status = "No se pudo abrir TodUno Voice Engine." }
+            }
             VoiceProvider.FUTO -> {
                 if (!ExternalVoiceProvider.hasFuto(context)) {
                     status = "Instala FUTO Voice Input y su modelo de español desde Ajustes de voz."
@@ -331,9 +364,23 @@ internal fun VoiceAssistantDialog(state: SeleniaUiState, viewModel: SeleniaViewM
                     }
                     TextButton(onClick = { speak("Hola. Soy el asistente de voz de TodUno.") }) { Text("Probar voz") }
                     TextButton(onClick = { stopAudio() }) { Text("Detener audio") }
+                    Text("Cargar modelos neuronales externos", style = MaterialTheme.typography.titleMedium)
+                    Text(if (hasEngine) "Complemento TodUno Voice Engine instalado."
+                        else "Instala el APK independiente TodUno Voice Engine para cargar modelos desde Descargas. TodUno seguirá siendo ligero.")
+                    Button(onClick = { importModel("WHISPER") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_whisper")) { Text("Cargar modelo Whisper (reconocimiento)") }
+                    Button(onClick = { importModel("SUPERTONIC") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_supertonic")) { Text("Cargar modelo Supertonic 3 (voz)") }
+                    Button(onClick = { importModel("PIPER") }, modifier = Modifier.fillMaxWidth().testTag("voice_import_piper")) { Text("Cargar modelo Piper (voz)") }
+                    TextButton(onClick = {
+                        val intent = if (hasEngine) ExternalVoiceProvider.engineIntent(Intent.ACTION_MAIN)
+                            else Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/latanvillegas/TodUno/actions"))
+                        openExternal(intent, refreshTts = true)
+                    }) { Text(if (hasEngine) "Administrar modelos externos" else "Obtener complemento independiente") }
+                    Text("Modelos ZIP compatibles con ONNX. Los archivos no se copian al APK ni al almacenamiento de TodUno.",
+                        style = MaterialTheme.typography.bodySmall)
                     Text("Reconocimiento externo", style = MaterialTheme.typography.titleMedium)
-                    for ((choice, label) in listOf(VoiceProvider.AUTOMATIC to "Automático (FUTO si está instalado)",
-                        VoiceProvider.FUTO to "FUTO Voice Input", VoiceProvider.ANDROID to "Android local")) {
+                    for ((choice, label) in listOf(VoiceProvider.AUTOMATIC to "Automático (FUTO / complemento / Android)",
+                        VoiceProvider.FUTO to "FUTO Voice Input", VoiceProvider.ANDROID to "Android local",
+                        VoiceProvider.TODUNO_ENGINE to "TodUno Voice Engine (Whisper)")) {
                         FilterChip(selected = provider == choice, onClick = {
                             stopAudio()
                             provider = choice
