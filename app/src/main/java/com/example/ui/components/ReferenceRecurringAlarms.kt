@@ -1,5 +1,11 @@
 package com.example.ui.components
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.heightIn
 import android.Manifest
 import android.os.Build
 import android.content.Intent
@@ -109,8 +115,8 @@ internal fun ReferenceRecurringAlarms(is24Hour: Boolean) {
     CosmicReferenceCard(Modifier.fillMaxWidth().testTag("reference_recurring_alarms")) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Alarmas", style = MaterialTheme.typography.titleLarge)
-            Text(if (exactAllowed) "Despertador exacto del sistema habilitado. La entrega audible depende de notificaciones, modo No molestar y restricciones del dispositivo."
-                else "Programación aproximada: permite alarmas exactas para avisos a la hora indicada.",
+            Text(if (exactAllowed) "Alarmas exactas · sujetas a notificaciones y No molestar"
+                else "Alarmas aproximadas",
                 style = MaterialTheme.typography.bodySmall)
             if (!exactAllowed && Build.VERSION.SDK_INT >= 31) {
                 TextButton(onClick = {
@@ -152,9 +158,18 @@ internal fun ReferenceRecurringAlarms(is24Hour: Boolean) {
                 val time = if (is24Hour) "%02d:%02d".format(Locale.US, row.hour, row.minute)
                     else "%d:%02d %s".format(Locale.US, (row.hour + 11) % 12 + 1, row.minute,
                         if (row.hour < 12) "a. m." else "p. m.")
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = if (row.enabled) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (row.enabled) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                  Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text(time, style = MaterialTheme.typography.titleMedium)
+                        Text(time, style = MaterialTheme.typography.displayMedium.copy(
+                            fontSize = 36.sp, lineHeight = 42.sp, fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold)
                         Text(when (row.days) {
                             WeeklyAlarmTime.EVERY_DAY -> "Diario"
                             WeeklyAlarmTime.WEEKDAYS -> "Entre semana"
@@ -170,14 +185,18 @@ internal fun ReferenceRecurringAlarms(is24Hour: Boolean) {
                         onCheckedChange = { checked -> perform { RecurringAlarmStore.setEnabled(context, row.id, checked) } },
                         modifier = Modifier.semantics { contentDescription = "Activar alarma $time" })
                 }
-                FlowRowCompat(
-                    edit = { editorId = row.id; editorOpen = true },
-                    delete = { deleteId = row.id },
-                    enabled = !busy
-                )
+                    FlowRowCompat(
+                        edit = { editorId = row.id; editorOpen = true },
+                        delete = { deleteId = row.id },
+                        enabled = !busy
+                    )
+                  }
+                }
             }
-            TextButton(enabled = snapshot.loaded && !busy && snapshot.entries.size < RecurringAlarmStore.MAX_ALARMS,
-                onClick = { editorId = null; editorOpen = true }, modifier = Modifier.testTag("new_recurring_alarm")) {
+            Button(enabled = snapshot.loaded && !busy && snapshot.entries.size < RecurringAlarmStore.MAX_ALARMS,
+                onClick = { editorId = null; editorOpen = true },
+                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).testTag("new_recurring_alarm")) {
                 Text("＋ Nueva alarma")
             }
         }

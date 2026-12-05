@@ -1,7 +1,10 @@
 package com.example
 
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -64,10 +67,11 @@ class UiAccessibilityRegressionTest {
     }
 
     @Test
+    @Config(sdk = [36], qualifiers = "w400dp-h900dp-notnight")
     fun instrumentDepthDoesNotLeakIntoCalculatorInEitherAppearance() {
         host.setContent {
             Column {
-                for (mode in listOf(AppearanceMode.DARK, AppearanceMode.LIGHT)) {
+                for (mode in listOf(AppearanceMode.DARK, AppearanceMode.LIGHT, AppearanceMode.SYSTEM)) {
                     ApplicationTheme(mode = mode) {
                         InstrumentTheme {
                             Text(if (LocalInstrumentDepth.current) "instrument_${mode.name}" else "instrument_missing")
@@ -83,7 +87,7 @@ class UiAccessibilityRegressionTest {
                 }
             }
         }
-        for (mode in listOf(AppearanceMode.DARK, AppearanceMode.LIGHT)) {
+        for (mode in listOf(AppearanceMode.DARK, AppearanceMode.LIGHT, AppearanceMode.SYSTEM)) {
             compose.onNodeWithText("instrument_${mode.name}").assertIsDisplayed()
             compose.onNodeWithText("calculator_${mode.name}").assertIsDisplayed()
         }
@@ -103,6 +107,13 @@ class UiAccessibilityRegressionTest {
         compose.onNodeWithTag("about_version").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Versión ${BuildConfig.VERSION_NAME} (código ${BuildConfig.VERSION_CODE})")
             .assertIsDisplayed()
+        for (tag in listOf("about_source", "about_privacy", "about_credits", "about_nasa", "about_license")) {
+            compose.onNodeWithTag("about_dashboard").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).assertExists()
+        }
+        compose.onNodeWithTag("about_dashboard").performScrollToNode(hasTestTag("about_bottom_spacer"))
+        compose.onNodeWithTag("about_bottom_spacer").assertIsDisplayed()
+        compose.onNodeWithTag("about_final_notice").assertIsDisplayed()
     }
 
     @Test
@@ -139,14 +150,288 @@ class UiAccessibilityRegressionTest {
     }
 
     @Test
-    fun calendarBackupTabKeepsExportAndRestoreAccessible() {
+    fun settingsOwnBackupAndCalendarLinksToIt() {
         val vm = SeleniaViewModel()
         host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
-        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_reference_tab_4"))
-        compose.onNodeWithTag("calendar_reference_tab_4").performScrollTo().performClick().assertIsSelected()
-        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("export_backup_button"))
+        compose.onNodeWithTag("calendar_reference_tab_2").assertDoesNotExist()
+        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_open_data_settings"))
+        compose.onNodeWithTag("calendar_open_data_settings").performScrollTo().performClick()
+        compose.onNodeWithTag("settings_content").performScrollToNode(hasTestTag("export_backup_button"))
         compose.onNodeWithTag("export_backup_button").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("import_backup_button").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun calendarAndMoonShareSelectedDateAcrossNavigation() {
+        val vm = SeleniaViewModel()
+        val date = com.example.domain.SimpleDate(2026, 12, 3)
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("toduno_calendar_ui", android.content.Context.MODE_PRIVATE)
+        prefs.edit().remove("view_mode").commit()
+        try {
+            vm.selectDate(date)
+            host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_open_moon"))
+            compose.onNodeWithTag("calendar_open_moon").performScrollTo().performClick()
+            compose.onNodeWithTag("moon_observatory_list").performScrollToNode(hasTestTag("moon_open_calendar"))
+            compose.onNodeWithTag("moon_open_calendar").performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(date, vm.uiState.value.selectedDate)
+            assertEquals(com.example.ui.AppDestination.CALENDAR, vm.uiState.value.currentDestination)
+            assertEquals("DAY", prefs.getString("view_mode", null))
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_period_next"))
+            compose.onNodeWithTag("calendar_period_next").assertIsDisplayed()
+        } finally { prefs.edit().remove("view_mode").commit() }
+    }
+
+    @Test
+    fun calendarViewSelectorShowsSixModesAndSavesSelection() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("toduno_calendar_ui", android.content.Context.MODE_PRIVATE)
+        prefs.edit().remove("view_mode").commit()
+        val vm = SeleniaViewModel()
+        try {
+            host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+            val expected = listOf("day", "week", "month", "month_and_day", "year", "agenda")
+            for (mode in expected) {
+                compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_view_selector"))
+                compose.onNodeWithTag("calendar_view_selector").performScrollTo().performClick()
+                for (option in expected) compose.onNodeWithTag("calendar_view_$option").assertExists()
+                compose.onNodeWithTag("calendar_view_$mode").performScrollTo().performClick()
+                compose.waitForIdle()
+                assertEquals(mode.uppercase(java.util.Locale.ROOT), prefs.getString("view_mode", null))
+                when (mode) {
+                    "day", "week", "year" -> {
+                        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_period_next"))
+                        compose.onNodeWithTag("calendar_period_next").assertIsDisplayed()
+                    }
+                    "month" -> {
+                        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_open_selected_day"))
+                        compose.onNodeWithTag("calendar_open_selected_day").assertIsDisplayed()
+                    }
+                    "month_and_day" -> {
+                        compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_month_grid"))
+                        compose.onNodeWithTag("calendar_month_grid").assertIsDisplayed()
+                    }
+                    "agenda" -> compose.onNodeWithText("No hay eventos registrados").assertExists()
+                }
+            }
+        } finally {
+            prefs.edit().remove("view_mode").commit()
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w1200dp-h1000dp")
+    fun clockDialAlwaysVisibleDespiteLegacyHiddenPreference() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("toduno_clock_ui", android.content.Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("show_analog", false).commit()
+        try {
+            val vm = SeleniaViewModel()
+            vm.selectWatchDialPreset("SIDEREAL_CYAN")
+            host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+            compose.onNodeWithTag("nav_tab_clock").performClick()
+            compose.onNodeWithTag("world_clock_list").performScrollToNode(hasTestTag("analog_astronomical_clock"))
+            compose.onNodeWithTag("analog_astronomical_clock").assertIsDisplayed()
+            compose.onNodeWithTag("toggle_analog_clock").assertDoesNotExist()
+            compose.onNodeWithTag("watch_dial_preset_row").assertDoesNotExist()
+            compose.onNodeWithTag("toggle_clock_format_chip").performScrollTo().performClick()
+            assertFalse(vm.uiState.value.is24HourFormat)
+            compose.onNodeWithTag("clock_subtab_stopwatch").performClick()
+            compose.onNodeWithTag("clock_subtab_world").performClick()
+            compose.onNodeWithTag("world_clock_list").performScrollToNode(hasTestTag("analog_astronomical_clock"))
+            compose.onNodeWithTag("analog_astronomical_clock").assertIsDisplayed()
+            compose.onNodeWithTag("clock_subtab_astronomy").performClick()
+            compose.onNodeWithTag("clock_astronomy_list").performScrollToNode(hasTestTag("analog_astronomical_clock"))
+            compose.onNodeWithTag("analog_astronomical_clock").assertIsDisplayed()
+            compose.onNodeWithTag("toggle_analog_clock").assertDoesNotExist()
+            compose.onNodeWithTag("watch_dial_preset_row").assertDoesNotExist()
+        } finally { prefs.edit().clear().commit() }
+    }
+
+    @Test
+    fun clockSeparatesAlarmAndAstronomyPages() {
+        val vm = SeleniaViewModel()
+        host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+        compose.onNodeWithTag("nav_tab_clock").performClick()
+        compose.onNodeWithTag("clock_subtab_world").assertIsSelected()
+        compose.onNodeWithTag("clock_subtab_alarm").performClick().assertIsSelected()
+        compose.onNodeWithTag("clock_alarm_list").performScrollToNode(hasTestTag("new_recurring_alarm"))
+        compose.onNodeWithTag("new_recurring_alarm").assertExists()
+        compose.onNodeWithTag("clock_subtab_astronomy").performClick().assertIsSelected()
+        compose.onNodeWithTag("clock_astronomy_list").performScrollToNode(hasTestTag("digital_clock_display"))
+        compose.onNodeWithTag("digital_clock_display").assertIsDisplayed()
+        compose.onNodeWithTag("clock_subtab_stopwatch").performClick().assertIsSelected()
+        compose.onNodeWithTag("stopwatch_content_list").performScrollToNode(hasTestTag("stopwatch_start_pause_button"))
+        compose.onNodeWithTag("stopwatch_start_pause_button").assertIsDisplayed()
+        compose.onNodeWithTag("clock_subtab_timer").performClick().assertIsSelected()
+        compose.onNodeWithTag("timer_content_list").performScrollToNode(hasTestTag("timer_start_pause_button"))
+        compose.onNodeWithTag("timer_start_pause_button").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun countrySelectorSearchPersistsChoiceWithoutChangingOtherPreferences() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("toduno_calendar_ui", android.content.Context.MODE_PRIVATE)
+        val previous = prefs.getString("fest_country", null)
+        val previousHoliday = prefs.getBoolean("fest_holidays", true)
+        prefs.edit().putString("fest_country", "PE").commit()
+        try {
+            host.setContent {
+                ApplicationTheme {
+                    val (options, update) = com.example.ui.components.rememberFestivityOptions()
+                    com.example.ui.components.CalendarCountrySelector(options.countryCode) { code ->
+                        update(options.copy(countryCode = code, countryCatalog = null))
+                    }
+                }
+            }
+            compose.onNodeWithTag("calendar_country_selector").performClick()
+            compose.onNodeWithTag("calendar_country_panel").assertExists()
+            compose.onNodeWithTag("calendar_country_search").performTextReplacement("no-such-country-123")
+            compose.onNodeWithTag("calendar_country_empty").assertExists()
+            compose.onNodeWithTag("calendar_country_search").performTextReplacement("Mexico")
+            compose.onNodeWithTag("calendar_country_MX").performClick()
+            compose.waitForIdle()
+            assertEquals("MX", prefs.getString("fest_country", null))
+            assertEquals(previousHoliday, prefs.getBoolean("fest_holidays", true))
+            compose.onNodeWithTag("calendar_country_panel").assertDoesNotExist()
+            compose.onNodeWithTag("calendar_country_selector").performClick()
+            compose.onNodeWithTag("calendar_country_search").performTextReplacement("España")
+            compose.onNodeWithTag("calendar_country_ES").performClick()
+            compose.waitForIdle()
+            assertEquals("ES", prefs.getString("fest_country", null))
+            compose.onNodeWithTag("calendar_country_panel").assertDoesNotExist()
+            assertEquals(previousHoliday, prefs.getBoolean("fest_holidays", true))
+        } finally {
+            val edit = prefs.edit()
+            if (previous == null) edit.remove("fest_country") else edit.putString("fest_country", previous)
+            edit.commit()
+        }
+    }
+
+    @Test
+    fun calendarKeepsDayNotesEditorInNotesTabOnly() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("toduno_calendar_ui", android.content.Context.MODE_PRIVATE)
+        val previous = prefs.getString("view_mode", null)
+        prefs.edit().putString("view_mode", "MONTH_AND_DAY").commit()
+        val vm = SeleniaViewModel()
+        val selected = com.example.domain.SimpleDate(2026, 12, 4)
+        try {
+            vm.selectDate(selected)
+            host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+            compose.onNodeWithTag("calendar_country_status").assertDoesNotExist()
+            compose.onNodeWithText("Vista del calendario").assertDoesNotExist()
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_selected_date_summary"))
+            compose.onNodeWithTag("calendar_selected_date_summary").assertExists()
+            compose.onNodeWithTag("calendar_notes_day_panel").assertDoesNotExist()
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_reference_tab_1"))
+            compose.onNodeWithTag("calendar_reference_tab_1").performClick()
+            compose.onNodeWithTag("calendar_view_selector").assertDoesNotExist()
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("toggle_add_note_button"))
+            compose.onNodeWithTag("calendar_notes_day_panel").assertExists()
+            compose.onNodeWithTag("toggle_add_note_button").performScrollTo().performClick()
+            compose.onNodeWithTag("calendar_note_input").performScrollTo().assertIsDisplayed()
+            assertEquals(selected, vm.uiState.value.selectedDate)
+            assertEquals("MONTH_AND_DAY", prefs.getString("view_mode", null))
+        } finally {
+            val edit = prefs.edit()
+            if (previous == null) edit.remove("view_mode") else edit.putString("view_mode", previous)
+            edit.commit()
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w800dp-h1200dp")
+    fun wideCalendarAlignsViewSelectorWithTabs() {
+        val vm = SeleniaViewModel()
+        host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+        compose.onNodeWithTag("calendar_header_row").assertExists()
+        val tab = compose.onNodeWithTag("calendar_reference_tab_0").fetchSemanticsNode().boundsInRoot
+        val selector = compose.onNodeWithTag("calendar_view_selector").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(selector.left >= tab.right)
+        org.junit.Assert.assertTrue(kotlin.math.abs(selector.center.y - tab.center.y) <= 8f)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w800dp-h1200dp-notnight")
+    fun navigationRailUsesPureBlackAndIvoryAcrossThemes() = assertNavigationRailThemes(CosmicLightColorScheme.background)
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w800dp-h1200dp-night")
+    fun navigationRailAutomaticFollowsDarkSystem() = assertNavigationRailThemes(Color.Black)
+
+    private fun assertNavigationRailThemes(systemBackground: Color) {
+        val vm = SeleniaViewModel()
+        vm.setAppearanceMode(AppearanceMode.DARK)
+        host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+        fun assertRailColor(expected: Color) {
+            compose.waitForIdle()
+            val node = compose.onNodeWithTag("main_navigation_rail").fetchSemanticsNode()
+            assertEquals(expected, node.config[NavigationRailBackgroundKey])
+        }
+        assertRailColor(Color.Black)
+        compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.LIGHT) }
+        assertRailColor(CosmicLightColorScheme.background)
+        compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.SYSTEM) }
+        assertRailColor(systemBackground)
+        compose.onNodeWithTag("nav_tab_calculator").performClick()
+        assertRailColor(systemBackground)
+        compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.LIGHT) }
+        assertRailColor(CosmicLightColorScheme.background)
+        compose.runOnIdle { vm.setAppearanceMode(AppearanceMode.DARK) }
+        assertRailColor(Color.Black)
+    }
+
+    @Test
+    fun calendarDisplaysLunarAgeInDaysHoursAndMinutes() {
+        val vm = SeleniaViewModel()
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("toduno_calendar_ui", android.content.Context.MODE_PRIVATE)
+        val previous = prefs.getString("view_mode", null)
+        prefs.edit().putString("view_mode", "MONTH_AND_DAY").commit()
+        try {
+            vm.selectDate(com.example.domain.SimpleDate(2026, 12, 4))
+            val expected = com.example.ui.components.formatLunarAge(vm.uiState.value.selectedDayLunarInfo.lunarAgeDays)
+            host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_selected_lunar_age"))
+            compose.onNodeWithTag("calendar_selected_lunar_age").assertTextEquals(expected)
+            org.junit.Assert.assertTrue(Regex("[0-9]+ d [0-9]+ h [0-9]+ min de edad lunar").matches(expected))
+        } finally {
+            val edit = prefs.edit()
+            if (previous == null) edit.remove("view_mode") else edit.putString("view_mode", previous)
+            edit.commit()
+        }
+    }
+
+    @Test
+    fun upcomingPhaseDatesAreOwnedByCalendarNotMoon() {
+        val vm = SeleniaViewModel()
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("toduno_calendar_ui", android.content.Context.MODE_PRIVATE)
+        prefs.edit().remove("view_mode").commit()
+        try {
+            val date = com.example.domain.SimpleDate(2026, 12, 3)
+            vm.selectDate(date)
+            val phases = vm.uiState.value.upcomingMajorPhases
+            assertEquals(4, phases.size)
+            host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+            compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag("calendar_upcoming_phases"))
+            compose.onNodeWithTag("calendar_upcoming_phases").assertExists()
+            for (phase in phases) {
+                compose.onNodeWithTag("calendar_upcoming_phase_" + phase.date.storageKey).assertExists()
+            }
+            val next = phases.last().date
+            compose.onNodeWithTag("calendar_upcoming_phase_" + next.storageKey).performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(next, vm.uiState.value.selectedDate)
+            compose.onNodeWithTag("nav_tab_moon").performClick()
+            compose.onNodeWithTag("calendar_upcoming_phases").assertDoesNotExist()
+            compose.onNodeWithTag("upcoming_phase_" + next.storageKey).assertDoesNotExist()
+            compose.onNodeWithTag("moon_reference_tab_1").performScrollTo().performClick()
+            compose.onNodeWithTag("upcoming_phase_" + next.storageKey).assertDoesNotExist()
+        } finally { prefs.edit().remove("view_mode").commit() }
     }
 
     @Test
@@ -156,6 +441,29 @@ class UiAccessibilityRegressionTest {
         host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
         compose.onNodeWithTag("calendar_screen_list").performScrollToNode(hasTestTag(selectedTag))
         compose.onNodeWithTag(selectedTag).assertIsSelected()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w1200dp-h1000dp")
+    fun premiumCalculatorKeysPreserveArithmeticAndBackspace() {
+        val vm = SeleniaViewModel()
+        host.setContent { ApplicationTheme { SeleniaApp(viewModel = vm) } }
+        compose.onNodeWithTag("nav_tab_calculator").performClick()
+        for (tag in listOf("key_clear", "key_2", "key_plus", "key_4", "key_backspace", "key_3", "key_equals")) {
+            compose.onNodeWithTag("calculator_dashboard").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).performScrollTo().performClick()
+        }
+        compose.runOnIdle { assertEquals("5", vm.uiState.value.liveResultPreview) }
+        compose.onNodeWithTag("calculator_dashboard").performScrollToNode(hasTestTag("calc_result_display"))
+        compose.onNodeWithTag("calc_result_display").performScrollTo().assertTextEquals("= 5")
+        compose.onNodeWithTag("calc_result_display").performClick()
+        compose.runOnIdle { assertEquals("5", vm.uiState.value.liveResultPreview) }
+        // Confirmation must work even when the already-previewed value is unchanged.
+        compose.onNodeWithTag("calculator_dashboard").performScrollToNode(hasTestTag("key_equals"))
+        compose.onNodeWithTag("key_equals").performScrollTo().performClick()
+        compose.onNodeWithTag("calculator_dashboard").performScrollToNode(hasTestTag("calc_result_display"))
+        compose.onNodeWithTag("calc_result_display").performScrollTo().assertTextEquals("= 5")
+        compose.runOnIdle { assertEquals("5", vm.uiState.value.liveResultPreview) }
     }
 
     @Test

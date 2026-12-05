@@ -3,6 +3,18 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <queries>
+        <package android:name="org.futo.voiceinput" />
+        <package android:name="com.toduno.voiceengine" />
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+        <intent><action android:name="android.speech.tts.engine.INSTALL_TTS_DATA" /></intent>
+        <intent><action android:name="com.android.settings.TTS_SETTINGS" /></intent>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+    </queries>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -65,14 +77,14 @@
         </receiver>
 
         <receiver android:name=".widget.TodUnoClockWidgetProvider"
-            android:exported="true" android:label="@string/widget_clock_title">
+            android:exported="false" android:label="@string/widget_clock_title">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/toduno_clock_widget_info" />
         </receiver>
 
         <receiver
             android:name=".widget.SeleniaMoonWidgetProvider"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_moon_title">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

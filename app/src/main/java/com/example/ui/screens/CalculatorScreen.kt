@@ -9,8 +9,7 @@ import com.example.ui.components.mainPanelItem
 import com.example.ui.components.sidePanelItem
 import com.example.ui.theme.CalculatorShellBackground
 import com.example.ui.theme.LocalAppHaptics
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.components.PremiumDashboard
 import com.example.ui.components.PremiumSectionHeader
 import com.example.ui.components.fullWidthItem
@@ -40,7 +39,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AssistChip
@@ -53,6 +51,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import android.content.SharedPreferences
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,7 +65,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -74,6 +74,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.example.domain.ScientificCalculatorEngine
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,59 +85,6 @@ import com.example.domain.CalculationRecord
 import com.example.ui.SeleniaUiState
 import com.example.ui.components.SeleniaVectorIcons
 import kotlinx.coroutines.delay
-
-@Immutable
-private data class CalcKeyStyle(
-    val bgBrush: Brush,
-    val borderBrush: Brush,
-    val contentColor: Color
-)
-
-private val KEY_SHAPE = RoundedCornerShape(16.dp)
-private val DARK_KEY_BORDER_BOTTOM = Color(0xFF0A0F1F).copy(alpha = 0.8f)
-
-private val STYLE_PRIMARY_EQUAL = CalcKeyStyle(
-    bgBrush = Brush.verticalGradient(listOf(Color(0xFFFFD54F), Color(0xFFFFA000))),
-    borderBrush = Brush.verticalGradient(listOf(Color(0xFFFFF8E1).copy(alpha = 0.85f), DARK_KEY_BORDER_BOTTOM)),
-    contentColor = Color(0xFF101626)
-)
-
-private val STYLE_DANGER = CalcKeyStyle(
-    bgBrush = Brush.verticalGradient(listOf(Color(0xFFD32F2F), Color(0xFF8E0000))),
-    borderBrush = Brush.verticalGradient(listOf(Color(0xFFFF8A80).copy(alpha = 0.70f), DARK_KEY_BORDER_BOTTOM)),
-    contentColor = Color(0xFFFFEBEE)
-)
-
-private val STYLE_OPERATOR = CalcKeyStyle(
-    bgBrush = Brush.verticalGradient(listOf(Color(0xFF00ACC1), Color(0xFF006064))),
-    borderBrush = Brush.verticalGradient(listOf(Color(0xFF84FFFF).copy(alpha = 0.70f), DARK_KEY_BORDER_BOTTOM)),
-    contentColor = Color(0xFFE0F7FA)
-)
-
-private val STYLE_SCIENTIFIC = CalcKeyStyle(
-    bgBrush = Brush.verticalGradient(listOf(Color(0xFF39237E), Color(0xFF1F1347))),
-    borderBrush = Brush.verticalGradient(listOf(Color(0xFFB388FF).copy(alpha = 0.60f), DARK_KEY_BORDER_BOTTOM)),
-    contentColor = Color(0xFFEDE7F6)
-)
-
-private val STYLE_STANDARD = CalcKeyStyle(
-    bgBrush = Brush.verticalGradient(listOf(Color(0xFF223052), Color(0xFF141C33))),
-    borderBrush = Brush.verticalGradient(listOf(Color(0xFF4DD0E1).copy(alpha = 0.35f), DARK_KEY_BORDER_BOTTOM)),
-    contentColor = Color(0xFFF4F7FF)
-)
-
-private val STYLE_BACKSPACE = CalcKeyStyle(
-    bgBrush = Brush.verticalGradient(listOf(Color(0xFF283558), Color(0xFF17203A))),
-    borderBrush = Brush.verticalGradient(listOf(Color(0xFF80DEEA).copy(alpha = 0.55f), Color(0xFF10172B))),
-    contentColor = Color(0xFF80DEEA)
-)
-
-private val DISPLAY_BORDER_BRUSH = Brush.linearGradient(
-    listOf(
-        Color(0xFFFFD54F).copy(alpha = 0.85f),
-        Color(0xFF4DD0E1).copy(alpha = 0.75f)
-    )
-)
 
 @Composable
 fun CalculatorScreen(
@@ -153,7 +103,27 @@ fun CalculatorScreen(
     onExpressionChanged: ((String) -> Unit)? = null,
     onMemoryChange: ((Double?) -> Unit)? = null
 ) {
+    val context = LocalContext.current
+    val preferences = remember(context) { CalculatorExperienceStore.preferences(context) }
+    var experience by remember(preferences) { mutableStateOf(CalculatorExperienceStore.read(preferences)) }
+    DisposableEffect(preferences) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            experience = CalculatorExperienceStore.read(preferences)
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        experience = CalculatorExperienceStore.read(preferences)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val sound = rememberCalculatorSound(experience.sound)
     CalculatorTheme {
+      CompositionLocalProvider(
+          LocalCalculatorExperience provides experience,
+          LocalCalculatorExperienceUpdate provides { next ->
+              experience = next
+              CalculatorExperienceStore.save(preferences, next)
+          },
+          LocalCalculatorSound provides sound
+      ) {
         Box(
             modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.TopCenter
@@ -174,6 +144,7 @@ fun CalculatorScreen(
                 onMemoryChange = onMemoryChange
             )
         }
+      }
     }
 }
 
@@ -197,6 +168,9 @@ private fun ScientificCalculatorContent(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val hapticsEnabled = LocalAppHaptics.current
+    val tactileProfile = LocalCalculatorExperience.current.haptics
+    val dark = LocalAppDarkTheme.current
+    val displayBorder = remember(dark) { calculatorDisplayBorder(dark) }
     var copiedFeedback by remember { mutableStateOf(false) }
 
     LaunchedEffect(copiedFeedback) {
@@ -211,7 +185,7 @@ private fun ScientificCalculatorContent(
         if (valueToCopy.isBlank() || valueToCopy == "Error") return
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("TodUno Resultado", valueToCopy))
-        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (hapticsEnabled) performCalculatorHaptic(context, haptic, tactileProfile, CalculatorKeyKind.EQUAL)
         copiedFeedback = true
     }
 
@@ -225,6 +199,43 @@ private fun ScientificCalculatorContent(
     }
     var showMemory by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
+    var resultConfirmation by remember { mutableStateOf(0L) }
+    var editor by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(uiState.expression, TextRange(uiState.expression.length)))
+    }
+    var historyQuery by rememberSaveable { mutableStateOf("") }
+    val historyMatches = remember(uiState.calculationHistory, historyQuery) {
+        filterCalculatorHistory(uiState.calculationHistory, historyQuery)
+    }
+    LaunchedEffect(uiState.expression, editing) {
+        if (editing && editor.text != uiState.expression) {
+            editor = TextFieldValue(uiState.expression, TextRange(
+                editor.selection.start.coerceIn(0, uiState.expression.length),
+                editor.selection.end.coerceIn(0, uiState.expression.length)))
+        }
+    }
+    fun updateEditor(next: TextFieldValue) {
+        if (next.text.length > ScientificCalculatorEngine.MAX_EXPRESSION_LENGTH) return
+        val changed = next.text != editor.text
+        editor = next
+        if (changed) onExpressionChanged?.invoke(next.text)
+    }
+    fun inputToken(token: String) {
+        if (editing && onExpressionChanged != null) updateEditor(insertCalculatorToken(editor, token))
+        else onInputToken(token)
+    }
+    fun deleteToken() {
+        if (editing && onExpressionChanged != null) updateEditor(deleteCalculatorToken(editor))
+        else onBackspace()
+    }
+    fun startEditing(expression: String) {
+        if (onExpressionChanged == null) return
+        editor = TextFieldValue(expression, TextRange(expression.length))
+        editing = true
+        if (expression != uiState.expression) onExpressionChanged(expression)
+    }
+    var showExperience by rememberSaveable { mutableStateOf(false) }
+    if (showExperience) CalculatorExperienceDialog { showExperience = false }
     val evaluated = remember(uiState.expression, uiState.isRadiansMode) {
         com.example.domain.ScientificCalculatorEngine.evaluate(uiState.expression, uiState.isRadiansMode).getOrNull()
     }
@@ -233,7 +244,7 @@ private fun ScientificCalculatorContent(
     PremiumDashboard(tag = "calculator_dashboard", spacing = 12.dp, referencePanels = true) {
         fullWidthItem("calculator_heading") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PremiumSectionHeader(stringResource(R.string.premium_calculator_title), stringResource(R.string.premium_calculator_subtitle))
+                PremiumSectionHeader(stringResource(R.string.premium_calculator_title), "")
                 ReferenceTabs(listOf("Científica", "Astronómica", "Conversor", "Historial", "Programador", "Ecuaciones"), referenceTab,
                     "calculator_reference_tab") { referenceTab = it }
             }
@@ -254,7 +265,7 @@ private fun ScientificCalculatorContent(
                     .fillMaxWidth()
                     .border(
                         width = 1.8.dp,
-                        brush = DISPLAY_BORDER_BRUSH,
+                        brush = displayBorder,
                         shape = MaterialTheme.shapes.large
                     )
             ) {
@@ -285,8 +296,8 @@ private fun ScientificCalculatorContent(
                         )
                     }
                     if (editing && onExpressionChanged != null) {
-                        androidx.compose.material3.OutlinedTextField(value = uiState.expression,
-                            onValueChange = onExpressionChanged, label = { Text("Expresión") },
+                        androidx.compose.material3.OutlinedTextField(value = editor,
+                            onValueChange = { updateEditor(it) }, label = { Text("Expresión") },
                             modifier = Modifier.fillMaxWidth().testTag("calc_expression_editor"))
                     } else Text(
                         text = uiState.expression.ifEmpty { "0" },
@@ -300,23 +311,11 @@ private fun ScientificCalculatorContent(
                             .testTag("calc_expression_display")
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Text(
-                            text = "= ${uiState.liveResultPreview}",
-                            style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.primary,
-                            textAlign = TextAlign.End,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.clickable(role = Role.Button) { copyResultToClipboard() }
-                                .testTag("calc_result_display")
-                        )
-                    }
+                    CosmicExtrudedNumber(
+                        value = uiState.liveResultPreview,
+                        confirmation = resultConfirmation,
+                        onCopy = { copyResultToClipboard() }
+                    )
                 }
             }
             // 2. DEG/RAD, INV, Ans & Copy Quick Action Strip
@@ -328,7 +327,7 @@ private fun ScientificCalculatorContent(
                 FilterChip(
                     selected = uiState.isRadiansMode,
                     onClick = {
-                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (hapticsEnabled) performCalculatorHaptic(context, haptic, tactileProfile, CalculatorKeyKind.OPERATOR)
                         onToggleRadiansMode()
                     },
                     label = {
@@ -342,7 +341,7 @@ private fun ScientificCalculatorContent(
                 FilterChip(
                     selected = isInv,
                     onClick = {
-                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (hapticsEnabled) performCalculatorHaptic(context, haptic, tactileProfile, CalculatorKeyKind.OPERATOR)
                         onToggleInverseTrigMode()
                     },
                     label = {
@@ -355,8 +354,10 @@ private fun ScientificCalculatorContent(
                 )
                 AssistChip(
                     onClick = {
-                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onInsertLastAnswer()
+                        if (hapticsEnabled) performCalculatorHaptic(context, haptic, tactileProfile, CalculatorKeyKind.OPERATOR)
+                        if (editing && onExpressionChanged != null) {
+                            uiState.lastAnswer.takeIf { it.isNotBlank() && it != "Error" }?.let(::inputToken)
+                        } else onInsertLastAnswer()
                     },
                     label = { Text("Ans") },
                     modifier = Modifier.testTag("calc_ans_chip")
@@ -387,14 +388,18 @@ private fun ScientificCalculatorContent(
                 )
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (onExpressionChanged != null) AssistChip(onClick = { editing = !editing },
-                    label = { Text(if (editing) "Cerrar edición" else "Editar expresión") })
+                if (onExpressionChanged != null) AssistChip(onClick = {
+                    if (editing) editing = false else startEditing(uiState.expression)
+                }, label = { Text(if (editing) "Cerrar edición" else "Editar expresión") },
+                    modifier = Modifier.testTag("calc_edit_expression"))
                 AssistChip(onClick = { showMemory = !showMemory }, label = { Text("Memoria") })
+                AssistChip(onClick = { showExperience = true }, label = { Text("Estilo y efectos") },
+                    modifier = Modifier.testTag("calc_experience_settings"))
                 if (showMemory) {
                     AssistChip(onClick = { changeMemory(null) }, label = { Text("MC") })
                     AssistChip(onClick = {
                         val token = "(" + com.example.domain.ScientificCalculatorEngine.formatNumber(memory) + ")"
-                        onInputToken(token)
+                        inputToken(token)
                     }, label = { Text("MR") })
                     AssistChip(enabled = evaluated?.let { (memory + it).isFinite() } == true,
                         onClick = { evaluated?.let { changeMemory(it) } }, label = { Text("M+") })
@@ -413,26 +418,26 @@ private fun ScientificCalculatorContent(
                     val sinLabel = if (isInv) "sin⁻¹" else "sin("
                     val sinToken = if (isInv) "asin(" else "sin("
                     CalcKeyButton(sinLabel, Modifier.weight(1f), isScientific = true, tag = "key_sin") {
-                        onInputToken(sinToken)
+                        inputToken(sinToken)
                     }
 
                     val cosLabel = if (isInv) "cos⁻¹" else "cos("
                     val cosToken = if (isInv) "acos(" else "cos("
                     CalcKeyButton(cosLabel, Modifier.weight(1f), isScientific = true, tag = "key_cos") {
-                        onInputToken(cosToken)
+                        inputToken(cosToken)
                     }
 
                     val tanLabel = if (isInv) "tan⁻¹" else "tan("
                     val tanToken = if (isInv) "atan(" else "tan("
                     CalcKeyButton(tanLabel, Modifier.weight(1f), isScientific = true, tag = "key_tan") {
-                        onInputToken(tanToken)
+                        inputToken(tanToken)
                     }
 
                     CalcKeyButton("√(", Modifier.weight(1f), isScientific = true, tag = "key_sqrt") {
-                        onInputToken("√(")
+                        inputToken("√(")
                     }
                     CalcKeyButton("^", Modifier.weight(1f), isScientific = true, tag = "key_pow") {
-                        onInputToken("^")
+                        inputToken("^")
                     }
                 }
 
@@ -441,26 +446,26 @@ private fun ScientificCalculatorContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CalcKeyButton("(", Modifier.weight(1f), isScientific = true, tag = "key_open_paren") {
-                        onInputToken("(")
+                        inputToken("(")
                     }
                     CalcKeyButton(")", Modifier.weight(1f), isScientific = true, tag = "key_close_paren") {
-                        onInputToken(")")
+                        inputToken(")")
                     }
 
                     val constLabel = if (isInv) "e" else "π"
                     CalcKeyButton(constLabel, Modifier.weight(1f), isScientific = true, tag = "key_pi") {
-                        onInputToken(constLabel)
+                        inputToken(constLabel)
                     }
 
                     val logLabel = if (isInv) "log(" else "ln("
                     CalcKeyButton(logLabel, Modifier.weight(1f), isScientific = true, tag = "key_ln") {
-                        onInputToken(logLabel)
+                        inputToken(logLabel)
                     }
 
                     val postfixLabel = if (isInv) "x!" else "%"
                     val postfixToken = if (isInv) "!" else "%"
                     CalcKeyButton(postfixLabel, Modifier.weight(1f), isScientific = true, tag = "key_percent") {
-                        onInputToken(postfixToken)
+                        inputToken(postfixToken)
                     }
                 }
 
@@ -469,40 +474,27 @@ private fun ScientificCalculatorContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CalcKeyButton("AC", Modifier.weight(1f), isDanger = true, tag = "key_clear") {
+                        editor = TextFieldValue("")
                         onClear()
                     }
-                    Surface(
-                        onClick = {
-                            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onBackspace()
-                        },
-                        shape = KEY_SHAPE,
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 54.dp)
-                            .clip(KEY_SHAPE)
-                            .background(STYLE_BACKSPACE.bgBrush)
-                            .border(
-                                width = 1.dp,
-                                brush = STYLE_BACKSPACE.borderBrush,
-                                shape = KEY_SHAPE
-                            )
-                            .testTag("key_backspace")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = SeleniaVectorIcons.Backspace,
-                                contentDescription = stringResource(R.string.calc_backspace_desc),
-                                tint = STYLE_BACKSPACE.contentColor
-                            )
-                        }
+                    PremiumCalculatorKey(
+                        kind = CalculatorKeyKind.BACKSPACE,
+                        modifier = Modifier.weight(1f),
+                        tag = "key_backspace",
+                        spokenLabel = stringResource(R.string.calc_backspace_desc),
+                        onClick = ::deleteToken
+                    ) { color ->
+                        Icon(
+                            imageVector = SeleniaVectorIcons.Backspace,
+                            contentDescription = null,
+                            tint = color
+                        )
                     }
                     CalcKeyButton("÷", Modifier.weight(1f), isOperator = true, tag = "key_divide") {
-                        onInputToken("÷")
+                        inputToken("÷")
                     }
                     CalcKeyButton("×", Modifier.weight(1f), isOperator = true, tag = "key_multiply") {
-                        onInputToken("×")
+                        inputToken("×")
                     }
                 }
 
@@ -510,11 +502,11 @@ private fun ScientificCalculatorContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    CalcKeyButton("7", Modifier.weight(1f), tag = "key_7") { onInputToken("7") }
-                    CalcKeyButton("8", Modifier.weight(1f), tag = "key_8") { onInputToken("8") }
-                    CalcKeyButton("9", Modifier.weight(1f), tag = "key_9") { onInputToken("9") }
+                    CalcKeyButton("7", Modifier.weight(1f), tag = "key_7") { inputToken("7") }
+                    CalcKeyButton("8", Modifier.weight(1f), tag = "key_8") { inputToken("8") }
+                    CalcKeyButton("9", Modifier.weight(1f), tag = "key_9") { inputToken("9") }
                     CalcKeyButton("−", Modifier.weight(1f), isOperator = true, tag = "key_minus") {
-                        onInputToken("-")
+                        inputToken("-")
                     }
                 }
 
@@ -522,11 +514,11 @@ private fun ScientificCalculatorContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    CalcKeyButton("4", Modifier.weight(1f), tag = "key_4") { onInputToken("4") }
-                    CalcKeyButton("5", Modifier.weight(1f), tag = "key_5") { onInputToken("5") }
-                    CalcKeyButton("6", Modifier.weight(1f), tag = "key_6") { onInputToken("6") }
+                    CalcKeyButton("4", Modifier.weight(1f), tag = "key_4") { inputToken("4") }
+                    CalcKeyButton("5", Modifier.weight(1f), tag = "key_5") { inputToken("5") }
+                    CalcKeyButton("6", Modifier.weight(1f), tag = "key_6") { inputToken("6") }
                     CalcKeyButton("+", Modifier.weight(1f), isOperator = true, tag = "key_plus") {
-                        onInputToken("+")
+                        inputToken("+")
                     }
                 }
 
@@ -534,10 +526,11 @@ private fun ScientificCalculatorContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    CalcKeyButton("1", Modifier.weight(1f), tag = "key_1") { onInputToken("1") }
-                    CalcKeyButton("2", Modifier.weight(1f), tag = "key_2") { onInputToken("2") }
-                    CalcKeyButton("3", Modifier.weight(1f), tag = "key_3") { onInputToken("3") }
+                    CalcKeyButton("1", Modifier.weight(1f), tag = "key_1") { inputToken("1") }
+                    CalcKeyButton("2", Modifier.weight(1f), tag = "key_2") { inputToken("2") }
+                    CalcKeyButton("3", Modifier.weight(1f), tag = "key_3") { inputToken("3") }
                     CalcKeyButton("=", Modifier.weight(1f), isPrimaryEqual = true, tag = "key_equals") {
+                        if (uiState.expression.isNotBlank()) resultConfirmation++
                         onEvaluate(null)
                     }
                 }
@@ -546,9 +539,9 @@ private fun ScientificCalculatorContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    CalcKeyButton("0", Modifier.weight(2f), tag = "key_0") { onInputToken("0") }
-                    CalcKeyButton(".", Modifier.weight(1f), tag = "key_decimal") { onInputToken(".") }
-                    CalcKeyButton("00", Modifier.weight(1f), tag = "key_double_zero") { onInputToken("00") }
+                    CalcKeyButton("0", Modifier.weight(2f), tag = "key_0") { inputToken("0") }
+                    CalcKeyButton(".", Modifier.weight(1f), tag = "key_decimal") { inputToken(".") }
+                    CalcKeyButton("00", Modifier.weight(1f), tag = "key_double_zero") { inputToken("00") }
                 }
             }
           }
@@ -599,20 +592,32 @@ private fun ScientificCalculatorContent(
                         }
                     }
 
+                    if (referenceTab == 3 && uiState.calculationHistory.isNotEmpty()) {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = historyQuery, onValueChange = { historyQuery = it.take(256) },
+                            label = { Text("Buscar expresión o resultado") },
+                            singleLine = true, modifier = Modifier.fillMaxWidth().testTag("calc_history_search")
+                        )
+                        Text("${historyMatches.size} de ${uiState.calculationHistory.size} operaciones",
+                            style = MaterialTheme.typography.labelSmall)
+                    }
                     if (uiState.calculationHistory.isEmpty()) {
                         Text(
                             text = stringResource(R.string.calc_history_empty),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    } else if (referenceTab == 3 && historyMatches.isEmpty()) {
+                        Text("No hay coincidencias", style = MaterialTheme.typography.bodyMedium)
                     } else {
-                        uiState.calculationHistory.take(6).forEach { item ->
+                        val records = if (referenceTab == 3) historyMatches else uiState.calculationHistory.take(6)
+                        records.forEach { item ->
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 shape = MaterialTheme.shapes.small,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable(role = Role.Button) { onUseHistoryItem(item); referenceTab = 0 }
+                                    .clickable(role = Role.Button) { editing = false; onUseHistoryItem(item); referenceTab = 0 }
                                     .testTag("history_item_${item.id}")
                             ) {
                                 Row(
@@ -636,11 +641,25 @@ private fun ScientificCalculatorContent(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    Text(
-                                        text = "= ${item.result}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
+                                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = "= ${item.result}",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (referenceTab == 3) {
+                                            TextButton(onClick = {
+                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                                clipboard?.setPrimaryClip(ClipData.newPlainText("TodUno Resultado", item.result))
+                                            }, modifier = Modifier.testTag("history_copy_${item.id}")) { Text("Copiar") }
+                                            if (onExpressionChanged != null) TextButton(onClick = {
+                                                startEditing(item.expression)
+                                                referenceTab = 0
+                                            }, modifier = Modifier.testTag("history_edit_${item.id}")) { Text("Editar") }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -663,47 +682,27 @@ private fun CalcKeyButton(
     tag: String,
     onClick: () -> Unit
 ) {
-    val style = when {
-        isPrimaryEqual -> STYLE_PRIMARY_EQUAL
-        isDanger -> STYLE_DANGER
-        isOperator -> STYLE_OPERATOR
-        isScientific -> STYLE_SCIENTIFIC
-        else -> STYLE_STANDARD
+    val kind = when {
+        isPrimaryEqual -> CalculatorKeyKind.EQUAL
+        isDanger -> CalculatorKeyKind.DANGER
+        isOperator -> CalculatorKeyKind.OPERATOR
+        isScientific -> CalculatorKeyKind.SCIENTIFIC
+        else -> CalculatorKeyKind.NUMERIC
     }
-
-    val haptic = LocalHapticFeedback.current
-    val hapticsEnabled = LocalAppHaptics.current
-    val height = if (isScientific) 48.dp else 54.dp
-    val spokenLabel = calculatorSpokenLabel(label)
-
-    Surface(
-        onClick = {
-            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onClick()
-        },
-        shape = KEY_SHAPE,
-        color = Color.Transparent,
-        modifier = modifier
-            .heightIn(min = height)
-            .clip(KEY_SHAPE)
-            .background(style.bgBrush)
-            .border(
-                width = 1.dp,
-                brush = style.borderBrush,
-                shape = KEY_SHAPE
-            )
-            .semantics { contentDescription = spokenLabel }
-            .testTag(tag)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                modifier = Modifier.clearAndSetSemantics {},
-                style = if (isScientific) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = style.contentColor
-            )
-        }
+    PremiumCalculatorKey(
+        kind = kind,
+        modifier = modifier,
+        tag = tag,
+        spokenLabel = calculatorSpokenLabel(label),
+        onClick = onClick
+    ) { color ->
+        Text(
+            text = label,
+            modifier = Modifier.clearAndSetSemantics {},
+            style = if (isScientific) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = color
+        )
     }
 }
 

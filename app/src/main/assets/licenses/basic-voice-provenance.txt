@@ -1,0 +1,3 @@
+TodUno Smart Voice Lite — Spanish basic audio clips
+
+Generated from the fixed Spanish vocabulary in scripts/generate_basic_voice.py using the eSpeak command-line synthesizer (es-la), during APK build. Only generated, compressed audio samples are included. No eSpeak executable, shared library, model or voice configuration is distributed in TodUno. Source tool: https://espeak.sourceforge.net/ . eSpeak itself is GPL-licensed; this file records the generation method, not a claim of ownership over the tool.

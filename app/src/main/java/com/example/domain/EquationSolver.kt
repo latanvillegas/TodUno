@@ -1,9 +1,10 @@
 package com.example.domain
 
-import kotlin.math.abs
+import java.math.BigDecimal
+import java.math.MathContext
 import kotlin.math.sqrt
 
-/** Finite real solutions; scaled coefficients avoid avoidable intermediate overflow. */
+/** Finite real solutions; decimal intermediates avoid discriminant overflow and underflow. */
 object EquationSolver {
     sealed interface Result {
         data class Roots(val values: List<Double>) : Result
@@ -31,25 +32,58 @@ object EquationSolver {
         return if (roots.all { it.isFinite() }) Result.Roots(roots) else Result.OutsideRange
     }
 
+    private val quadraticContext = MathContext.DECIMAL128
+    private val two = BigDecimal.valueOf(2L)
+    private val four = BigDecimal.valueOf(4L)
+
+    /** Uses only BigDecimal operations supported on API 24, not BigDecimal.sqrt. */
+    private fun positiveSqrt(value: BigDecimal): BigDecimal {
+        // Normalize into [1, 100) before obtaining the Double seed.
+        val exponent = value.precision() - value.scale() - 1
+        val halfExponent = if (exponent < 0 && exponent % 2 != 0) exponent / 2 - 1 else exponent / 2
+        val normalized = value.scaleByPowerOfTen(-2 * halfExponent)
+        var root = BigDecimal.valueOf(sqrt(normalized.toDouble()))
+        repeat(3) {
+            root = root.add(normalized.divide(root, quadraticContext))
+                .divide(two, quadraticContext)
+        }
+        return root.scaleByPowerOfTen(halfExponent)
+    }
+
+    private fun finiteRoots(vararg roots: BigDecimal): Result {
+        val values = roots.map { root ->
+            val value = root.toDouble()
+            if (!value.isFinite() || (value == 0.0 && root.signum() != 0)) {
+                return Result.OutsideRange
+            }
+            value
+        }.sorted()
+        return Result.Roots(values)
+    }
+
     fun quadratic(a: Double, b: Double, c: Double): Result {
         if (!a.isFinite() || !b.isFinite() || !c.isFinite()) return Result.OutsideRange
-        if (a == 0.0) {
-            if (b == 0.0) return if (c == 0.0) Result.Infinite else Result.None
-            val x = -c / b
-            return if (x.isFinite()) Result.Roots(listOf(x)) else Result.OutsideRange
+        val aa = BigDecimal.valueOf(a)
+        val bb = BigDecimal.valueOf(b)
+        val cc = BigDecimal.valueOf(c)
+        if (aa.signum() == 0) {
+            if (bb.signum() == 0) return if (cc.signum() == 0) Result.Infinite else Result.None
+            return finiteRoots(cc.negate().divide(bb, quadraticContext))
         }
-        val scale = maxOf(abs(a), abs(b), abs(c))
-        val aa = a / scale
-        val bb = b / scale
-        val cc = c / scale
-        if (aa == 0.0 || (b != 0.0 && bb == 0.0) || (c != 0.0 && cc == 0.0)) return Result.OutsideRange
-        val discriminant = bb * bb - 4.0 * aa * cc
-        if (discriminant < 0.0) return Result.None
-        val roots = if (discriminant == 0.0) listOf((-0.5 * bb) / aa) else {
-            val q = -0.5 * (bb + Math.copySign(sqrt(discriminant), bb))
-            if (q == 0.0) return Result.OutsideRange
-            listOf(q / aa, cc / q).sorted()
+        if (cc.signum() == 0) {
+            if (bb.signum() == 0) return finiteRoots(BigDecimal.ZERO)
+            return finiteRoots(BigDecimal.ZERO, bb.negate().divide(aa, quadraticContext))
         }
-        return if (roots.all { it.isFinite() }) Result.Roots(roots) else Result.OutsideRange
+        // Exact sign in the decimal coefficient model used by linearSystem.
+        val discriminant = bb.multiply(bb).subtract(four.multiply(aa).multiply(cc))
+        if (discriminant.signum() < 0) return Result.None
+        if (discriminant.signum() == 0) {
+            return finiteRoots(bb.negate().divide(two.multiply(aa), quadraticContext))
+        }
+        val root = positiveSqrt(discriminant)
+        val signedRoot = if (bb.signum() < 0) root.negate() else root
+        // Stable q formula avoids subtracting nearly equal values.
+        val q = bb.add(signedRoot).negate().divide(two, quadraticContext)
+        return finiteRoots(q.divide(aa, quadraticContext), cc.divide(q, quadraticContext))
     }
 }

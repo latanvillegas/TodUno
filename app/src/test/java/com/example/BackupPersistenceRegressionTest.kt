@@ -219,6 +219,38 @@ class BackupPersistenceRegressionTest {
     }
 
     @Test
+    fun calculatorExperienceAndLongExactResultsSurviveBackupAndReset() = runBlocking {
+        val store = com.example.ui.screens.CalculatorExperienceStore
+        val prefs = store.preferences(context)
+        val previous = store.read(prefs)
+        val selected = com.example.ui.screens.CalculatorExperience(
+            finish = com.example.ui.screens.CalculatorFinish.SAPPHIRE,
+            sound = com.example.ui.screens.CalculatorSound.GLASS,
+            haptics = com.example.ui.screens.CalculatorHaptics.SOFT, tilt = true, lite = false
+        )
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            store.saveChecked(context, selected)
+            val longResult = "9".repeat(120)
+            repo.insertCalculation(longResult, longResult, null)
+            val exported = JSONObject(repo.exportBackupJson())
+            assertEquals(longResult, exported.getJSONArray("calculationHistory").getJSONObject(0).getString("result"))
+            repo.resetGeneralPreferences()
+            assertEquals(com.example.ui.screens.CalculatorExperience(), store.read(prefs))
+            repo.clearCalculations()
+            repo.importBackupJson(exported.toString())
+            assertEquals(selected, store.read(prefs))
+            assertEquals(longResult, db.seleniaDao().getAllHistorySnapshot().single().result)
+            repo.importBackupJson(backup())
+            assertEquals(selected, store.read(prefs))
+            val malformed = JSONObject(exported.toString())
+            malformed.getJSONObject("settings").getJSONObject("calculatorExperience").put("tilt", "true")
+            assertTrue(runCatching { BackupImportValidator.validate(malformed.toString()) }.isFailure)
+        } finally { store.saveChecked(context, previous); db.close() }
+    }
+
+    @Test
     fun malformedAppearancePreferencesAreRejectedBeforeAnyWrite() {
         for ((key, value) in listOf(
             "appearanceMode" to "INVALID",
@@ -254,7 +286,8 @@ class BackupPersistenceRegressionTest {
                 legacy.version = 3
             }
             val db = Room.databaseBuilder(context, SeleniaDatabase::class.java, name)
-                .addMigrations(SeleniaDatabase.MIGRATION_3_4, SeleniaDatabase.MIGRATION_4_5).build()
+                .addMigrations(SeleniaDatabase.MIGRATION_3_4, SeleniaDatabase.MIGRATION_4_5,
+                    SeleniaDatabase.MIGRATION_5_6).build()
             try {
                 val saved = db.seleniaDao().getAllNotesSnapshot().single()
                 assertEquals(7L, saved.id)
@@ -263,6 +296,7 @@ class BackupPersistenceRegressionTest {
                 assertTrue(saved.reminderEnabled)
                 assertEquals(null, saved.seriesId)
                 assertEquals(null, saved.eventStart)
+                assertNull(saved.externalUid)
                 assertEquals(9, saved.reminderHour)
                 assertEquals(0, saved.reminderMinute)
                 val calculation = db.seleniaDao().getAllHistorySnapshot().single()
@@ -270,6 +304,64 @@ class BackupPersistenceRegressionTest {
                 assertEquals("120", calculation.result)
             } finally { db.close() }
         } finally { context.deleteDatabase(name) }
+    }
+
+    @Test
+    fun syntheticVersionFiveMigrationPreservesTimedEventsSeriesAndHistory() = runBlocking {
+        // Fresh v5 and upgraded v3/v4 databases can differ in SQL column defaults.
+        // Both fixtures use the reviewed v5 table/indices; no historical identity hash is fabricated.
+        for (upgraded in listOf(false, true)) {
+            val name = "migration-v5-${UUID.randomUUID()}.db"
+            val path = context.getDatabasePath(name)
+            check(path.parentFile?.mkdirs() == true || path.parentFile?.isDirectory == true)
+            val hourDefault = if (upgraded) " DEFAULT 9" else ""
+            val minuteDefault = if (upgraded) " DEFAULT 0" else ""
+            val series = "d5d80d18-8f03-4bdc-9a0a-68ce48ec5374"
+            val expected = CalendarNoteEntity(id = 41L, dateKey = "2026-08-12",
+                year = 2026, month = 8, day = 12, title = "Existing timed event",
+                category = "Calendario", reminderEnabled = true, reminderHour = 19,
+                reminderMinute = 45, createdAt = 123L, eventStart = "190000",
+                eventEnd = "200000", eventZone = "America/Lima", seriesId = series)
+            val calculation = CalculationHistoryEntity(id = 11L, expression = "5!",
+                result = "120", badgeLabel = "Exact", createdAt = 456L)
+            try {
+                SQLiteDatabase.openOrCreateDatabase(path, null).use { legacy ->
+                    legacy.execSQL("CREATE TABLE calendar_notes (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, dateKey TEXT NOT NULL, year INTEGER NOT NULL, month INTEGER NOT NULL, day INTEGER NOT NULL, title TEXT NOT NULL, category TEXT NOT NULL, reminderEnabled INTEGER NOT NULL, reminderHour INTEGER NOT NULL$hourDefault, reminderMinute INTEGER NOT NULL$minuteDefault, createdAt INTEGER NOT NULL, eventStart TEXT, eventEnd TEXT, eventZone TEXT, seriesId TEXT)")
+                    legacy.execSQL("CREATE INDEX index_calendar_notes_dateKey ON calendar_notes(dateKey)")
+                    legacy.execSQL("CREATE INDEX index_calendar_notes_createdAt ON calendar_notes(createdAt)")
+                    legacy.execSQL("CREATE INDEX index_calendar_notes_seriesId ON calendar_notes(seriesId)")
+                    legacy.execSQL("CREATE TABLE calculation_history (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, expression TEXT NOT NULL, result TEXT NOT NULL, badgeLabel TEXT, createdAt INTEGER NOT NULL)")
+                    legacy.execSQL("CREATE INDEX index_calculation_history_createdAt ON calculation_history(createdAt)")
+                    legacy.execSQL("INSERT INTO calendar_notes (id,dateKey,year,month,day,title,category,reminderEnabled,reminderHour,reminderMinute,createdAt,eventStart,eventEnd,eventZone,seriesId) VALUES (41,'2026-08-12',2026,8,12,'Existing timed event','Calendario',1,19,45,123,'190000','200000','America/Lima',?)",
+                        arrayOf<Any>(series))
+                    legacy.execSQL("INSERT INTO calculation_history VALUES (11,'5!','120','Exact',456)")
+                    legacy.version = 5
+                }
+                val db = Room.databaseBuilder(context, SeleniaDatabase::class.java, name)
+                    .addMigrations(SeleniaDatabase.MIGRATION_5_6).build()
+                try {
+                    val dao = db.seleniaDao()
+                    assertEquals(expected, dao.getAllNotesSnapshot().single())
+                    assertEquals(expected, dao.getSeries(series).single())
+                    assertEquals(expected, dao.getNotesWithReminders().single())
+                    assertEquals(calculation, dao.getAllHistorySnapshot().single())
+                    assertNull(dao.getAllNotesSnapshot().single().externalUid)
+                    val newId = dao.insertNote(expected.copy(id = 0L, externalUid = "source@example"))
+                    assertTrue(newId > expected.id)
+                    assertEquals(listOf("source@example"),
+                        dao.getAllNotesSnapshot().mapNotNull { it.externalUid })
+                } finally { db.close() }
+                val reopened = Room.databaseBuilder(context, SeleniaDatabase::class.java, name)
+                    .addMigrations(SeleniaDatabase.MIGRATION_5_6).build()
+                try {
+                    val notes = reopened.seleniaDao().getAllNotesSnapshot()
+                    assertEquals(2, notes.size)
+                    assertEquals(expected, notes.single { it.id == expected.id })
+                    assertEquals("source@example", notes.single { it.id != expected.id }.externalUid)
+                    assertEquals(calculation, reopened.seleniaDao().getAllHistorySnapshot().single())
+                } finally { reopened.close() }
+            } finally { context.deleteDatabase(name) }
+        }
     }
 
     @Test
@@ -324,5 +416,163 @@ class BackupPersistenceRegressionTest {
                 assertTrue(db.seleniaDao().getAllNotesSnapshot().isEmpty())
             }
         } finally { db.close() }
+    }
+
+    @Test
+    fun legacyRecurrenceDatesAndMultilineIcsTitlesSurviveJsonRoundTrip() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        val restored = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            val target = SeleniaRepository(context, restored.seleniaDao(), TestPreferences())
+            val dates = com.example.domain.AgendaRecurrence.dates(
+                com.example.domain.SimpleDate(2150, 12, 31),
+                com.example.domain.AgendaRecurrence.Frequency.DAILY, 2)
+            assertEquals(2, repo.createAgendaRepetitions(dates, "Serie", "Personal"))
+            val ics = "BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:multiline@example\nDTSTART;VALUE=DATE:20261201\nSUMMARY:Primera\\nSegunda\nEND:VEVENT\nEND:VCALENDAR"
+            val parsed = com.example.domain.CalendarIcs.parse(ics)
+            assertEquals(1, repo.importCalendarEvents(parsed.events))
+            val json = repo.exportBackupJson()
+            assertEquals(3, target.importBackupJson(json).notesImported)
+            assertEquals(0, target.importBackupJson(json).notesImported)
+            val rows = restored.seleniaDao().getAllNotesSnapshot()
+            assertTrue(rows.any { it.year == 2151 })
+            assertTrue(rows.any { it.title == "Primera\nSegunda" })
+        } finally { db.close(); restored.close() }
+    }
+
+    @Test
+    fun distinctEventEndsAndActiveReminderTimesSurviveBackupMerge() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val dao = db.seleniaDao()
+            val base = note("Reunion", "Calendario").copy(eventStart = "090000", eventEnd = "100000", eventZone = "UTC")
+            val rows = listOf(base, base.copy(eventEnd = "110000"),
+                base.copy(reminderEnabled = true, reminderHour = 8),
+                base.copy(reminderEnabled = true, reminderHour = 7))
+            assertEquals(4, dao.mergeBackupRecords(rows, emptyList()).notesImported)
+            assertEquals(0, dao.mergeBackupRecords(rows, emptyList()).notesImported)
+            assertEquals(4, dao.getAllNotesSnapshot().size)
+        } finally { db.close() }
+    }
+
+    @Test
+    fun concurrentManualNoteInsertionIsIdempotent() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            val ids = List(12) { i ->
+                async(kotlinx.coroutines.Dispatchers.IO) {
+                    repo.insertNote(com.example.domain.SimpleDate(2026, 12, 1),
+                        if (i % 2 == 0) "Unique" else "UNIQUE", "Personal", false)
+                }
+            }.awaitAll()
+            assertEquals(1, ids.count { it > 0L })
+            assertEquals(1, db.seleniaDao().getAllNotesSnapshot().size)
+        } finally { db.close() }
+    }
+
+    @Test
+    fun largeBackupPartitionsPreserveEveryNoteAndOnlyFirstPartContainsSettings() {
+        val root = JSONObject(backup())
+        val rows = JSONArray()
+        repeat(5001) { i ->
+            rows.put(JSONObject().put("year", 2026).put("month", 12).put("day", 1)
+                .put("title", "Note $i").put("category", "Personal"))
+        }
+        root.put("notes", rows).put("recurringAlarms", JSONArray())
+        assertTrue(runCatching { com.example.data.BackupJsonParts.single(root) }
+            .exceptionOrNull() is com.example.data.BackupRequiresPartsException)
+        val parts = com.example.data.BackupJsonParts.split(root).map {
+            BackupImportValidator.validate(it)
+        }.toList()
+        assertEquals(2, parts.size)
+        assertEquals(listOf(5000, 1), parts.map { it.getJSONArray("notes").length() })
+        assertEquals(5001, parts.sumOf { it.getJSONArray("notes").length() })
+        val titles = parts.flatMap { part ->
+            val notes = part.getJSONArray("notes")
+            (0 until notes.length()).map { notes.getJSONObject(it).getString("title") }
+        }
+        assertEquals((0..5000).map { "Note $it" }, titles)
+        assertTrue(parts[0].has("recurringAlarms"))
+        assertTrue(!parts[1].has("recurringAlarms"))
+        assertEquals(1, parts[0].getJSONObject("settings").length())
+        assertEquals(0, parts[1].getJSONObject("settings").length())
+        assertEquals(1, parts[0].getJSONArray("calculationHistory").length())
+        assertEquals(0, parts[1].getJSONArray("calculationHistory").length())
+    }
+
+    @Test
+    fun multipartBackupUsesUtf8BytesRatherThanCharacterCount() {
+        val root = JSONObject(backup(
+            note("漢".repeat(220), "Personal"), note("字".repeat(220), "Personal")))
+        val parts = com.example.data.BackupJsonParts.split(root, maxBytes = 1024).toList()
+        assertEquals(2, parts.size)
+        assertTrue(parts.all { it.toByteArray(Charsets.UTF_8).size <= 1024 })
+        assertEquals(2, parts.sumOf { BackupImportValidator.validate(it).getJSONArray("notes").length() })
+    }
+
+    @Test
+    fun multipleV1PartsRestoreSequentiallyWithoutResettingSettings() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            val root = JSONObject(backup(note("A", "Personal"), note("B", "Personal")))
+            val parts = com.example.data.BackupJsonParts.split(root, maxNotes = 1).toList()
+            assertEquals(2, parts.size)
+            for (part in parts) repo.importBackupJson(part)
+            assertEquals(2, db.seleniaDao().getAllNotesSnapshot().size)
+            assertEquals(false, repo.getPersistedSettingsSnapshot().isNorthernHemisphere)
+            assertEquals(1, db.seleniaDao().getAllHistorySnapshot().size)
+            for (part in parts) assertEquals(0, repo.importBackupJson(part).notesImported)
+        } finally { db.close() }
+    }
+    @Test
+    fun externalUidsDistinguishEventsAndSurviveBackup() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        val restored = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            val target = SeleniaRepository(context, restored.seleniaDao(), TestPreferences())
+            val base = com.example.domain.CalendarIcs.Event(com.example.domain.SimpleDate(2026,12,1),
+                "Meeting", "090000", "100000", "UTC", externalUid = "alpha@example")
+            val events = listOf(base, base.copy(externalUid = "beta@example"), base.copy(endTime = "110000"))
+            assertEquals(3, repo.importCalendarEvents(events))
+            assertEquals(0, repo.importCalendarEvents(events))
+            val json = repo.exportBackupJson()
+            assertEquals(3, target.importBackupJson(json).notesImported)
+            assertEquals(0, target.importBackupJson(json).notesImported)
+            assertEquals(listOf("alpha@example", "alpha@example", "beta@example"),
+                restored.seleniaDao().getAllNotesSnapshot().mapNotNull { it.externalUid }.sorted())
+        } finally { db.close(); restored.close() }
+    }
+
+    @Test
+    fun invalidExternalUidIsRejectedBeforeRestore() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SeleniaDatabase::class.java).build()
+        try {
+            val repo = SeleniaRepository(context, db.seleniaDao(), TestPreferences())
+            val root = JSONObject(backup(note("Meeting", "Personal")))
+            root.getJSONArray("notes").getJSONObject(0).put("externalUid", "a".repeat(513))
+            assertTrue(runCatching { repo.importBackupJson(root.toString()) }.isFailure)
+            assertTrue(db.seleniaDao().getAllNotesSnapshot().isEmpty())
+        } finally { db.close() }
+    }
+    @Test
+    fun jsonExportsPreserveUnescapedSlashesAndLiteralBackslashes() {
+        val titles = listOf("Europe/Madrid", "Literal \\/ and \\\\/; \"quote\"; 漢")
+        val root = JSONObject(backup(*titles.map { note(it, "Personal") }.toTypedArray()))
+        root.getJSONObject("settings").put("worldCityIds", JSONArray().put("Europe/Madrid"))
+        val single = com.example.data.BackupJsonParts.single(root)
+        val parts = com.example.data.BackupJsonParts.split(root, maxNotes = 1).toList()
+        assertTrue(single.contains("Europe/Madrid"))
+        assertTrue(parts.first().contains("Europe/Madrid"))
+        assertEquals(titles, (0 until 2).map {
+            BackupImportValidator.validate(single).getJSONArray("notes").getJSONObject(it).getString("title")
+        })
+        assertEquals(titles, parts.map {
+            BackupImportValidator.validate(it).getJSONArray("notes").getJSONObject(0).getString("title")
+        })
+        assertEquals(2, parts.size)
     }
 }

@@ -38,4 +38,39 @@ class CalendarIcsTest {
         assertEquals("UTC", parsed.events.single().zone)
         assertEquals(1, parsed.skipped)
     }
+    @Test fun legacyAgendaYearsAndMultilineSummaryRoundTrip() {
+        val events = listOf(
+            CalendarIcs.Event(SimpleDate(1800, 1, 1), "Primera\nSegunda"),
+            CalendarIcs.Event(SimpleDate(2200, 12, 30), "Final"))
+        assertEquals(events, CalendarIcs.parse(CalendarIcs.export(events, 0L)).events)
+    }
+    @Test fun eventsWithDifferentEndTimesGetDifferentExportedUids() {
+        val base = CalendarIcs.Event(SimpleDate(2026,12,1), "Meeting", "090000", "100000", "UTC")
+        val events = listOf(base, base.copy(endTime = "110000"))
+        val raw = CalendarIcs.export(events, 0L)
+        val uids = raw.lineSequence().filter { it.startsWith("UID:") }.toList()
+        assertEquals(2, uids.distinct().size)
+        assertEquals(events, CalendarIcs.parse(raw).events)
+    }
+    @Test fun externalUidRoundTripsAndDistinguishesIdenticalEvents() {
+        val raw = "BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:alpha@example\nDTSTART;VALUE=DATE:20261201\nSUMMARY:Meeting\nEND:VEVENT\nBEGIN:VEVENT\nUID:beta@example\nDTSTART;VALUE=DATE:20261201\nSUMMARY:Meeting\nEND:VEVENT\nEND:VCALENDAR"
+        val parsed = CalendarIcs.parse(raw)
+        assertEquals(listOf("alpha@example", "beta@example"), parsed.events.map { it.externalUid })
+        assertEquals(parsed.events, CalendarIcs.parse(CalendarIcs.export(parsed.events, 0L)).events)
+    }
+
+    @Test fun materializedVariantsPreserveExternalUidWithoutWireUidCollision() {
+        val base = CalendarIcs.Event(SimpleDate(2026,12,1), "Meeting", "090000", "100000",
+            "UTC", externalUid = "source@example")
+        val events = listOf(base, base.copy(endTime = "110000"))
+        val raw = CalendarIcs.export(events, 0L)
+        assertEquals(2, raw.lineSequence().filter { it.startsWith("UID:") }.distinct().count())
+        assertEquals(events, CalendarIcs.parse(raw).events)
+    }
+
+    @Test fun longFoldedLinesAreUnfoldedBeforeValidation() {
+        val raw = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:20261201\nSUMMARY:" +
+            "a" + "\n a".repeat(239) + "\nEND:VEVENT\nEND:VCALENDAR"
+        assertEquals("a".repeat(240), CalendarIcs.parse(raw).events.single().title)
+    }
 }

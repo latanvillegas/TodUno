@@ -1,5 +1,9 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import org.gradle.api.tasks.Sync
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.process.CommandLineArgumentProvider
 
 plugins {
   alias(libs.plugins.android.application)
@@ -11,19 +15,35 @@ plugins {
 
 /*
  * Robolectric normally downloads its Android SDK directly during test execution.
- * Resolve the exact API 36 preinstrumented JAR through Gradle's existing Maven
- * Central repositories/cache instead. This isolated configuration never enters
- * the APK or any Android runtime classpath.
+ * Resolve exact API 24 and API 36 preinstrumented JARs through Gradle's Maven
+ * Central repositories/cache instead. Keep each SDK in its own configuration
+ * to prevent Gradle's same-module version conflict resolution from dropping
+ * the older SDK. Neither configuration enters the APK or runtime classpath.
  */
 val releaseRobolectricSdk by configurations.creating {
   isCanBeResolved = true
   isCanBeConsumed = false
   isTransitive = false
 }
+val releaseRobolectricLegacySdk by configurations.creating {
+  isCanBeResolved = true
+  isCanBeConsumed = false
+  isTransitive = false
+}
 val releaseRobolectricSdkDirectory = layout.buildDirectory.dir("robolectric-sdk/release")
 val prepareReleaseRobolectricSdk by tasks.registering(Sync::class) {
-  from(releaseRobolectricSdk)
+  from(releaseRobolectricSdk, releaseRobolectricLegacySdk)
   into(releaseRobolectricSdkDirectory)
+  doLast {
+    val directory = releaseRobolectricSdkDirectory.get().asFile
+    for (name in listOf(
+      "android-all-instrumented-7.0.0_r1-robolectric-r1-i7.jar",
+      "android-all-instrumented-16-robolectric-13921718-i7.jar"
+    )) {
+      val jar = directory.resolve(name)
+      check(jar.isFile && jar.length() > 0L) { "Missing offline Robolectric SDK: $name" }
+    }
+  }
 }
 
 android {
@@ -117,6 +137,19 @@ android {
   }
 }
 
+// Room schema export: track the directory as an input to KSP, without adding a plugin.
+class RoomSchemaArgProvider(
+  @get:InputDirectory
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  val schemaDir: File
+) : CommandLineArgumentProvider {
+  override fun asArguments(): Iterable<String> = listOf("room.schemaLocation=${schemaDir.path}")
+}
+
+ksp {
+  arg(RoomSchemaArgProvider(file("schemas")))
+}
+
 // Configure the Secrets Gradle Plugin to use .env and .env.example files
 // to match the convention used in Web projects.
 secrets {
@@ -130,8 +163,9 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
-  // Must match Robolectric 4.16.1 and every @Config(sdk = [36]) host test.
+  // Must match Robolectric 4.16.1 and the API 24/36 host test annotations.
   add(releaseRobolectricSdk.name, "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7")
+  add(releaseRobolectricLegacySdk.name, "org.robolectric:android-all-instrumented:7.0.0_r1-robolectric-r1-i7")
   implementation(platform(libs.androidx.compose.bom))
   // implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
