@@ -103,7 +103,7 @@ internal class BasicVoicePlayer(private val context: Context, private val onStat
                     val buffer = ByteArray(8192)
                     for (clip in clips) {
                         currentCoroutineContext().ensureActive()
-                        context.assets.open("voice_basic/$clip.ulaw.gz").use { asset ->
+                        context.assets.open("voice_basic/$clip.ulaw.bin").use { asset ->
                             GZIPInputStream(asset).use { pcm ->
                                 while (true) {
                                     currentCoroutineContext().ensureActive()

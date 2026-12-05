@@ -53,9 +53,9 @@ def main():
             path = Path(tmp)/"clip.wav"
             subprocess.run([synth, "-v", "es-la", "-s", "155", "-w", str(path), phrase], check=True)
             data = gzip.compress(convert(path), compresslevel=9, mtime=0)
-            (OUT / (name+".ulaw.gz")).write_bytes(data)
-            manifest[name+".ulaw.gz"] = hashlib.sha256(data).hexdigest()
-    for path in OUT.glob("*.gz"):
+            (OUT / (name+".ulaw.bin")).write_bytes(data)
+            manifest[name+".ulaw.bin"] = hashlib.sha256(data).hexdigest()
+    for path in sorted(set(OUT.glob("*.gz")) | set(OUT.glob("*.ulaw.bin"))):
         if path.name not in manifest:
             path.unlink()
     total = sum((OUT/name).stat().st_size for name in manifest)
