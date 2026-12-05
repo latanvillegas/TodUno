@@ -131,7 +131,7 @@ fun MoonObservatoryScreen(
             fullWidthItem("moon_heading") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PremiumSectionHeader(stringResource(R.string.premium_moon_title), stringResource(R.string.premium_moon_subtitle))
-                    ReferenceTabs(listOf("Luna", "Ciclo lunar", "Eventos", "Efemérides", "Geometría 4D"), referenceTab,
+                    ReferenceTabs(listOf("Luna", "Ciclo lunar", "Eventos", "Efemérides"), referenceTab,
                         "moon_reference_tab") { referenceTab = it }
                 }
             }
@@ -631,7 +631,7 @@ fun MoonObservatoryScreen(
             }
 
             // 5. Dynamically Computed Supermoons & Solar/Lunar Eclipses (Meeus Ch. 54 — any year/century)
-            if (referenceTab in listOf(0, 2, 3) && uiState.upcomingCelestialEvents.isNotEmpty()) {
+            if (referenceTab != 1 && uiState.upcomingCelestialEvents.isNotEmpty()) {
                 fullWidthItem("celestial_events") {
                     CosmicReferenceCard(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -748,7 +748,6 @@ fun MoonObservatoryScreen(
                     }
                 }
             }
-            if (referenceTab == 4) fullWidthItem("geometry4d") { com.example.ui.components.Geometry4DLab() }
             if (referenceTab == 3) fullWidthItem("local_astronomy") { com.example.ui.components.LocalAstronomyPanel(uiState) }
             if (referenceTab == 0) fullWidthItem("reference_observer_position") {
                 ReferenceObserverPosition(uiState)
