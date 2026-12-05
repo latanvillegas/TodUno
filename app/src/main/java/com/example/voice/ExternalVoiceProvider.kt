@@ -2,6 +2,7 @@ package com.example.voice
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 
@@ -23,7 +24,7 @@ internal object ExternalVoiceProvider {
     fun saved(value: String?): VoiceProvider = VoiceProvider.entries.firstOrNull { it.name == value }
         ?: VoiceProvider.AUTOMATIC
 
-    fun language(value: String?): String = languages.firstOrNull { it.first == value }?.first ?: "es-ES"
+    fun language(value: String?): String = value?.replace('_', '-')?.takeIf { it.matches(Regex("(?i)es(?:-[a-z0-9]{2,8})?")) } ?: "es-ES"
 
     fun recognitionIntent(language: String) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -46,9 +47,20 @@ internal object ExternalVoiceProvider {
         engineIntent(ENGINE_IMPORT).resolveActivity(context.packageManager) != null
     }.getOrDefault(false)
 
-    fun resolve(provider: VoiceProvider, hasFuto: Boolean, hasEngine: Boolean = false): VoiceProvider = when (provider) {
-        VoiceProvider.AUTOMATIC -> if (hasFuto) VoiceProvider.FUTO else if (hasEngine) VoiceProvider.TODUNO_ENGINE else VoiceProvider.ANDROID
+    fun localAvailable(context: Context): Boolean = Build.VERSION.SDK_INT >= 31 &&
+        runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
+
+    fun resolve(provider: VoiceProvider, hasFuto: Boolean, androidLocal: Boolean = true): VoiceProvider = when (provider) {
+        VoiceProvider.AUTOMATIC -> if (androidLocal) VoiceProvider.ANDROID else if (hasFuto) VoiceProvider.FUTO else VoiceProvider.ANDROID
         else -> provider
+    }
+
+    /** Prefer the selected Spanish locale, then a compatible installed Spanish variant. */
+    fun chooseSpanish(preferred: String, available: List<String>): String? {
+        val candidates = available.filter { it.replace('_', '-').matches(Regex("(?i)es(?:-[a-z0-9]{2,8})?")) }
+        return candidates.firstOrNull { it.replace('_', '-').equals(preferred.replace('_', '-'), true) }
+            ?: candidates.firstOrNull { it.replace('_', '-').equals("es-ES", true) }
+            ?: candidates.firstOrNull()
     }
 
     fun errorMessage(code: Int): String = when (code) {

@@ -21,11 +21,15 @@ class NeuralVoiceIntegrationTest {
             VoiceAction.parse("Recuérdame Reunión técnica mañana a las 09:00", SimpleDate(2026,12,4)))
     }
     @Test fun externalProviderPolicyNeverSilentlySelectsRemoteRecognition() {
-        assertEquals(VoiceProvider.FUTO, ExternalVoiceProvider.resolve(VoiceProvider.AUTOMATIC, true))
+        assertEquals(VoiceProvider.ANDROID, ExternalVoiceProvider.resolve(VoiceProvider.AUTOMATIC, true))
+        assertEquals(VoiceProvider.FUTO, ExternalVoiceProvider.resolve(VoiceProvider.AUTOMATIC, true, false))
         assertEquals(VoiceProvider.ANDROID, ExternalVoiceProvider.resolve(VoiceProvider.AUTOMATIC, false))
         assertEquals(VoiceProvider.FUTO, ExternalVoiceProvider.resolve(VoiceProvider.FUTO, false))
         assertEquals(VoiceProvider.ANDROID, ExternalVoiceProvider.resolve(VoiceProvider.ANDROID, true))
-        assertEquals(VoiceProvider.TODUNO_ENGINE, ExternalVoiceProvider.resolve(VoiceProvider.AUTOMATIC, false, true))
+        assertEquals(VoiceProvider.ANDROID, ExternalVoiceProvider.resolve(VoiceProvider.AUTOMATIC, false, true))
+        assertEquals("es-MX", ExternalVoiceProvider.chooseSpanish("es-PE", listOf("en-US", "es-MX")))
+        assertEquals("es-PE", ExternalVoiceProvider.chooseSpanish("es-PE", listOf("es-MX", "es-PE")))
+        assertNull(ExternalVoiceProvider.chooseSpanish("es-PE", listOf("en-US")))
         assertEquals(VoiceProvider.TODUNO_ENGINE, ExternalVoiceProvider.resolve(VoiceProvider.TODUNO_ENGINE, false, false))
         assertEquals("es-ES", ExternalVoiceProvider.language("unsupported"))
         assertTrue(ExternalVoiceProvider.errorMessage(13).contains("modelo"))

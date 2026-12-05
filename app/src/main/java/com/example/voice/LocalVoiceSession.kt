@@ -6,6 +6,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
+import android.speech.tts.UtteranceProgressListener
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
@@ -26,6 +29,14 @@ internal class LocalVoiceSession(
     private var tts: TextToSpeech? = null
     private var ready = false
     private var ttsEpoch = 0L
+    private val basic = BasicVoicePlayer(context.applicationContext, onStatus)
+    private var utterance = 0L
+    private var pendingSpeech: Pair<String,String>? = null
+    private val prefs = context.applicationContext.getSharedPreferences("toduno_voice", Context.MODE_PRIVATE)
+    private fun fallback(text: String) {
+        if (!basic.play(text)) onStatus("Voz básica no disponible para esta respuesta. Consulta el texto en pantalla o instala una voz española local.")
+    }
+    fun localStatus(): Boolean = ExternalVoiceProvider.localAvailable(context)
     private val timeout = Runnable {
         cancelListening()
         onStatus("Tiempo de escucha agotado.")
@@ -36,6 +47,8 @@ internal class LocalVoiceSession(
     fun refreshTts() {
         if (closed) return
         val epoch = ++ttsEpoch
+        pendingSpeech = null
+        basic.stop()
         ready = false
         runCatching { tts?.stop(); tts?.shutdown() }
         onVoices(emptyList())
@@ -45,6 +58,19 @@ internal class LocalVoiceSession(
                     if (!closed && ttsEpoch == epoch) {
                         ready = status == TextToSpeech.SUCCESS
                         onVoices(if (ready) localSpanishVoices() else emptyList())
+                        if (ready) tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                            override fun onStart(utteranceId: String?) = Unit
+                            override fun onDone(utteranceId: String?) { handler.post { if (pendingSpeech?.first == utteranceId) pendingSpeech = null } }
+                            override fun onError(utteranceId: String?) {
+                                handler.post {
+                                    if (!closed && ttsEpoch == epoch && pendingSpeech?.first == utteranceId) {
+                                        val text = pendingSpeech?.second
+                                        pendingSpeech = null
+                                        if (text != null) fallback(text)
+                                    }
+                                }
+                            }
+                        })
                         // Keep recognition status independent of asynchronous TTS initialization.
                     }
                 }
@@ -64,25 +90,33 @@ internal class LocalVoiceSession(
     fun speak(text: String, voiceName: String, rate: Float, pitch: Float) {
         if (closed) return
         cancelListening()
+        basic.stop()
+        pendingSpeech = null
+        runCatching { tts?.stop() }
+        if (prefs.getBoolean("basic_voice_only", false)) { fallback(text); return }
         val engine = tts
         val voices = if (ready) localSpanishVoices() else emptyList()
         val voice = voices.firstOrNull { it.name == voiceName } ?: voices.firstOrNull()
         if (engine == null || voice == null) {
-            onStatus("No hay una voz española local instalada. Instálala en los ajustes de síntesis de voz de Android.")
+            fallback(text)
             return
         }
+        val id = "toduno-response-" + (++utterance)
+        pendingSpeech = id to text
         val success = runCatching {
             engine.setVoice(voice) == TextToSpeech.SUCCESS &&
                 engine.setSpeechRate(rate.coerceIn(.5f, 2f)) == TextToSpeech.SUCCESS &&
                 engine.setPitch(pitch.coerceIn(.7f, 1.3f)) == TextToSpeech.SUCCESS &&
-                engine.speak(text.take(2000), TextToSpeech.QUEUE_FLUSH, null, "toduno-response") == TextToSpeech.SUCCESS
+                engine.speak(text.take(2000), TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS
         }.getOrDefault(false)
-        if (!success) onStatus("No se pudo reproducir la voz local.")
+        if (!success) { pendingSpeech = null; fallback(text) }
     }
 
     fun listen(language: String = "es-ES") {
         if (closed) return
         cancelListening()
+        pendingSpeech = null
+        basic.stop()
         tts?.stop()
         if (Build.VERSION.SDK_INT < 31) {
             onStatus("El reconocedor local de Android requiere Android 12+. Selecciona FUTO Voice Input para usar voz externa o escribe.")
@@ -142,6 +176,73 @@ internal class LocalVoiceSession(
         }
     }
 
+    fun prepareRecognition(language: String, onLanguage: (String) -> Unit) {
+        if (closed) return
+        stop()
+        if (!localStatus()) {
+            onStatus("No hay reconocedor offline de Android. La consulta escrita y voz básica siguen disponibles; proveedores externos son opcionales.")
+            return
+        }
+        if (Build.VERSION.SDK_INT < 33) {
+            onStatus("Reconocedor local disponible. Pulsa Probar micrófono; Android 12 no permite comprobar idiomas por esta interfaz.")
+            return
+        }
+        checkLanguages(language, onLanguage)
+    }
+
+    @RequiresApi(33)
+    private fun checkLanguages(language: String, onLanguage: (String) -> Unit) {
+        val active = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }.getOrNull()
+        if (active == null) { onStatus("No se pudo consultar el servicio local."); return }
+        recognizer = active
+        onStatus("Comprobando idiomas de Android…")
+        handler.postDelayed(timeout, 20_000L)
+        try {
+            active.checkRecognitionSupport(ExternalVoiceProvider.recognitionIntent(language), context.mainExecutor,
+                object : RecognitionSupportCallback {
+                    override fun onSupportResult(support: RecognitionSupport) {
+                        if (closed || recognizer !== active) return
+                        handler.removeCallbacks(timeout)
+                        val installed = ExternalVoiceProvider.chooseSpanish(language, support.installedOnDeviceLanguages)
+                        if (installed != null) {
+                            cancelListening()
+                            onLanguage(installed.replace('_', '-'))
+                            onStatus("Idioma local preparado: $installed. Pulsa Probar micrófono.")
+                            return
+                        }
+                        val pending = ExternalVoiceProvider.chooseSpanish(language, support.pendingOnDeviceLanguages)
+                        if (pending != null) {
+                            cancelListening()
+                            onStatus("Android está instalando $pending. Prueba después.")
+                            return
+                        }
+                        val candidate = ExternalVoiceProvider.chooseSpanish(language, support.supportedOnDeviceLanguages)
+                        if (candidate == null) {
+                            cancelListening()
+                            onStatus("El servicio no informa de un idioma español descargable. Prueba el micrófono o configura Android.")
+                            return
+                        }
+                        onLanguage(candidate.replace('_', '-'))
+                        try {
+                            active.triggerModelDownload(ExternalVoiceProvider.recognitionIntent(candidate.replace('_', '-')))
+                            onStatus("Android recibió la solicitud del idioma $candidate. Puede necesitar conexión. Comprueba de nuevo cuando termine.")
+                        } catch (_: RuntimeException) {
+                            cancelListening()
+                            onStatus("El servicio no permite instalar este idioma automáticamente.")
+                        }
+                    }
+                    override fun onError(error: Int) {
+                        if (closed || recognizer !== active) return
+                        cancelListening()
+                        onStatus("No se pudo comprobar el idioma ($error). Prueba el micrófono o configura Android.")
+                    }
+                })
+        } catch (_: RuntimeException) {
+            cancelListening()
+            onStatus("Este servicio no admite el diagnóstico de idiomas. Prueba el micrófono.")
+        }
+    }
+
     fun downloadLanguage(language: String) {
         if (closed) return
         stop()
@@ -182,6 +283,8 @@ internal class LocalVoiceSession(
     }
 
     fun stop() {
+        pendingSpeech = null
+        basic.stop()
         cancelListening()
         runCatching { tts?.stop() }
     }
@@ -193,5 +296,6 @@ internal class LocalVoiceSession(
         handler.removeCallbacksAndMessages(null)
         runCatching { tts?.shutdown() }
         tts = null
+        basic.close()
     }
 }

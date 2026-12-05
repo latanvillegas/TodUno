@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "app/src/main/assets/voice_basic"
 RATE = 16000
 MAX_BANK = 1_500_000
-WORDS = """la hora local es horas y minutos de mañana tarde noche hoy será lunes martes miércoles jueves viernes sábado domingo enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre fase lunar calculada para luna nueva creciente cuarto gibosa llena menguante con por ciento iluminación distancia geocéntrica estimada kilómetros próxima el resultado calculadora menos coma mil hola soy asistente voz TodUno temporizador iniciado finalizado consulta respuesta en pantalla prueba uno un a pe eme"""
+WORDS = """la hora local es horas y minutos de mañana tarde noche hoy será lunes martes miércoles jueves viernes sábado domingo enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre fase lunar calculada para luna nueva creciente cuarto gibosa llena menguante con por ciento iluminación distancia geocéntrica estimada kilómetros próxima el resultado calculadora menos coma mil hola soy asistente voz TodUno temporizador iniciado finalizado consulta respuesta en pantalla prueba uno un a pe eme ciento"""
 def key(word):
     return "".join(c for c in unicodedata.normalize("NFD", word.lower()) if not unicodedata.combining(c))
 clips = {"w_" + key(word): word for word in WORDS.split()}

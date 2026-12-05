@@ -32,7 +32,7 @@ internal object BasicVoiceGrammar {
     private val words = ("la hora local es horas y minutos de manana tarde noche hoy sera lunes martes miercoles jueves viernes sabado domingo enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre fase lunar calculada para hoy luna nueva creciente cuarto gibosa llena menguante con por ciento iluminacion distancia geocentrica estimada kilometros proxima el resultado calculadora menos coma mil hola soy asistente voz toduno temporizador iniciado finalizado consulta respuesta en pantalla prueba uno un a pe eme").split(" ").toSet()
     private fun normalize(text: String) =
         Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}+"), "").trim()
+            .replace(Regex("\\p{M}+"), "").replace(Regex("[\\s\\p{Zs}]+"), " ").trim()
     private fun number(n: Int): List<String> {
         if (n < 30) return listOf("n$n")
         if (n < 100) return if (n % 10 == 0) listOf("n$n")
@@ -47,7 +47,7 @@ internal object BasicVoiceGrammar {
     }
     fun clips(text: String): List<String>? {
         var q = normalize(text)
-        if (prefixes.none(q::startsWith) && q !in fixed) return null
+        if (prefixes.none { q.startsWith(it) } && q !in fixed) return null
         if (q.startsWith("la hora local es ")) {
             val match = Regex("^la hora local es (\\d{1,2}):(\\d{2})(?:\\s*([ap])\\.?\\s*m\\.?)?\\.?$").matchEntire(q) ?: return null
             val h = match.groupValues[1].toInt()
