@@ -108,7 +108,7 @@ internal fun ReferenceAstronomyTools(state: SeleniaUiState) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Herramientas astronómicas", style = MaterialTheme.typography.titleLarge)
             Text(info.date.formatSpanishLong(), color = MaterialTheme.colorScheme.secondary)
-            Text("Datos geocéntricos de la fecha seleccionada; no indican visibilidad local.",
+            Text("Geocéntricos · no indican visibilidad local.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             metrics.forEach { (label, value) ->
                 Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
@@ -165,7 +165,7 @@ internal fun ReferenceObserverPosition(state: SeleniaUiState) {
                 label = { Text("Hora UTC (0–23)") }, isError = utcHour == null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth().testTag("observer_hour_utc"))
-            Text("Introduce tus coordenadas en grados decimales. Norte y este positivos; sur y oeste negativos.",
+            Text("Grados decimales · N/E (+), S/O (−)",
                 style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(value = latitudeRaw,
                 onValueChange = { if (it.length <= 64) latitudeRaw = it },
@@ -192,7 +192,7 @@ internal fun ReferenceObserverPosition(state: SeleniaUiState) {
                     else if (position.altitudeDegrees < 0.0) "Centro lunar bajo el horizonte geométrico"
                     else "Centro lunar en el horizonte geométrico")
             } else {
-                Text("Introduce coordenadas válidas para calcular la posición.",
+                Text("Coordenadas pendientes o no válidas.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             events?.let { crossings ->
@@ -203,7 +203,7 @@ internal fun ReferenceObserverPosition(state: SeleniaUiState) {
                 Text("Puesta geométrica: " + (crossings.setMillis?.let { fmt.format(java.util.Date(it)) } ?: "Sin cruce detectado"))
             }
             if (!dateSupported) Text("Efemérides por hora: intervalo 1801–2199.", color = MaterialTheme.colorScheme.error)
-            Text("Estimación topocéntrica a altura cero. Azimut desde el norte verdadero. Sin refracción, relieve ni predicción de visibilidad real.",
+            Text("Topocéntrica · altura 0 m · azimut norte verdadero · sin refracción ni relieve.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = { latitudeRaw = ""; longitudeRaw = "" }) { Text("Borrar coordenadas") }
         }

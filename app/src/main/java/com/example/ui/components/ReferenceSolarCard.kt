@@ -96,7 +96,7 @@ internal fun ReferenceSolarCard(minuteEpochProvider: () -> Long, zoneId: String,
             Text(lunarInfo.phaseType.spanishName + " · " +
                 "%.1f %%".format(Locale.US, lunarInfo.illuminationPercent),
                 style = MaterialTheme.typography.titleMedium)
-            Text("Fase lunar a las 12:00 UTC. Para los horarios solares, introduce coordenadas de un lugar en la zona horaria indicada.",
+            Text("Fase lunar · 12:00 UTC",
                 style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(latitudeRaw, { if (it.length <= 64) latitudeRaw = it },
                 label = { Text("Latitud (−90° a 90°)") }, singleLine = true,
@@ -112,7 +112,7 @@ internal fun ReferenceSolarCard(minuteEpochProvider: () -> Long, zoneId: String,
                 Text("Fecha fuera del intervalo de cálculo (1800–2200).",
                     color = MaterialTheme.colorScheme.error)
             }
-            Text("Horarios estimados con horizonte estándar de −0,833°. No incluyen relieve, altitud ni condiciones meteorológicas reales. Sin GPS ni conexión.",
+            Text("Estimación solar · horizonte −0,833°; sin relieve, altitud ni meteorología.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = { latitudeRaw = ""; longitudeRaw = "" }) { Text("Borrar coordenadas") }
         }

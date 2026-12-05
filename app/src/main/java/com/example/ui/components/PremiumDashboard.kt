@@ -1,6 +1,15 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.SelectableChipColors
+import androidx.compose.material3.ChipColors
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.ButtonDefaults
+import com.example.ui.theme.CosmicActionCobalt
+import com.example.ui.theme.CosmicActionViolet
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -90,7 +99,8 @@ internal fun PremiumDashboard(
         val width = maxWidth
         val densePanels = referencePanels && columns == 5 && maxWidth < 840.dp
         val panelPadding = if (densePanels) minOf(horizontalPadding, 8.dp) else horizontalPadding
-        val panelGap = if (densePanels) minOf(spacing, 8.dp) else spacing
+        val instrument = LocalInstrumentDepth.current && !LocalCalculatorTheme.current
+        val panelGap = if (densePanels) minOf(spacing, 8.dp) else if (instrument) maxOf(spacing, 12.dp) else spacing
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.widthIn(max = width).fillMaxSize()
@@ -130,12 +140,12 @@ internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Mod
     val instrument = LocalInstrumentDepth.current && !LocalCalculatorTheme.current
     Column(modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(if (instrument) 4.dp else 2.dp)) {
-        if (instrument) Box(Modifier.width(32.dp).height(3.dp)
-            .clip(MaterialTheme.shapes.extraSmall).background(colors.primary))
+        if (instrument) Box(Modifier.width(48.dp).height(4.dp)
+            .clip(MaterialTheme.shapes.extraSmall).background(Brush.horizontalGradient(listOf(colors.primary, colors.secondary))))
         Text(title, style = if (instrument) MaterialTheme.typography.headlineMedium
-            else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+            else MaterialTheme.typography.titleLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif), fontWeight = FontWeight.SemiBold,
             color = colors.onSurface, modifier = Modifier.semantics { heading() })
-        Text(subtitle, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
     }
 }
 
@@ -148,31 +158,22 @@ internal fun CosmicReferenceCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val instrument = LocalInstrumentDepth.current && !LocalCalculatorTheme.current
-    val scheme = MaterialTheme.colorScheme
-    val dark = LocalAppDarkTheme.current
-    val accent = scheme.primary
+    // Both reference themes use subtle depth; the calculator remains isolated.
     val panelModifier = if (instrument) Modifier.fillMaxWidth().background(
-        Brush.verticalGradient(listOf(
-            lerp(colors.containerColor, accent, if (rgbHighlight) .12f else .04f),
-            colors.containerColor
-        ))
+        instrumentSurfaceBrush(base = colors.containerColor, emphasized = rgbHighlight)
     ) else Modifier.fillMaxWidth()
-    val edge = if (instrument) BorderStroke(1.dp, Brush.verticalGradient(listOf(
-        if (rgbHighlight) accent.copy(alpha = if (dark) .65f else .50f)
-        else scheme.outlineVariant,
-        scheme.outlineVariant.copy(alpha = .55f)
-    ))) else null
+    val edge = if (instrument) instrumentSurfaceBorder(emphasized = rgbHighlight) else null
     Card(modifier = modifier, shape = shape, colors = colors, border = edge,
         elevation = CardDefaults.cardElevation(defaultElevation =
-            if (!instrument) 0.dp else if (rgbHighlight) 4.dp else 2.dp)) {
+            if (!instrument || LocalAppDarkTheme.current) 0.dp else if (rgbHighlight) 5.dp else 3.dp)) {
         Column(panelModifier, content = content)
     }
 }
 
 @Composable
-internal fun AdaptiveHeroPair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
+internal fun AdaptiveHeroPair(first: @Composable () -> Unit, second: @Composable () -> Unit, stacked: Boolean = false) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 340.dp && LocalDensity.current.fontScale <= 1.15f) {
+        if (!stacked && maxWidth >= 340.dp && LocalDensity.current.fontScale <= 1.15f) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(.42f), horizontalAlignment = Alignment.CenterHorizontally) { first() }
@@ -187,6 +188,64 @@ internal fun AdaptiveHeroPair(first: @Composable () -> Unit, second: @Composable
             }
         }
     }
+}
+
+/** Static optical gradients keep the text contrast stable at every stop. */
+internal fun referenceActionStops(dark: Boolean, violet: Boolean): List<Color> =
+    if (violet) listOf(Color(0xFF5638D6), CosmicActionViolet, Color(0xFF30209F))
+    else if (dark) listOf(Color(0xFF145CCB), CosmicActionCobalt, Color(0xFF0032B8))
+    else listOf(Color(0xFF1646C6), Color(0xFF0034CA), Color(0xFF0031B6))
+
+@Composable
+internal fun ReferenceActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    violet: Boolean = false,
+    content: @Composable RowScope.() -> Unit
+) {
+    val dark = LocalAppDarkTheme.current
+    val shape = RoundedCornerShape(24.dp)
+    val stops = referenceActionStops(dark, violet)
+    val background = Brush.verticalGradient(stops)
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp).clip(shape)
+            .background(background)
+            .border(1.dp, if (dark) Color(0xFF5989C6) else stops.first(), shape),
+        shape = shape,
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = Color.Transparent, contentColor = Color.White
+        ),
+        content = content
+    )
+}
+
+/** Outlined selected tabs, with no accent fill across the AMOLED canvas. */
+@Composable
+internal fun referenceTabColors(): SelectableChipColors {
+    val colors = MaterialTheme.colorScheme
+    return FilterChipDefaults.filterChipColors(
+        containerColor = colors.surface,
+        labelColor = colors.onSurface,
+        selectedContainerColor = colors.surface,
+        selectedLabelColor = colors.primary,
+        selectedLeadingIconColor = colors.primary
+    )
+}
+
+@Composable
+internal fun referenceControlBorder(selected: Boolean): BorderStroke =
+    BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.outlineVariant)
+
+@Composable
+internal fun referenceAssistColors(accent: Boolean = false): ChipColors {
+    val colors = MaterialTheme.colorScheme
+    return AssistChipDefaults.assistChipColors(
+        containerColor = colors.surface,
+        labelColor = if (accent) colors.primary else colors.onSurface,
+        leadingIconContentColor = colors.primary
+    )
 }
 
 /** Progress is derived from the selected date, not the reference image. */
@@ -208,15 +267,18 @@ internal fun ReferenceTabs(labels: List<String>, selected: Int, tag: String, onS
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         labels.forEachIndexed { index, label ->
-            FilterChip(selected = selected == index, onClick = { onSelect(index) },
+            val calculator = LocalCalculatorTheme.current
+            val active = selected == index
+            FilterChip(selected = active, onClick = { onSelect(index) },
                 label = { Text(label) },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                    if (LocalInstrumentDepth.current && !LocalCalculatorTheme.current) 12.dp else 22.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = if (LocalCalculatorTheme.current)
-                        MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = if (LocalCalculatorTheme.current)
-                        MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimaryContainer),
+                shape = RoundedCornerShape(22.dp),
+                colors = if (calculator) FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    labelColor = MaterialTheme.colorScheme.onSurface,
+                    selectedContainerColor = Color(0xFF1646C6), selectedLabelColor = Color.White
+                ) else referenceTabColors(),
+                border = if (calculator) FilterChipDefaults.filterChipBorder(enabled = true, selected = active)
+                    else referenceControlBorder(active),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("${tag}_$index"))
         }
     }

@@ -13,7 +13,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
-private val CalculatorDarkColorScheme = darkColorScheme(
+// Neutral OLED surfaces, shared by the instrument and calculator shells.
+private val AmoledPanel = Color(0xFF080808)
+private val AmoledRaised = Color(0xFF101010)
+private val AmoledHighest = Color(0xFF181818)
+
+internal val CalculatorDarkColorScheme = darkColorScheme(
     primary = LunarGold,
     onPrimary = OnLunarGold,
     primaryContainer = LunarGoldContainer,
@@ -26,82 +31,94 @@ private val CalculatorDarkColorScheme = darkColorScheme(
     onTertiary = MidnightCosmos,
     background = AmoledPureBlack,
     onBackground = StarlightWhite,
-    surface = CosmicSurface,
+    surface = AmoledPureBlack,
     onSurface = StarlightWhite,
-    surfaceVariant = CosmicElevated,
+    surfaceVariant = AmoledRaised,
     onSurfaceVariant = MoonstoneSilver,
     outline = CosmicOutline,
     outlineVariant = CosmicBorder,
+    surfaceTint = AmoledPureBlack,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = AmoledPureBlack,
+    surfaceContainer = AmoledPanel,
+    surfaceContainerHigh = AmoledRaised,
+    surfaceContainerHighest = AmoledHighest,
     error = EclipseCoral
 )
 
-// Cosmic surfaces for the non-calculator modules. The calculator retains its exact legacy palette.
+// Dark-only action colors keep white labels readable; cyan remains the telemetry accent.
+internal val CosmicActionCobalt = Color(0xFF1748DF)
+internal val CosmicActionViolet = Color(0xFF4825C7)
+
+// Shared Cosmic Almanac palette: warm ivory / cobalt and true black AMOLED.
 internal val CosmicDarkColorScheme = darkColorScheme(
-    primary = EnterpriseCyan,
-    onPrimary = Color(0xFF002333),
-    primaryContainer = Color(0xFF103B50),
-    onPrimaryContainer = Color(0xFFB5E9FF),
-    secondary = EnterpriseViolet,
-    onSecondary = Color(0xFF2D174F),
-    secondaryContainer = Color(0xFF382A60),
-    onSecondaryContainer = Color(0xFFE3D8FF),
-    tertiary = EnterpriseGold,
+    primary = Color(0xFF6BD5FF),
+    onPrimary = Color(0xFF002233),
+    primaryContainer = Color(0xFF102B59),
+    onPrimaryContainer = Color(0xFFE1ECFF),
+    secondary = Color(0xFFC2AEFF),
+    onSecondary = Color(0xFF24134B),
+    secondaryContainer = Color(0xFF25305B),
+    onSecondaryContainer = Color(0xFFE6ECFF),
+    tertiary = Color(0xFFFFD166),
     onTertiary = Color(0xFF382900),
     tertiaryContainer = Color(0xFF4D3B13),
     onTertiaryContainer = Color(0xFFFFE5A0),
     background = AmoledPureBlack,
-    onBackground = EnterpriseText,
-    surface = CosmicSurface,
-    onSurface = EnterpriseText,
-    surfaceVariant = CosmicElevated,
-    onSurfaceVariant = EnterpriseMuted,
+    onBackground = Color(0xFFF5F3EC),
+    surface = AmoledPureBlack,
+    onSurface = Color(0xFFF5F3EC),
+    surfaceVariant = AmoledRaised,
+    onSurfaceVariant = Color(0xFFC3CDD9),
     outline = CosmicOutline,
     outlineVariant = CosmicBorder,
-    error = Color(0xFFFFB4A9),
+    surfaceTint = AmoledPureBlack,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = AmoledPureBlack,
+    surfaceContainer = AmoledPanel,
+    surfaceContainerHigh = AmoledRaised,
+    surfaceContainerHighest = AmoledHighest,
+    error = Color(0xFFFFA5B5),
     onError = Color(0xFF690007),
     errorContainer = Color(0xFF7F2223),
     onErrorContainer = Color(0xFFFFDAD6)
 )
 
 internal val CosmicLightColorScheme = lightColorScheme(
-    primary = Color(0xFF006087),
+    primary = Color(0xFF1646C6),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFC5EBFF),
-    onPrimaryContainer = Color(0xFF002D42),
-    secondary = Color(0xFF6249A2),
+    primaryContainer = Color(0xFFDCE7FF),
+    onPrimaryContainer = Color(0xFF142D69),
+    secondary = Color(0xFF5331A8),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE8DFFF),
-    onSecondaryContainer = Color(0xFF302052),
-    tertiary = Color(0xFF765A0F),
+    secondaryContainer = Color(0xFFE1E8FA),
+    onSecondaryContainer = Color(0xFF20345E),
+    tertiary = Color(0xFF79510C),
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFFFE8AA),
     onTertiaryContainer = Color(0xFF382900),
-    background = Color.White,
-    onBackground = Color(0xFF14213B),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF14213B),
-    surfaceVariant = Color(0xFFF0F0F0),
-    onSurfaceVariant = Color(0xFF40516D),
-    outline = Color(0xFF64748B),
-    outlineVariant = Color(0xFFD6D6D6),
-    error = Color(0xFFB3261E),
+    background = Color(0xFFF8F2E6),
+    onBackground = Color(0xFF171C26),
+    surface = Color(0xFFFFFAF2),
+    onSurface = Color(0xFF171C26),
+    surfaceVariant = Color(0xFFEFE3D0),
+    onSurfaceVariant = Color(0xFF4A463F),
+    outline = Color(0xFF827667),
+    outlineVariant = Color(0xFFD6C8B5),
+    surfaceTint = Color(0xFF1646C6),
+    surfaceContainerLowest = Color(0xFFFFFCF7),
+    surfaceContainerLow = Color(0xFFFFFAF2),
+    surfaceContainer = Color(0xFFF8F2E6),
+    surfaceContainerHigh = Color(0xFFF2E8D8),
+    surfaceContainerHighest = Color(0xFFEFE3D0),
+    error = Color(0xFF9D1532),
     onError = Color.White,
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002)
 )
 
-// Instrument-only surfaces: leave both legacy schemes untouched for the calculator.
-internal val InstrumentDarkColorScheme = CosmicDarkColorScheme.copy(
-    surface = Color(0xFF151C27),
-    surfaceVariant = Color(0xFF233044),
-    outlineVariant = Color(0xFF40536C)
-)
-
-internal val InstrumentLightColorScheme = CosmicLightColorScheme.copy(
-    background = Color(0xFFF1F5FA),
-    surfaceVariant = Color(0xFFE4ECF6),
-    outlineVariant = Color(0xFF9CACBF)
-)
+internal val InstrumentDarkColorScheme = CosmicDarkColorScheme
+internal val InstrumentLightColorScheme = CosmicLightColorScheme
 
 internal val LocalInstrumentDepth = staticCompositionLocalOf { false }
 internal val LocalAppDarkTheme = staticCompositionLocalOf { true }
@@ -138,7 +155,7 @@ fun ApplicationTheme(
     content: @Composable () -> Unit
 ) {
     val dark = mode.isDark(isSystemInDarkTheme())
-    // Follow system brightness, not dynamic wallpaper colors; preserve TodUno accents.
+    // Automatic follows system brightness without dynamic wallpaper colors.
     val scheme = if (dark) CosmicDarkColorScheme else CosmicLightColorScheme
     CompositionLocalProvider(
         LocalAppDarkTheme provides dark,

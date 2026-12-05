@@ -20,6 +20,9 @@ import com.example.domain.SimpleDate
 import com.example.notifications.SeleniaAlertManager
 import com.example.widget.SeleniaMoonWidgetProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -56,7 +59,8 @@ data class CalendarNote(
     val eventStart: String? = null,
     val eventEnd: String? = null,
     val eventZone: String? = null,
-    val seriesId: String? = null
+    val seriesId: String? = null,
+    val externalUid: String? = null
 ) {
     fun formattedReminderTime(): String =
         "%02d:%02d".format(Locale.US, reminderHour.coerceIn(0, 23), reminderMinute.coerceIn(0, 59))
@@ -147,7 +151,9 @@ data class SeleniaUiState(
 
 class SeleniaViewModel(
     private val repository: SeleniaRepository? = null,
-    appContext: Context? = null
+    appContext: Context? = null,
+    // In-memory preview/host tests may run synchronously; the real app uses Default.
+    private val calendarDispatcher: CoroutineDispatcher? = if (repository == null) null else Dispatchers.Default
 ) : ViewModel() {
 
     private val appContext: Context? = appContext?.applicationContext
@@ -155,6 +161,9 @@ class SeleniaViewModel(
     private var hasHydratedClockState = false
     private val _uiState = MutableStateFlow(createInitialState())
     val uiState: StateFlow<SeleniaUiState> = _uiState.asStateFlow()
+    private var calendarNavigationJob: Job? = null
+    private data class CalendarRequest(val target: CalendarNavigationTarget, val today: SimpleDate)
+    private var requestedCalendar: CalendarRequest? = null
 
     init {
         if (repository != null) {
@@ -184,8 +193,7 @@ class SeleniaViewModel(
                         val preview = if (current.expression.isBlank()) {
                             current.liveResultPreview
                         } else {
-                            ScientificCalculatorEngine.evaluate(current.expression, settings.isRadiansMode)
-                                .map { ScientificCalculatorEngine.formatNumber(it) }
+                            ScientificCalculatorEngine.evaluateFormatted(current.expression, settings.isRadiansMode)
                                 .getOrDefault(current.liveResultPreview)
                         }
 
@@ -311,25 +319,12 @@ class SeleniaViewModel(
     fun onAppResumed() {
         val currentToday = LunarAstronomer.today()
         val nowMono = currentMonotonicMs()
-        var dayChanged = false
+        val dayChanged = refreshCalendarDate(currentToday)
         var timerCompletedWhileStopped = false
         var completedTimerSec = 300
 
         _uiState.update { current ->
             var next = current
-            if (current.today != currentToday) {
-                dayChanged = true
-                val wasSelectedOnOldToday = current.selectedDate == current.today
-                val nextSelected = if (wasSelectedOnOldToday) currentToday else current.selectedDate
-                next = next.copy(
-                    today = currentToday,
-                    selectedDate = nextSelected,
-                    calendarCells = LunarAstronomer.getMonthGrid(next.displayYear, next.displayMonth, currentToday),
-                    selectedDayLunarInfo = LunarAstronomer.getLunarInfo(nextSelected),
-                    upcomingMajorPhases = LunarAstronomer.getUpcomingMajorPhases(nextSelected, count = 4),
-                    upcomingCelestialEvents = LunarAstronomer.getUpcomingCelestialEvents(nextSelected, count = 6)
-                )
-            }
             if (next.timerRunning && nowMono >= next.timerEndTargetMonoMs) {
                 timerCompletedWhileStopped = true
                 completedTimerSec = next.timerTotalSeconds
@@ -343,11 +338,13 @@ class SeleniaViewModel(
         }
 
         if (dayChanged) {
-            appContext?.let {
-                SeleniaMoonWidgetProvider.refreshAllWidgets(
-                    context = it,
-                    isNorthernHemisphereOverride = _uiState.value.isNorthernHemisphere
-                )
+            appContext?.let { ctx ->
+                viewModelScope.launch(Dispatchers.Default) {
+                    SeleniaMoonWidgetProvider.refreshAllWidgets(
+                        context = ctx,
+                        isNorthernHemisphereOverride = _uiState.value.isNorthernHemisphere
+                    )
+                }
             }
         }
         if (timerCompletedWhileStopped && repository != null) {
@@ -705,90 +702,78 @@ class SeleniaViewModel(
 
     // --- Calendar, Notes & JSON Backup/Restore ---
 
-    fun selectDate(date: SimpleDate) {
-        _uiState.update { current ->
-            if (date == current.selectedDate &&
-                date.year == current.displayYear &&
-                date.month == current.displayMonth
-            ) {
-                return@update current
-            }
-            val needMonthRefresh = date.year != current.displayYear || date.month != current.displayMonth
-            val newCells = if (needMonthRefresh) {
-                LunarAstronomer.getMonthGrid(date.year, date.month, current.today)
-            } else {
-                current.calendarCells
-            }
-            val newMilestones = if (needMonthRefresh) {
-                LunarAstronomer.getMonthMajorMilestones(date.year, date.month)
-            } else {
-                current.monthMilestones
-            }
-            val firstCachedEventDate = current.upcomingCelestialEvents.firstOrNull()?.date
-            val newCelestialEvents = if (
-                !needMonthRefresh &&
-                firstCachedEventDate != null &&
-                date <= firstCachedEventDate &&
-                date >= current.selectedDate
-            ) {
-                current.upcomingCelestialEvents
-            } else {
-                LunarAstronomer.getUpcomingCelestialEvents(date, count = 6)
-            }
+    private fun calendarTarget(): CalendarNavigationTarget =
+        requestedCalendar?.target ?: CalendarNavigationTarget.from(_uiState.value)
 
-            current.copy(
-                selectedDate = date,
-                displayYear = date.year,
-                displayMonth = date.month,
-                calendarCells = newCells,
-                monthMilestones = newMilestones,
-                selectedDayLunarInfo = LunarAstronomer.getLunarInfo(date),
-                upcomingMajorPhases = LunarAstronomer.getUpcomingMajorPhases(date, count = 4),
-                upcomingCelestialEvents = newCelestialEvents
-            )
+    /** Reconcile midnight or timezone changes through the same latest-wins pipeline. */
+    internal fun refreshCalendarDate(today: SimpleDate): Boolean {
+        val base = _uiState.value
+        val previousToday = requestedCalendar?.today ?: base.today
+        if (today == previousToday) return false
+        val target = calendarTarget()
+        val next = if (target.date == previousToday) {
+            val selected = target.select(today)
+            if (target.year == previousToday.year && target.month == previousToday.month) selected
+            else target.copy(date = selected.date)
+        } else target
+        requestCalendar(next, today)
+        return true
+    }
+
+    /**
+     * Called on Main from UI. Cancel obsolete navigation, compute outside the
+     * atomic update and publish a coherent date/month/ephemeris snapshot.
+     */
+    private fun requestCalendar(
+        target: CalendarNavigationTarget,
+        today: SimpleDate = requestedCalendar?.today ?: _uiState.value.today
+    ) {
+        calendarNavigationJob?.cancel()
+        requestedCalendar = null
+        val current = _uiState.value
+        if (target == CalendarNavigationTarget.from(current) && today == current.today) return
+        val dispatcher = calendarDispatcher
+        if (dispatcher == null) {
+            val result = calculateCalendarNavigation(current, target, today)
+            _uiState.update { result.applyTo(it) }
+            return
+        }
+        // A fresh request object prevents an old cancelled job from clearing a new
+        // request even when the target itself is reused by a midnight refresh.
+        val request = CalendarRequest(target, today)
+        requestedCalendar = request
+        calendarNavigationJob = viewModelScope.launch {
+            try {
+                val base = _uiState.value
+                val result = withContext(dispatcher) {
+                    val work = currentCoroutineContext()
+                    calculateCalendarNavigation(base, request.target, request.today) { work.ensureActive() }
+                }
+                ensureActive()
+                if (requestedCalendar === request) _uiState.update { result.applyTo(it) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                android.util.Log.w("TodUnoCalendar", "Calendar navigation failed", failure)
+            } finally {
+                if (requestedCalendar === request) requestedCalendar = null
+            }
         }
     }
+
+    fun selectDate(date: SimpleDate) = requestCalendar(calendarTarget().select(date))
 
     fun stepSelectedDay(deltaDays: Int) {
-        val nextDate = LunarAstronomer.addDays(_uiState.value.selectedDate, deltaDays)
-        selectDate(nextDate)
+        val target = calendarTarget()
+        requestCalendar(target.select(LunarAstronomer.addDays(target.date, deltaDays)))
     }
 
-    fun jumpToToday() {
-        selectDate(LunarAstronomer.today())
-    }
+    fun jumpToToday() = selectDate(LunarAstronomer.today())
 
-    fun jumpToYearMonth(year: Int, month: Int) {
-        val safeYear = year.coerceIn(1900, 2150)
-        val safeMonth = month.coerceIn(1, 12)
-        val currentDay = _uiState.value.selectedDate.day
-        val clampedDay = currentDay.coerceAtMost(LunarAstronomer.daysInMonth(safeYear, safeMonth))
-        selectDate(SimpleDate(safeYear, safeMonth, clampedDay))
-    }
+    fun jumpToYearMonth(year: Int, month: Int) =
+        requestCalendar(calendarTarget().jump(year, month))
 
-    fun changeMonth(deltaMonths: Int) {
-        _uiState.update { current ->
-            var targetMonth = current.displayMonth + deltaMonths
-            var targetYear = current.displayYear
-            while (targetMonth > 12) {
-                targetMonth -= 12
-                targetYear += 1
-            }
-            while (targetMonth < 1) {
-                targetMonth += 12
-                targetYear -= 1
-            }
-            targetYear = targetYear.coerceIn(1900, 2150)
-            val newCells = LunarAstronomer.getMonthGrid(targetYear, targetMonth, current.today)
-            val newMilestones = LunarAstronomer.getMonthMajorMilestones(targetYear, targetMonth)
-            current.copy(
-                displayYear = targetYear,
-                displayMonth = targetMonth,
-                calendarCells = newCells,
-                monthMilestones = newMilestones
-            )
-        }
-    }
+    fun changeMonth(deltaMonths: Int) = requestCalendar(calendarTarget().moveMonth(deltaMonths))
 
     // With a repository, the persisted settings flow publishes the new value.
     /** The caller awaits a successful persistence transaction before showing confirmation. */
@@ -800,8 +785,7 @@ class SeleniaViewModel(
         } else {
             _uiState.update { current ->
                 val preview = if (current.expression.isBlank()) "0" else
-                    ScientificCalculatorEngine.evaluate(current.expression, defaults.isRadiansMode)
-                        .map { ScientificCalculatorEngine.formatNumber(it) }
+                    ScientificCalculatorEngine.evaluateFormatted(current.expression, defaults.isRadiansMode)
                         .getOrDefault(current.liveResultPreview)
                 current.copy(
                     appearanceMode = defaults.appearanceMode,
@@ -863,6 +847,24 @@ class SeleniaViewModel(
         appContext?.let { SeleniaAlertManager.syncUpcomingLunarPhaseAlerts(it, enabled) }
     }
 
+    /** Explicit date avoids a race with the asynchronous calendar navigation state. */
+    internal suspend fun addVoiceReminder(date: SimpleDate, title: String, hour: Int, minute: Int): String {
+        val context = appContext ?: return "El almacenamiento de recordatorios no está disponible."
+        val repo = repository ?: return "El almacenamiento de recordatorios no está disponible."
+        if (!com.example.domain.AgendaPolicy.validTitle(title) || hour !in 0..23 || minute !in 0..59)
+            return "El recordatorio no es válido."
+        val calendar = java.util.Calendar.getInstance().apply {
+            clear()
+            set(date.year, date.month - 1, date.day, hour, minute, 0)
+        }
+        if (calendar.timeInMillis <= System.currentTimeMillis()) return "La hora del recordatorio ya pasó."
+        val id = repo.insertNote(date, title, "Recordatorio", true, hour, minute)
+        if (id <= 0L) return "No se guardó el recordatorio; comprueba si ya existe."
+        SeleniaAlertManager.scheduleNoteReminder(context, id, date, title, "Recordatorio",
+            hour, minute, allowMissedToday = false)
+        return "Recordatorio guardado. Comprueba el calendario para revisar el aviso."
+    }
+
     fun addNoteForSelectedDate(
         title: String,
         category: String,
@@ -871,18 +873,12 @@ class SeleniaViewModel(
         reminderMinute: Int = 0
     ) {
         val cleanTitle = title.trim().take(240)
-        if (cleanTitle.isEmpty()) return
+        if (!com.example.domain.AgendaPolicy.validTitle(cleanTitle)) return
         val cleanCategory = category.trim().ifBlank { "Nota" }.take(48)
         val safeHour = reminderHour.coerceIn(0, 23)
         val safeMinute = reminderMinute.coerceIn(0, 59)
         val targetDate = _uiState.value.selectedDate
         val key = targetDate.toStorageKey()
-        val alreadyExists = _uiState.value.notesByDate[key].orEmpty().any {
-            it.title.equals(cleanTitle, ignoreCase = true) &&
-                it.category.equals(cleanCategory, ignoreCase = true)
-        }
-        if (alreadyExists) return
-
         if (repository != null) {
             viewModelScope.launch {
                 val insertedId = repository.insertNote(
@@ -893,7 +889,7 @@ class SeleniaViewModel(
                     reminderHour = safeHour,
                     reminderMinute = safeMinute
                 )
-                if (reminderEnabled && appContext != null) {
+                if (insertedId > 0L && reminderEnabled && appContext != null) {
                     SeleniaAlertManager.scheduleNoteReminder(
                         context = appContext,
                         noteId = insertedId,
@@ -942,7 +938,7 @@ class SeleniaViewModel(
         reminderMinute: Int = 0
     ) {
         val cleanTitle = title.trim().take(240)
-        if (cleanTitle.isEmpty()) return
+        if (!com.example.domain.AgendaPolicy.validTitle(cleanTitle)) return
         val cleanCategory = category.trim().ifBlank { "Nota" }.take(48)
         val safeHour = reminderHour.coerceIn(0, 23)
         val safeMinute = reminderMinute.coerceIn(0, 59)
@@ -996,10 +992,13 @@ class SeleniaViewModel(
     }
 
     fun deleteNote(date: SimpleDate, noteId: Long) {
-        appContext?.let { SeleniaAlertManager.cancelNoteReminder(it, noteId) }
         if (repository != null) {
-            viewModelScope.launch { repository.deleteNote(noteId) }
+            viewModelScope.launch {
+                repository.deleteNote(noteId)
+                appContext?.let { SeleniaAlertManager.cancelNoteReminder(it, noteId) }
+            }
         } else {
+            appContext?.let { SeleniaAlertManager.cancelNoteReminder(it, noteId) }
             _uiState.update { current ->
                 val key = date.toStorageKey()
                 val updated = current.notesByDate[key].orEmpty().filterNot { it.id == noteId }
@@ -1018,18 +1017,23 @@ class SeleniaViewModel(
         val repo = repository
         if (repo != null) {
             viewModelScope.launch {
-                runCatching { repo.exportBackupJson() }
-                    .onSuccess { json ->
-                        onReady(json)
-                        _uiState.update {
-                            it.copy(backupStatusMessage = "Respaldo JSON exportado correctamente.")
-                        }
+                try {
+                    val json = repo.exportBackupJson()
+                    onReady(json)
+                    _uiState.update {
+                        it.copy(backupStatusMessage = "Respaldo JSON preparado. Selecciona dónde guardarlo.")
                     }
-                    .onFailure {
-                        _uiState.update {
-                            it.copy(backupStatusMessage = "No se pudo generar el respaldo JSON.")
-                        }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: com.example.data.BackupRequiresPartsException) {
+                    _uiState.update {
+                        it.copy(backupStatusMessage = "Respaldo grande. Usa Ajustes > Exportar JSON por partes.")
                     }
+                } catch (_: Exception) {
+                    _uiState.update {
+                        it.copy(backupStatusMessage = "No se pudo generar un respaldo JSON válido.")
+                    }
+                }
             }
         } else {
             _uiState.update {
@@ -1037,6 +1041,9 @@ class SeleniaViewModel(
             }
         }
     }
+
+    suspend fun exportBackupJsonParts(onPart: suspend (Int, String) -> Unit): Int =
+        requireNotNull(repository) { "Local storage unavailable" }.exportBackupJsonParts(onPart)
 
     fun changeAgendaSeries(seriesId: String, title: String?, onComplete: (String) -> Unit) {
         val repo = repository ?: return onComplete("Almacenamiento local no disponible.")
@@ -1147,8 +1154,7 @@ class SeleniaViewModel(
             val preview = if (current.expression.isBlank()) {
                 "0"
             } else {
-                ScientificCalculatorEngine.evaluate(current.expression, nextRad)
-                    .map { ScientificCalculatorEngine.formatNumber(it) }
+                ScientificCalculatorEngine.evaluateFormatted(current.expression, nextRad)
                     .getOrDefault(current.liveResultPreview)
             }
             current.copy(
@@ -1182,8 +1188,7 @@ class SeleniaViewModel(
                 else -> base + token
             }
 
-            val preview = ScientificCalculatorEngine.evaluate(newExpr, current.isRadiansMode)
-                .map { ScientificCalculatorEngine.formatNumber(it) }
+            val preview = ScientificCalculatorEngine.evaluateFormatted(newExpr, current.isRadiansMode)
                 .getOrDefault(current.liveResultPreview)
             current.copy(
                 expression = newExpr,
@@ -1209,8 +1214,7 @@ class SeleniaViewModel(
     fun onCalculatorExpressionChanged(expression: String) {
         if (expression.length > ScientificCalculatorEngine.MAX_EXPRESSION_LENGTH) return
         _uiState.update { current ->
-            val preview = if (expression.isBlank()) "0" else ScientificCalculatorEngine.evaluate(expression, current.isRadiansMode)
-                .map { ScientificCalculatorEngine.formatNumber(it) }.getOrDefault("Error")
+            val preview = if (expression.isBlank()) "0" else ScientificCalculatorEngine.evaluateFormatted(expression, current.isRadiansMode).getOrDefault("Error")
             current.copy(expression = expression, liveResultPreview = preview)
         }
     }
@@ -1232,8 +1236,7 @@ class SeleniaViewModel(
             val preview = if (newExpr.isEmpty()) {
                 "0"
             } else {
-                ScientificCalculatorEngine.evaluate(newExpr, current.isRadiansMode)
-                    .map { ScientificCalculatorEngine.formatNumber(it) }
+                ScientificCalculatorEngine.evaluateFormatted(newExpr, current.isRadiansMode)
                     .getOrDefault(current.liveResultPreview)
             }
             current.copy(
@@ -1248,10 +1251,9 @@ class SeleniaViewModel(
         _uiState.update { current ->
             val trimmedExpr = current.expression.trim()
             if (trimmedExpr.isEmpty()) return@update current
-            val evalResult = ScientificCalculatorEngine.evaluate(trimmedExpr, current.isRadiansMode)
+            val evalResult = ScientificCalculatorEngine.evaluateFormatted(trimmedExpr, current.isRadiansMode)
             evalResult.fold(
-                onSuccess = { num ->
-                    val formatted = ScientificCalculatorEngine.formatNumber(num)
+                onSuccess = { formatted ->
                     val topRecord = current.calculationHistory.firstOrNull()
                     val isTrivialIdentity = customBadge == null && trimmedExpr == formatted
                     val isConsecutiveDuplicate = topRecord != null &&

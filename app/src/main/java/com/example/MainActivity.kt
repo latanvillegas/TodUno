@@ -26,6 +26,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.domain.AppearanceMode
+import com.example.ui.theme.CosmicDarkColorScheme
+import com.example.ui.theme.CosmicLightColorScheme
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -67,6 +73,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -96,6 +103,9 @@ import com.example.ui.SeleniaUiState
 import com.example.ui.SeleniaViewModel
 import com.example.ui.components.SeleniaModule3DIcon
 import com.example.ui.components.TodUnoSettingsDialog
+import com.example.voice.VoiceAssistantDialog
+import com.example.voice.VoiceAssistantEntry
+import com.example.voice.VoiceAnnouncements
 import com.example.ui.screens.CalculatorScreen
 import com.example.ui.screens.CalendarScreen
 import com.example.ui.screens.ClockScreen
@@ -225,10 +235,16 @@ fun SeleniaApp(
     }
 }
 
+// Navigation follows the shared appearance: warm light for Claro, AMOLED for Oscuro, Android theme for Automático.
+internal val NavigationRailBackgroundKey = SemanticsPropertyKey<Color>("NavigationRailBackground")
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewModel) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showVoice by rememberSaveable { mutableStateOf(false) }
+    VoiceAnnouncements(uiState, suspended = showVoice || showSettings)
+    if (showVoice) VoiceAssistantDialog(uiState, viewModel) { showVoice = false }
     BackHandler(enabled = showSettings || uiState.currentDestination != AppDestination.CALENDAR) {
         if (showSettings) showSettings = false else viewModel.navigateTo(AppDestination.CALENDAR)
     }
@@ -262,15 +278,23 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                         showSettings = true
                     }
                 } else {
-                    NavigationRail(
-                        containerColor = if (LocalInstrumentDepth.current)
-                            MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.width(standardRailWidth).fillMaxHeight(),
+                    val railDark = LocalAppDarkTheme.current
+                    val railColors = if (railDark) CosmicDarkColorScheme else CosmicLightColorScheme
+                    val railBackground = railColors.background
+                    CompositionLocalProvider(LocalAppDarkTheme provides railDark) {
+                      MaterialTheme(colorScheme = railColors) {
+                        NavigationRail(
+                        containerColor = railBackground,
+                        contentColor = railColors.onBackground,
+                        modifier = Modifier.width(standardRailWidth).fillMaxHeight()
+                            .semantics { this[NavigationRailBackgroundKey] = railBackground }
+                            .testTag("main_navigation_rail"),
                         header = {
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.primary)
+                                    color = if (railDark) railColors.onBackground else MaterialTheme.colorScheme.primary)
                                 SettingsEntry { showSettings = true }
+                                VoiceAssistantEntry { showVoice = true }
                             }
                         }
                     ) {
@@ -290,11 +314,19 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                                     Text(stringResource(item.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         style = MaterialTheme.typography.labelSmall)
                                 },
+                                colors = if (railDark) NavigationRailItemDefaults.colors(
+                                    selectedIconColor = Color.Unspecified,
+                                    selectedTextColor = railColors.onPrimaryContainer,
+                                    indicatorColor = railColors.primaryContainer,
+                                    unselectedIconColor = Color.Unspecified,
+                                    unselectedTextColor = railColors.onBackground
+                                ) else NavigationRailItemDefaults.colors(),
                                 modifier = Modifier.testTag(item.testTag)
                             )
                         }
                     }
-    
+                      }
+                    }
                 }
 
                 if (showSettings && illustratedRail) {
@@ -316,13 +348,12 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                 topBar = {
                     TopAppBar(
                         title = { Text(stringResource(R.string.app_name)) },
-                        actions = { SettingsEntry { showSettings = true } }
+                        actions = { VoiceAssistantEntry { showVoice = true }; SettingsEntry { showSettings = true } }
                     )
                 },
                 bottomBar = {
                     NavigationBar(
-                        containerColor = if (LocalInstrumentDepth.current)
-                            MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+                        containerColor = MaterialTheme.colorScheme.background,
                         tonalElevation = 0.dp
                     ) {
                         NAV_ITEMS.forEach { item ->
@@ -434,7 +465,12 @@ private fun ReferenceNavigationRail(
 @Composable
 private fun SettingsEntry(onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.testTag("open_settings")) {
-        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings_title))
+        if (LocalInstrumentDepth.current) {
+            Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings_title),
+                tint = MaterialTheme.colorScheme.primary)
+        } else {
+            Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings_title))
+        }
     }
 }
 
@@ -445,6 +481,12 @@ private fun SeleniaMainContent(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var requestedDayKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var openSelectedMoon by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(uiState.currentDestination) {
+        if (uiState.currentDestination != AppDestination.CALENDAR) requestedDayKey = null
+        if (uiState.currentDestination != AppDestination.MOON_OBSERVATORY) openSelectedMoon = false
+    }
     Crossfade(
         targetState = uiState.currentDestination,
         animationSpec = if (LocalAppAnimations.current) tween(220) else snap(),
@@ -461,9 +503,13 @@ private fun SeleniaMainContent(
                 onAddNote = viewModel::addNoteForSelectedDate,
                 onUpdateNote = viewModel::updateNote,
                 onDeleteNote = viewModel::deleteNote,
-                onExportBackupJson = viewModel::exportBackupJson,
-                onImportBackupJson = viewModel::importBackupJson,
-                onDismissBackupMessage = viewModel::dismissBackupStatusMessage,
+                onOpenMoon = {
+                    openSelectedMoon = true
+                    viewModel.navigateTo(AppDestination.MOON_OBSERVATORY)
+                },
+                onOpenSettings = onOpenSettings,
+                requestedDayKey = requestedDayKey,
+                onOpenSelectedDayHandled = { requestedDayKey = null },
                 onCreateRepetitions = viewModel::createAgendaRepetitions,
                 onChangeSeries = viewModel::changeAgendaSeries
             )
@@ -474,13 +520,20 @@ private fun SeleniaMainContent(
                 onJumpToToday = viewModel::jumpToToday,
                 onSelectDate = viewModel::selectDate,
                 onToggleHemisphere = viewModel::toggleHemisphere,
-                onSetLunarAlertsEnabled = viewModel::setLunarAlertsEnabled
+                onSetLunarAlertsEnabled = viewModel::setLunarAlertsEnabled,
+                onOpenCalendar = { date ->
+                    val targetDate = com.example.ui.CalendarNavigationTarget.from(uiState).select(date).date
+                    requestedDayKey = targetDate.storageKey
+                    viewModel.selectDate(targetDate)
+                    viewModel.navigateTo(AppDestination.CALENDAR)
+                },
+                openSelectedMoon = openSelectedMoon,
+                onOpenSelectedMoonHandled = { openSelectedMoon = false }
             )
 
             AppDestination.CLOCK -> ClockScreen(
                 uiState = uiState,
                 onSelectSubTab = viewModel::selectClockSubTab,
-                onSelectWatchDialPreset = viewModel::selectWatchDialPreset,
                 onToggle24HourFormat = viewModel::toggle24HourFormat,
                 onToggleWorldCity = viewModel::toggleWorldCity,
                 onToggleStopwatch = viewModel::toggleStopwatch,

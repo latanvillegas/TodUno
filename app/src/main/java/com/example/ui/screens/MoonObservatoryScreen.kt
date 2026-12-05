@@ -1,5 +1,14 @@
 package com.example.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import com.example.ui.components.instrumentSurfaceBorder
+import com.example.ui.components.instrumentSurfaceBrush
 import androidx.compose.runtime.mutableStateOf
 import com.example.ui.components.ReferenceTabs
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,6 +35,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -49,6 +59,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.IconButtonDefaults
+import com.example.ui.theme.CosmicActionCobalt
+import com.example.ui.theme.CosmicActionViolet
+import com.example.ui.components.ReferenceActionButton
+import com.example.ui.components.referenceAssistColors
+import com.example.ui.components.referenceControlBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +84,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -103,6 +121,9 @@ fun MoonObservatoryScreen(
     onSelectDate: (SimpleDate) -> Unit,
     onToggleHemisphere: () -> Unit,
     onSetLunarAlertsEnabled: (Boolean) -> Unit = {},
+    onOpenCalendar: (SimpleDate) -> Unit = {},
+    openSelectedMoon: Boolean = false,
+    onOpenSelectedMoonHandled: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -110,6 +131,16 @@ fun MoonObservatoryScreen(
     val hapticsEnabled = LocalAppHaptics.current
     var dragAccumulatedX by remember { mutableFloatStateOf(0f) }
     var referenceTab by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(openSelectedMoon) {
+        if (openSelectedMoon) {
+            referenceTab = 0
+            onOpenSelectedMoonHandled()
+        }
+    }
+    fun inspectDate(date: SimpleDate) {
+        onSelectDate(date)
+        referenceTab = 0
+    }
 
     val lunarAlertsPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -130,15 +161,15 @@ fun MoonObservatoryScreen(
         PremiumDashboard(tag = "moon_observatory_list", referencePanels = true) {
             fullWidthItem("moon_heading") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PremiumSectionHeader(stringResource(R.string.premium_moon_title), stringResource(R.string.premium_moon_subtitle))
-                    ReferenceTabs(listOf("Luna", "Ciclo lunar", "Eventos", "Efemérides", "Geometría 4D"), referenceTab,
+                    PremiumSectionHeader(stringResource(R.string.premium_moon_title), "")
+                    ReferenceTabs(listOf("Luna", "Ciclo lunar", "Fenómenos", "Efemérides", "Geometría 4D"), referenceTab,
                         "moon_reference_tab") { referenceTab = it }
                 }
             }
             // 1. Hero Realistic Selenite Lunar Sphere & Interactive Date Stepper
-            if (referenceTab == 0) mainPanelItem("hero_moon") {
+            if (referenceTab == 0) fullWidthItem("hero_moon") {
                 CosmicReferenceCard(
-                    rgbHighlight = true,
+                    rgbHighlight = false,
                     shape = MaterialTheme.shapes.extraLarge,
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
@@ -197,6 +228,11 @@ fun MoonObservatoryScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                     },
+                                    colors = if (LocalAppDarkTheme.current) FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = CosmicActionViolet,
+                                        selectedLabelColor = Color.White,
+                                        selectedLeadingIconColor = Color.White
+                                    ) else FilterChipDefaults.filterChipColors(),
                                     modifier = Modifier.testTag("hemisphere_toggle_chip")
                                 )
 
@@ -237,51 +273,38 @@ fun MoonObservatoryScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                 },
+                                colors = referenceAssistColors(),
+                                border = referenceControlBorder(false),
+                                shape = RoundedCornerShape(24.dp),
                                 modifier = Modifier.testTag("moon_today_button")
                             )
                         }
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        AdaptiveHeroPair(
+                        LunarHeroLayout(
                             first = {
-                                // Large 3D Realistic Moon Canvas (Selenite Pearl, or Umbral Copper on Lunar Eclipse)
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(112.dp)
-                                        .background(
-                                            Brush.radialGradient(listOf(
-                                                MaterialTheme.colorScheme.primary.copy(alpha = .16f),
-                                                Color.Transparent
-                                            )),
-                                            shape = androidx.compose.foundation.shape.CircleShape
-                                        )
-                                        .testTag("hero_moon_canvas")
-                                ) {
-                                    MoonPhaseBadgeIcon(phaseType = info.phaseType, size = 104.dp,
-                                        litColor = moonLitColor, southernHemisphere = !uiState.isNorthernHemisphere)
+                                val texture by rememberLunarTexture(info.phaseFraction, info.illuminationPercent,
+                                    uiState.isNorthernHemisphere)
+                                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    val diskSize = minOf(maxWidth, 248.dp)
+                                    Box(Modifier.size(diskSize).testTag("hero_moon_canvas").semantics {
+                                        contentDescription = "Luna simulada, " + info.phaseType.spanishName
+                                    }, contentAlignment = Alignment.Center) {
+                                        NaturalLunarDisk(phaseFraction = info.phaseFraction,
+                                            illuminationPercent = info.illuminationPercent,
+                                            isNorthernHemisphere = uiState.isNorthernHemisphere,
+                                            showInstrumentBezel = false, modifier = Modifier.fillMaxSize().padding(8.dp),
+                                            texture = texture.image)
+                                    }
                                 }
                             },
                             second = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.testTag("moon_phase_name_text")
-                                ) {
-                                    MoonPhaseBadgeIcon(
-                                        phaseType = info.phaseType,
-                                        size = 30.dp,
-                                        litColor = moonLitColor,
-                                        southernHemisphere = !uiState.isNorthernHemisphere
-                                    )
-                                    Text(
-                                        text = info.phaseType.spanishName,
-                                        style = MaterialTheme.typography.displaySmall,
-                                        color = if (LocalAppDarkTheme.current) moonLitColor else MaterialTheme.colorScheme.onSurface,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
+                                Text(info.phaseType.spanishName,
+                                    modifier = Modifier.testTag("moon_phase_name_text"),
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center)
         
                                 Text(
                                     text = uiState.selectedDate.formatSpanishLong().replaceFirstChar { it.uppercase() },
@@ -290,17 +313,20 @@ fun MoonObservatoryScreen(
                                     textAlign = TextAlign.Center
                                 )
         
-                                Surface(color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = MaterialTheme.shapes.medium,
-                                    modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("%.1f%%".format(Locale.US, info.illuminationPercent),
-                                            style = MaterialTheme.typography.displaySmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                        Text(stringResource(R.string.lunar_illumination_label),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                    }
+                                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("%.1f%%".format(Locale.US, info.illuminationPercent),
+                                        style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary)
+                                    Text("Iluminación · " + com.example.ui.components.formatLunarAge(info.lunarAgeDays),
+                                        style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    LinearProgressIndicator(progress = {
+                                        (info.illuminationPercent / 100.0).toFloat().coerceIn(0f, 1f)
+                                    }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                                        color = if (LocalAppDarkTheme.current) CosmicActionCobalt else MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.surfaceVariant)
                                 }
                                 // Real astronomical phenomenon badges (only shown when physically occurring on this date)
                                 if (info.lunarEclipseKind != LunarEclipseKind.NONE) {
@@ -347,9 +373,13 @@ fun MoonObservatoryScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        Text("Fase calculada a las 12:00 UTC · icono de fase, no imagen en directo.",
-                            style = MaterialTheme.typography.labelSmall,
+                        Text("Simulación · 12:00 UTC · orientación aprox. · color ilustrativo",
+                            style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { onOpenCalendar(uiState.selectedDate) },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("moon_open_calendar")) {
+                            Text("Ver en Calendario")
+                        }
 
                         // Date Stepper Row: -7d, -1d, [Relative Day Offset], +1d, +7d
                         val dayDeltaFromToday = remember(uiState.today, uiState.selectedDate) {
@@ -372,6 +402,11 @@ fun MoonObservatoryScreen(
                             )
                             FilledTonalIconButton(
                                 onClick = { onStepDay(-1) },
+                                colors = if (LocalAppDarkTheme.current) IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = CosmicActionCobalt, contentColor = Color.White
+                                ) else IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = Color(0xFF1646C6), contentColor = Color.White
+                                ),
                                 modifier = Modifier.testTag("moon_step_minus_1")
                             ) {
                                 Icon(
@@ -380,18 +415,23 @@ fun MoonObservatoryScreen(
                                 )
                             }
                             Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
+                                color = if (LocalAppDarkTheme.current) CosmicActionCobalt else MaterialTheme.colorScheme.primaryContainer,
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 Text(
                                     text = relativeDayLabel,
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    color = if (LocalAppDarkTheme.current) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                 )
                             }
                             FilledTonalIconButton(
                                 onClick = { onStepDay(1) },
+                                colors = if (LocalAppDarkTheme.current) IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = CosmicActionViolet, contentColor = Color.White
+                                ) else IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = CosmicActionViolet, contentColor = Color.White
+                                ),
                                 modifier = Modifier.testTag("moon_step_plus_1")
                             ) {
                                 Icon(
@@ -485,32 +525,17 @@ fun MoonObservatoryScreen(
             }
 
             // 3. 100% Real Global Astronomical Telemetry Grid (6 cards — zero simulated horizon guesses)
-            if (referenceTab == 0) mainPanelItem("telemetry_grid") {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.testTag("moon_telemetry_grid")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        TelemetryStatCard(
-                            label = stringResource(R.string.lunar_illumination_label),
-                            value = "${"%.1f".format(Locale.US, info.illuminationPercent)}%",
-                            subtitle = if (info.phaseFraction <= 0.5) "Elongación creciente" else "Elongación menguante",
-                            modifier = Modifier.weight(1f)
-                        )
-                        TelemetryStatCard(
-                            label = stringResource(R.string.lunar_age_label),
-                            value = "${"%.2f".format(Locale.US, info.lunarAgeDays)} d",
-                            subtitle = "Desde última Luna Nueva real",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+            if (referenceTab == 0) fullWidthItem("telemetry_grid") {
+                CosmicReferenceCard(Modifier.fillMaxWidth().testTag("moon_telemetry_grid")) {
+                  Column(Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Datos astronómicos", style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold)
+                    Text("Geocéntricas · 12:00 UTC",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    AdaptiveTelemetryRow {
                         TelemetryStatCard(
                             label = stringResource(R.string.distance_earth_moon),
                             value = "${info.distanceKm} km",
@@ -519,25 +544,25 @@ fun MoonObservatoryScreen(
                                 info.distanceKm >= 401000 -> "Apogeo lejano"
                                 else -> "Órbita elíptica media"
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = itemModifier
                         )
                         TelemetryStatCard(
                             label = stringResource(R.string.zodiac_constellation),
                             value = info.zodiacSign,
+                            valueColor = if (LocalAppDarkTheme.current) Color(0xFF63E6A1) else Color(0xFF176B39),
                             subtitle = "λ ${"%.1f".format(Locale.US, info.eclipticLongitudeDeg)}° (${"%.1f".format(Locale.US, info.zodiacDegreeInSign)}°)",
-                            modifier = Modifier.weight(1f)
+                            modifier = itemModifier
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    AdaptiveTelemetryRow {
                         val arcSeconds = (info.angularDiameterArcmin * 60.0).roundToInt()
                         TelemetryStatCard(
                             label = stringResource(R.string.angular_diameter_label),
                             value = "${"%.1f".format(Locale.US, info.angularDiameterArcmin)}′",
                             subtitle = "$arcSeconds″ disco aparente",
-                            modifier = Modifier.weight(1f)
+                            valueColor = if (LocalAppDarkTheme.current) Color(0xFF54E0DA) else Color(0xFF006C70),
+                            modifier = itemModifier
                         )
                         val nodeSubtitle = when {
                             abs(info.eclipticLatitudeDeg) < 1.35 -> "Cerca de nodo dracónico"
@@ -548,90 +573,26 @@ fun MoonObservatoryScreen(
                             label = stringResource(R.string.ecliptic_latitude_label),
                             value = "${"%+.2f".format(Locale.US, info.eclipticLatitudeDeg)}°",
                             subtitle = nodeSubtitle,
-                            modifier = Modifier.weight(1f)
+                            valueColor = if (LocalAppDarkTheme.current) Color(0xFF54E0DA) else Color(0xFF006C70),
+                            modifier = itemModifier
                         )
                     }
+                  }
                 }
             }
 
-            // 4. Upcoming 4 Major Phases (exact Meeus Ch. 49 dates)
-            if (referenceTab in 0..2) sidePanelItem("upcoming_phases") {
-                CosmicReferenceCard(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.upcoming_major_phases),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        uiState.upcomingMajorPhases.forEach { milestone ->
-                            val deltaDays = LunarAstronomer.daysBetween(uiState.selectedDate, milestone.date)
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                shape = MaterialTheme.shapes.medium,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(role = Role.Button) { onSelectDate(milestone.date) }
-                                    .testTag("upcoming_phase_${milestone.date.toStorageKey()}")
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        MoonPhaseBadgeIcon(
-                                            phaseType = milestone.phaseType,
-                                            size = 34.dp,
-                                            litColor = SELENITE_PEARL_LIT,
-                                            southernHemisphere = !uiState.isNorthernHemisphere
-                                        )
-                                        Column {
-                                            Text(
-                                                text = milestone.phaseType.spanishName,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = milestone.date.formatSpanishLong().replaceFirstChar { it.uppercase() },
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Text(
-                                            text = if (deltaDays == 0) "En esta fecha" else "En +$deltaDays d",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
+            if (referenceTab == 0) fullWidthItem("moon_more_details") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ReferenceActionButton(onClick = { referenceTab = 2 }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text("Fenómenos")
+                    }
+                    ReferenceActionButton(onClick = { referenceTab = 3 }, violet = true, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text("Efemérides")
                     }
                 }
             }
-
-            // 5. Dynamically Computed Supermoons & Solar/Lunar Eclipses (Meeus Ch. 54 — any year/century)
-            if (referenceTab in listOf(0, 2, 3) && uiState.upcomingCelestialEvents.isNotEmpty()) {
+            // All phenomenon detail belongs to this page.
+            if (referenceTab == 2 && uiState.upcomingCelestialEvents.isNotEmpty()) {
                 fullWidthItem("celestial_events") {
                     CosmicReferenceCard(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -652,12 +613,6 @@ fun MoonObservatoryScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            Text(
-                                text = "Calculados astronómicamente a partir de la fecha seleccionada. Toca cualquiera para inspeccionarlo:",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
                             uiState.upcomingCelestialEvents.forEach { event ->
                                 val deltaDays = LunarAstronomer.daysBetween(uiState.selectedDate, event.date)
                                 val badgeColor = when (event.kind) {
@@ -675,7 +630,7 @@ fun MoonObservatoryScreen(
                                             color = badgeColor.copy(alpha = 0.45f),
                                             shape = MaterialTheme.shapes.medium
                                         )
-                                        .clickable(role = Role.Button) { onSelectDate(event.date) }
+                                        .clickable(role = Role.Button) { inspectDate(event.date) }
                                         .testTag("celestial_event_${event.date.toStorageKey()}")
                                 ) {
                                     Column(
@@ -741,6 +696,11 @@ fun MoonObservatoryScreen(
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.secondary
                                         )
+                                        TextButton(onClick = { onOpenCalendar(event.date) },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                                .testTag("moon_event_calendar_${event.date.storageKey}")) {
+                                            Text("Ver en Calendario")
+                                        }
                                     }
                                 }
                             }
@@ -750,10 +710,10 @@ fun MoonObservatoryScreen(
             }
             if (referenceTab == 4) fullWidthItem("geometry4d") { com.example.ui.components.Geometry4DLab() }
             if (referenceTab == 3) fullWidthItem("local_astronomy") { com.example.ui.components.LocalAstronomyPanel(uiState) }
-            if (referenceTab == 0) fullWidthItem("reference_observer_position") {
+            if (referenceTab == 3) fullWidthItem("reference_observer_position") {
                 ReferenceObserverPosition(uiState)
             }
-            if (referenceTab == 0) fullWidthItem("reference_astronomy_tools") {
+            if (referenceTab == 3) fullWidthItem("reference_astronomy_tools") {
                 ReferenceAstronomyTools(uiState)
             }
             if (referenceTab == 2 && uiState.upcomingCelestialEvents.isEmpty()) fullWidthItem("events_empty") {
@@ -788,26 +748,53 @@ private fun AstronomicalPhenomenonBadge(
     }
 }
 
+// A full-width hero uses actual available width and font scale.
+@Composable
+private fun LunarHeroLayout(first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth.value / maxOf(1f, LocalDensity.current.fontScale) >= 420f) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(.40f), horizontalAlignment = Alignment.CenterHorizontally) { first() }
+                Column(Modifier.weight(.60f), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) { second() }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) { first(); second() }
+        }
+    }
+}
+
+@Composable
+private fun AdaptiveTelemetryRow(content: @Composable TelemetrySlots.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth.value / maxOf(1f, LocalDensity.current.fontScale) >= 280f) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TelemetrySlots(Modifier.weight(1f)).content()
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                TelemetrySlots(Modifier.fillMaxWidth()).content()
+            }
+        }
+    }
+}
+
+private class TelemetrySlots(val itemModifier: Modifier)
+
 @Composable
 private fun TelemetryStatCard(
     label: String,
     value: String,
     subtitle: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    valueColor: Color = MaterialTheme.colorScheme.primary
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier.border(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-            shape = MaterialTheme.shapes.medium
-        )
+    Column(
+        modifier = modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
@@ -815,15 +802,14 @@ private fun TelemetryStatCard(
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = valueColor
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary
             )
-        }
     }
 }

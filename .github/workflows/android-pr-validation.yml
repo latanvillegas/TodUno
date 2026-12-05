@@ -3,6 +3,7 @@ name: Android PR validation
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -34,11 +35,109 @@ jobs:
           validate-wrappers: true
           cache-read-only: true
           dependency-graph: disabled
-      - name: Verify release tests and lint without signing or publication
+      - name: Generate pinned offline country calendar catalog
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/toduno-holiday-venv"
+          "$RUNNER_TEMP/toduno-holiday-venv/bin/pip" install --disable-pip-version-check --require-hashes --only-binary=:all: -r tools/holiday_catalog/requirements.txt
+          PYTHONTZPATH="" "$RUNNER_TEMP/toduno-holiday-venv/bin/python" tools/holiday_catalog/generate.py app/src/main/assets/toduno_holidays
+      - name: Generate built-in basic Spanish audio
+        run: |
+          if ! command -v espeak >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends espeak
+          fi
+          python3 scripts/generate_basic_voice.py
+      - name: Test lightweight voice verification
+        run: |
+          python3 -m unittest discover -s scripts/tests -p test_lightweight_voice.py -v
+          python3 -m unittest discover -s scripts/tests -p test_basic_voice_bank.py -v
+      - name: Verify Release tests lint and unsigned APK
         env:
           TODUNO_CI_UNSIGNED_RELEASE: 'true'
         run: |
           set -euo pipefail
           cp .env.example .env
           chmod +x ./gradlew
-          ./gradlew --no-daemon --no-configuration-cache --continue --init-script .github/release-tools/release-only.init.gradle :app:testReleaseUnitTest :app:lintRelease
+          ./gradlew --no-daemon --no-configuration-cache --continue --init-script .github/release-tools/release-only.init.gradle :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+      - name: Verify lightweight production identity and audio assets
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          python3 scripts/verify_release.py --apk "$apk" --expected-package com.aistudio.selenialunar.kxmpzq --expected-version "$(python3 scripts/release_identity.py versionName)" --expected-version-code "$(python3 scripts/release_identity.py versionCode)" --manifest-only
+          if apksigner verify "$apk" >/dev/null 2>&1; then
+            echo "::error::Unexpected signed input in PR validation"
+            exit 1
+          fi
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
+          zipalign -c -P 16 -v 4 "$tmp/aligned.apk"
+          python3 scripts/verify_lightweight_voice.py "$apk"
+          python3 scripts/verify_basic_voice_bank.py "$apk"
+      - name: Upload generated Room v6 schema
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TodUno-Room-v6-schema
+          path: app/schemas/com.example.data.SeleniaDatabase/6.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload reproducible country calendar data
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TodUno-holiday-catalog-2026-2030
+          path: app/src/main/assets/toduno_holidays
+          if-no-files-found: error
+          retention-days: 7
+
+  voice-engine:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'build-voice-engine') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Prepare SDK
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-36.1/android.jar" || sdkmanager --install 'platforms;android-36.1'
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager --install 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          validate-wrappers: true
+          cache-read-only: true
+          dependency-graph: disabled
+      - name: Provision separate voice engine and notices
+        run: |
+          python3 scripts/provision_voice_runtime.py
+          python3 scripts/collect_voice_native_notices.py
+      - name: Assemble and lint optional voice engine
+        run: |
+          cp .env.example .env
+          chmod +x gradlew
+          ./gradlew --no-daemon --no-configuration-cache -PtodunoVoiceEngine=true :voice-engine:lintRelease :voice-engine:testReleaseUnitTest :voice-engine:assembleRelease
+      - name: Validate unsigned companion and packaged notices
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          apk=voice-engine/build/outputs/apk/release/voice-engine-release-unsigned.apk
+          python3 scripts/verify_release.py --apk "$apk" --expected-package com.toduno.voiceengine --expected-version 1.0.1 --expected-version-code 2 --manifest-only
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.getinfo("assets/licenses/voice-native-notices.txt").file_size > 300000
+              assert "lib/arm64-v8a/libsherpa-onnx-jni.so" in z.namelist()
+              assert not any(n.lower().endswith((".onnx", ".ggml", ".gguf", ".tflite")) for n in z.namelist())
+          PY
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
+          zipalign -c -P 16 -v 4 "$tmp/aligned.apk"

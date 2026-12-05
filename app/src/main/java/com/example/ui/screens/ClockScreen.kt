@@ -1,5 +1,14 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.unit.sp
+import com.example.ui.theme.CosmicActionCobalt
+import com.example.ui.components.referenceTabColors
+import com.example.ui.components.referenceControlBorder
+import com.example.ui.components.referenceAssistColors
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.example.ui.components.CosmicReferenceCard
 import com.example.ui.components.enterpriseRgbHalo
 import com.example.ui.components.ReferenceSolarCard
@@ -42,7 +51,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -338,11 +346,11 @@ private fun ContextCompatSafeRegister(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ClockScreen(
     uiState: SeleniaUiState,
     onSelectSubTab: (ClockSubTab) -> Unit,
-    onSelectWatchDialPreset: (String) -> Unit = {},
     onToggle24HourFormat: () -> Unit,
     onToggleWorldCity: (String) -> Unit = {},
     onToggleStopwatch: () -> Unit = {},
@@ -358,6 +366,7 @@ fun ClockScreen(
 ) {
     val context = LocalContext.current
     val isPowerSaveMode = rememberPowerSaveMode()
+    var extraPage by rememberSaveable { mutableStateOf<String?>(null) }
 
     val timerNotificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -374,72 +383,53 @@ fun ClockScreen(
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            PremiumSectionHeader(stringResource(R.string.premium_clock_title), stringResource(R.string.premium_clock_subtitle))
-            // Sub-tab selector: Reloj y Husos | Cronómetro | Temporizador
-            // Zero ticker reads here -> sub-tab bar never recomposes on clock/stopwatch/timer ticks!
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilterChip(
-                    selected = uiState.clockSubTab == ClockSubTab.WORLD_CLOCK,
-                    onClick = { onSelectSubTab(ClockSubTab.WORLD_CLOCK) },
-                    label = { Text(stringResource(R.string.clock_tab_world)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = SeleniaVectorIcons.AccessTime,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("clock_subtab_world")
-                )
-                FilterChip(
-                    selected = uiState.clockSubTab == ClockSubTab.STOPWATCH,
-                    onClick = { onSelectSubTab(ClockSubTab.STOPWATCH) },
-                    label = { Text(stringResource(R.string.clock_tab_stopwatch)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = SeleniaVectorIcons.Timer,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("clock_subtab_stopwatch")
-                )
-                FilterChip(
-                    selected = uiState.clockSubTab == ClockSubTab.TIMER,
-                    onClick = { onSelectSubTab(ClockSubTab.TIMER) },
-                    label = { Text(stringResource(R.string.clock_tab_timer)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = SeleniaVectorIcons.HourglassBottom,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("clock_subtab_timer")
-                )
+            PremiumSectionHeader(stringResource(R.string.premium_clock_title), "")
+            // Additional pages are presentation-only; keep the existing three live instrument tabs.
+            val sections = listOf(
+                Triple("alarm", "Alarmas", Icons.Default.Notifications),
+                Triple("world", stringResource(R.string.clock_tab_world), SeleniaVectorIcons.AccessTime),
+                Triple("stopwatch", stringResource(R.string.clock_tab_stopwatch), SeleniaVectorIcons.Timer),
+                Triple("timer", stringResource(R.string.clock_tab_timer), SeleniaVectorIcons.HourglassBottom),
+                Triple("astronomy", "Astronomía", SeleniaVectorIcons.Public)
+            )
+            val selectedPage = extraPage ?: when (uiState.clockSubTab) {
+                ClockSubTab.WORLD_CLOCK -> "world"
+                ClockSubTab.STOPWATCH -> "stopwatch"
+                ClockSubTab.TIMER -> "timer"
+            }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                sections.forEach { (id, label, icon) ->
+                    FilterChip(selected = selectedPage == id, onClick = {
+                        extraPage = if (id == "alarm" || id == "astronomy") id else null
+                        onSelectSubTab(when (id) {
+                            "stopwatch" -> ClockSubTab.STOPWATCH
+                            "timer" -> ClockSubTab.TIMER
+                            else -> ClockSubTab.WORLD_CLOCK
+                        })
+                    }, label = { Text(label, style = MaterialTheme.typography.labelLarge) },
+                        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        shape = RoundedCornerShape(24.dp),
+                        colors = referenceTabColors(),
+                        border = referenceControlBorder(selectedPage == id),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("clock_subtab_$id"))
+                }
             }
 
-            when (uiState.clockSubTab) {
+            if (extraPage == "alarm") {
+                PremiumDashboard(tag = "clock_alarm_list", allowTwoPane = false) {
+                    fullWidthItem("clock_alarm_panel") { ReferenceRecurringAlarms(uiState.is24HourFormat) }
+                }
+            } else when (uiState.clockSubTab) {
                 ClockSubTab.WORLD_CLOCK -> AstronomicalAndWorldClockContent(
                     isPowerSaveMode = isPowerSaveMode,
                     is24Hour = uiState.is24HourFormat,
-                    watchDialPresetName = uiState.watchDialPresetName,
                     selectedWorldCityIds = uiState.selectedWorldCityIds,
                     isNorthernHemisphere = uiState.isNorthernHemisphere,
                     timeZoneRevision = uiState.timeZoneRevision,
-                    onSelectWatchDialPreset = onSelectWatchDialPreset,
                     onToggle24Hour = onToggle24HourFormat,
-                    onToggleWorldCity = onToggleWorldCity
+                    onToggleWorldCity = onToggleWorldCity,
+                    astronomyOnly = extraPage == "astronomy"
                 )
 
                 ClockSubTab.STOPWATCH -> StopwatchContent(
@@ -547,13 +537,12 @@ enum class WatchDialPreset(
 private fun AstronomicalAndWorldClockContent(
     isPowerSaveMode: Boolean,
     is24Hour: Boolean,
-    watchDialPresetName: String,
     selectedWorldCityIds: List<String>,
     isNorthernHemisphere: Boolean,
     timeZoneRevision: Int,
-    onSelectWatchDialPreset: (String) -> Unit,
     onToggle24Hour: () -> Unit,
-    onToggleWorldCity: (String) -> Unit
+    onToggleWorldCity: (String) -> Unit,
+    astronomyOnly: Boolean = false
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     var currentMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -580,12 +569,9 @@ private fun AstronomicalAndWorldClockContent(
     val minuteEpochProvider = remember(currentMinuteEpoch) { { currentMinuteEpoch.value } }
     val timeMillisProvider = remember { { currentMillis } }
 
-    val selectedDialPreset = remember(watchDialPresetName) {
-        WatchDialPreset.entries.firstOrNull { it.name == watchDialPresetName }
-            ?: WatchDialPreset.SAPPHIRE_ASTRAL
-    }
+    // One fixed dial in both appearance modes; legacy visibility/preset choices no longer control this UI.
+    val selectedDialPreset = WatchDialPreset.SAPPHIRE_ASTRAL
     var showManageCitiesDialog by rememberSaveable { mutableStateOf(false) }
-    var showAnalog by rememberSaveable { mutableStateOf(false) }
 
     // Strictly only cities added by the user (zero default/pre-populated cities)
     val userAddedCities = remember(selectedWorldCityIds) {
@@ -606,9 +592,9 @@ private fun AstronomicalAndWorldClockContent(
         )
     }
 
-    PremiumDashboard(tag = "world_clock_list", horizontalPadding = 0.dp, spacing = 14.dp, referencePanels = true) {
-        // 1. Hero Moonphase Astronomical Watch Card with 3D Dial Presets
-        mainPanelItem("hero_watch_card") {
+    PremiumDashboard(tag = if (astronomyOnly) "clock_astronomy_list" else "world_clock_list",
+        horizontalPadding = 0.dp, spacing = 14.dp, allowTwoPane = false) {
+        fullWidthItem("hero_watch_card") {
             val currentDate = currentDateState.value
             val todayMoon = remember(currentDate) { LunarAstronomer.getLunarInfo(currentDate) }
             CosmicReferenceCard(
@@ -625,75 +611,33 @@ private fun AstronomicalAndWorldClockContent(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Hora local",
-                            modifier = Modifier.weight(1f),
+                            text = if (astronomyOnly) "Tiempo astronómico" else "Hora local",
+                            modifier = Modifier.weight(1f).testTag("clock_local_heading"),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.secondary
                         )
                         AssistChip(
                             onClick = onToggle24Hour,
                             label = {
-                                Text(
-                                    if (is24Hour) {
-                                        stringResource(R.string.clock_format_24h)
-                                    } else {
-                                        stringResource(R.string.clock_format_12h)
-                                    }
-                                )
+                                Text(if (is24Hour) stringResource(R.string.clock_format_24h)
+                                    else stringResource(R.string.clock_format_12h))
                             },
                             modifier = Modifier.testTag("toggle_clock_format_chip")
                         )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
-
-                    TextButton(onClick = { showAnalog = !showAnalog }, modifier = Modifier.testTag("toggle_analog_clock")) {
-                        Text(if (showAnalog) "Ocultar esfera" else "Mostrar esfera")
-                    }
-                    if (showAnalog) {
-                    // Optional analog dial and presets.
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("watch_dial_preset_row")
-                    ) {
-                        items(WatchDialPreset.entries, key = { it.name }) { preset ->
-                            val isSelected = selectedDialPreset == preset
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { onSelectWatchDialPreset(preset.name) },
-                                leadingIcon = {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(12.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                Brush.radialGradient(
-                                                    listOf(preset.bezelGoldColor, preset.dialCenterColor)
-                                                )
-                                            )
-                                            .border(1.dp, preset.innerRingColor, CircleShape)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = preset.spanishTitle,
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                },
-                                modifier = Modifier.testTag("watch_dial_chip_${preset.name.lowercase()}")
-                            )
-                        }
-                    }
-
+                    Text(currentDate.formatSpanishLong().replaceFirstChar { it.uppercase() },
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center)
                     Spacer(modifier = Modifier.height(10.dp))
 
                     AdaptiveHeroPair(
+                        stacked = true,
                         first = {
                             // Analog Astrolabe Watch Face: deferred state read in draw phase -> 0 recompositions at 4 Hz!
                             Box(
@@ -732,7 +676,7 @@ private fun AstronomicalAndWorldClockContent(
                                         text = todayMoon.phaseType.spanishName,
                                         modifier = Modifier.testTag("clock_today_moon_phase"),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (LocalAppDarkTheme.current) selectedDialPreset.bezelGoldColor else MaterialTheme.colorScheme.onSurface
+                                        color = selectedDialPreset.bezelGoldColor
                                     )
                                 }
                             }
@@ -744,33 +688,19 @@ private fun AstronomicalAndWorldClockContent(
                                 is24Hour = is24Hour,
                                 localZoneId = localZoneId,
                                 timeZoneRevision = timeZoneRevision,
-                                dialPreset = selectedDialPreset
+                                dialPreset = selectedDialPreset, includeAstronomy = astronomyOnly
                             )
                         }
                     )
-                    } else {
-                        OneHertzAstronomicalReadout(secondEpochProvider, is24Hour, localZoneId,
-                            timeZoneRevision, selectedDialPreset)
-                        Text(todayMoon.phaseType.spanishName, modifier = Modifier.testTag("clock_today_moon_phase"),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                 }
             }
         }
 
-        sidePanelItem("reference_recurring_alarms") {
-            ReferenceRecurringAlarms(is24Hour)
-        }
-
-        mainPanelItem("reference_solar_card") {
+        if (astronomyOnly) fullWidthItem("reference_solar_card") {
             ReferenceSolarCard(minuteEpochProvider, localZoneId, is24Hour)
         }
-        sidePanelItem("reference_time_settings") {
-            ReferenceClockTimeSettings(currentDateState.value, localZoneId, is24Hour, onToggle24Hour)
-        }
-
-        // 2. User-Customizable World Clock Card (starts empty until the user adds cities)
-        fullWidthItem("world_clocks_card") {
+        // Local time first, then world cities; scientific data has its own page.
+        if (!astronomyOnly) fullWidthItem("world_clocks_card") {
             CosmicReferenceCard(
                 shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -807,6 +737,9 @@ private fun AstronomicalAndWorldClockContent(
                                 )
                             },
                             label = { Text(stringResource(R.string.manage_cities_button)) },
+                            colors = referenceAssistColors(accent = true),
+                            border = referenceControlBorder(true),
+                            shape = RoundedCornerShape(24.dp),
                             modifier = Modifier.testTag("manage_world_cities_button")
                         )
                     }
@@ -860,6 +793,9 @@ private fun AstronomicalAndWorldClockContent(
                 }
             }
         }
+        if (!astronomyOnly) fullWidthItem("reference_time_settings") {
+            ReferenceClockTimeSettings(currentDateState.value, localZoneId, is24Hour, onToggle24Hour)
+        }
     }
 }
 
@@ -886,8 +822,6 @@ private fun ReferenceClockTimeSettings(date: SimpleDate, zoneId: String, is24Hou
             }, modifier = Modifier.testTag("clock_system_date_settings")) {
                 Text("Fecha y hora del sistema")
             }
-            Text("La hora automática y la zona se administran en Android.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (failed) Text("No se pudo abrir la configuración del sistema.",
                 color = MaterialTheme.colorScheme.error)
         }
@@ -1178,7 +1112,8 @@ private fun OneHertzAstronomicalReadout(
     is24Hour: Boolean,
     localZoneId: String,
     timeZoneRevision: Int,
-    dialPreset: WatchDialPreset
+    dialPreset: WatchDialPreset,
+    includeAstronomy: Boolean
 ) {
     val secondEpoch = secondEpochProvider()
     val localCal = remember(timeZoneRevision) { Calendar.getInstance() }
@@ -1219,12 +1154,24 @@ private fun OneHertzAstronomicalReadout(
         "%02dh %02dm %02ds".format(Locale.US, gmstH, gmstM, gmstS)
     }
 
-    Text(
-        text = formattedDigitalTime,
-        style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
-        color = if (LocalAppDarkTheme.current) dialPreset.bezelGoldColor else MaterialTheme.colorScheme.primary,
-        modifier = Modifier.testTag("digital_clock_display")
-    )
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val effective = maxWidth.value / maxOf(1f, LocalDensity.current.fontScale)
+        val size = when {
+            effective >= 500f -> 76.sp
+            effective >= 360f -> 58.sp
+            effective >= 245f -> 40.sp
+            else -> 26.sp
+        }
+        val style = MaterialTheme.typography.displayLarge.copy(fontSize = size, lineHeight = size * 1.15f)
+        Text(
+            text = formattedDigitalTime,
+            style = style.copy(fontFeatureSettings = "tnum"),
+            textAlign = TextAlign.Center,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.testTag("digital_clock_display")
+        )
+    }
 
     Text(
         text = "Zona local: $localZoneId",
@@ -1232,6 +1179,7 @@ private fun OneHertzAstronomicalReadout(
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
+    if (!includeAstronomy) return
     Spacer(modifier = Modifier.height(12.dp))
 
     Row(
@@ -1580,10 +1528,7 @@ private fun StopwatchContent(
                         lastStartMonoMs = lastStartMonoMs
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
-                    ) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = onToggleStartPause,
                             colors = ButtonDefaults.buttonColors(
@@ -1593,7 +1538,8 @@ private fun StopwatchContent(
                                     MaterialTheme.colorScheme.primary
                                 }
                             ),
-                            modifier = Modifier.testTag("stopwatch_start_pause_button")
+                            shape = RoundedCornerShape(28.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("stopwatch_start_pause_button")
                         ) {
                             Icon(
                                 imageVector = if (isRunning) SeleniaVectorIcons.Pause else Icons.Default.PlayArrow,
@@ -1609,10 +1555,11 @@ private fun StopwatchContent(
                             )
                         }
 
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FilledTonalButton(
                             onClick = onLap,
                             enabled = hasProgress,
-                            modifier = Modifier.testTag("stopwatch_lap_button")
+                            modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("stopwatch_lap_button")
                         ) {
                             Icon(imageVector = SeleniaVectorIcons.Flag, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
@@ -1622,11 +1569,12 @@ private fun StopwatchContent(
                         FilledTonalButton(
                             onClick = onReset,
                             enabled = hasProgress,
-                            modifier = Modifier.testTag("stopwatch_reset_button")
+                            modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("stopwatch_reset_button")
                         ) {
                             Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.stopwatch_reset))
+                        }
                         }
                     }
                 }
@@ -1722,12 +1670,15 @@ private fun LiveStopwatchReadoutText(
         }
     }
 
-    Text(
-        text = formatStopwatchMs(displayMs),
-        style = MaterialTheme.typography.displayLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.testTag("stopwatch_time_display")
-    )
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val effective = maxWidth.value / maxOf(1f, LocalDensity.current.fontScale)
+        val value = formatStopwatchMs(displayMs)
+        val size = (effective / (value.length * .64f)).coerceIn(20f, 80f).sp
+        Text(value, style = MaterialTheme.typography.displayLarge.copy(
+            fontSize = size, lineHeight = size * 1.15f, fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
+            modifier = Modifier.testTag("stopwatch_time_display"))
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1775,6 +1726,9 @@ private fun TimerContent(
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    Text("El aviso en segundo plano puede retrasarse.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Isolated leaf countdown dial: preset chips & buttons never recompose during ticks!
                     LiveTimerCountdownDial(
                         isPowerSaveMode = isPowerSaveMode,
@@ -1785,6 +1739,36 @@ private fun TimerContent(
                         isFinishedAlert = isFinishedAlert,
                         onReachedZero = onReachedZero
                     )
+
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = onToggleStartPause,
+                            shape = RoundedCornerShape(28.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("timer_start_pause_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isRunning) SeleniaVectorIcons.Pause else Icons.Default.PlayArrow,
+                                contentDescription = null
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                if (isRunning) {
+                                    stringResource(R.string.stopwatch_pause)
+                                } else {
+                                    stringResource(R.string.stopwatch_start)
+                                }
+                            )
+                        }
+
+                        FilledTonalButton(
+                            onClick = onReset,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("timer_reset_button")
+                        ) {
+                            Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.stopwatch_reset))
+                        }
+                    }
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1829,38 +1813,6 @@ private fun TimerContent(
                             modifier = Modifier.testTag("custom_timer_dialog_button")
                         )
                     }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = onToggleStartPause,
-                            modifier = Modifier.testTag("timer_start_pause_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isRunning) SeleniaVectorIcons.Pause else Icons.Default.PlayArrow,
-                                contentDescription = null
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                if (isRunning) {
-                                    stringResource(R.string.stopwatch_pause)
-                                } else {
-                                    stringResource(R.string.stopwatch_start)
-                                }
-                            )
-                        }
-
-                        FilledTonalButton(
-                            onClick = onReset,
-                            modifier = Modifier.testTag("timer_reset_button")
-                        ) {
-                            Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.stopwatch_reset))
-                        }
-                    }
                 }
             }
         }
@@ -1898,7 +1850,7 @@ private fun CustomTimerDurationDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Configura horas, minutos y segundos (hasta 23:59:59):",
+                    text = "Máximo 23:59:59",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2004,7 +1956,7 @@ private fun LiveTimerCountdownDial(
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(210.dp)
+        modifier = Modifier.size(if (LocalDensity.current.fontScale > 1.3f) 256.dp else 216.dp)
     ) {
         val primaryColor = MaterialTheme.colorScheme.primary
         val trackColor = MaterialTheme.colorScheme.surfaceVariant

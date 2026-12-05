@@ -36,6 +36,23 @@ jobs:
           validate-wrappers: true
           cache-read-only: true
           dependency-graph: disabled
+      - name: Generate pinned offline country calendar catalog
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/toduno-holiday-venv"
+          "$RUNNER_TEMP/toduno-holiday-venv/bin/pip" install --disable-pip-version-check --require-hashes --only-binary=:all: -r tools/holiday_catalog/requirements.txt
+          PYTHONTZPATH="" "$RUNNER_TEMP/toduno-holiday-venv/bin/python" tools/holiday_catalog/generate.py app/src/main/assets/toduno_holidays
+      - name: Generate built-in basic Spanish audio
+        run: |
+          if ! command -v espeak >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends espeak
+          fi
+          python3 scripts/generate_basic_voice.py
+      - name: Test lightweight voice verification
+        run: |
+          python3 -m unittest discover -s scripts/tests -p test_lightweight_voice.py -v
+          python3 -m unittest discover -s scripts/tests -p test_basic_voice_bank.py -v
       - name: Test lint and assemble Release only
         env:
           TODUNO_CI_UNSIGNED_RELEASE: 'true'
@@ -52,6 +69,8 @@ jobs:
           trap 'rm -rf "$tmp"' EXIT
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           test -s "$apk"
+          python3 scripts/verify_lightweight_voice.py "$apk"
+          python3 scripts/verify_basic_voice_bank.py "$apk"
           test "$(find app/build/outputs/apk/release -type f -name '*.apk' | wc -l)" -eq 1
           export EXPERIMENTAL_PASS="$(openssl rand -hex 24)"
           keytool -genkeypair -keystore "$tmp/preview.p12" -storetype PKCS12 -storepass:env EXPERIMENTAL_PASS -keypass:env EXPERIMENTAL_PASS -alias preview -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=AstroTime 4D Release Preview,O=Experimental,C=PE'
