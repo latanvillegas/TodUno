@@ -368,7 +368,7 @@ private fun SeleniaNavigation(uiState: SeleniaUiState, viewModel: SeleniaViewMod
                                         size = if (selected) 30.dp else 26.dp
                                     )
                                 },
-                                label = { Text(stringResource(item.labelRes)) },
+                                label = { Text(stringResource(item.labelRes), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Color.Unspecified,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,

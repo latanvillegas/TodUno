@@ -80,6 +80,8 @@ android {
 
   buildTypes {
     release {
+      applicationIdSuffix = ".adaptivepreview"
+      versionNameSuffix = "-adaptive-preview"
       isCrunchPngs = false
       isMinifyEnabled = true
       isShrinkResources = true

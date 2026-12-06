@@ -26,6 +26,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import com.example.ui.components.LocalCompactInstrument
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -255,7 +256,8 @@ private fun ScientificCalculatorContent(
         if (referenceTab == 5) fullWidthItem("equations") { com.example.ui.components.EquationTools() }
         // 1. Expression & Result Display Screen (tap result to copy)
         if (referenceTab == 0) focusableMainPanelItem("calc_controls", focused = !wideHistory) {
-          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          val compact = LocalCompactInstrument.current
+          Column(verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 12.dp)) {
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface
@@ -273,7 +275,7 @@ private fun ScientificCalculatorContent(
                     horizontalAlignment = Alignment.End,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                        .padding(horizontal = if (compact) 10.dp else 18.dp, vertical = if (compact) 6.dp else 14.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -318,6 +320,7 @@ private fun ScientificCalculatorContent(
                     )
                 }
             }
+            val secondaryControls: @Composable () -> Unit = {
             // 2. DEG/RAD, INV, Ans & Copy Quick Action Strip
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -409,11 +412,11 @@ private fun ScientificCalculatorContent(
             }
             if (showMemory) Text("M = " + com.example.domain.ScientificCalculatorEngine.formatNumber(memory),
                 style = MaterialTheme.typography.labelMedium)
-            // 3. Scientific & Standard Keypad (3D Tactile Keycaps, INV-aware)
-            Column(modifier = Modifier.testTag("calc_keypad_panel"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            }
+            val scientificKeys: @Composable () -> Unit = {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
                 ) {
                     val sinLabel = if (isInv) "sin⁻¹" else "sin("
                     val sinToken = if (isInv) "asin(" else "sin("
@@ -443,7 +446,7 @@ private fun ScientificCalculatorContent(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
                 ) {
                     CalcKeyButton("(", Modifier.weight(1f), isScientific = true, tag = "key_open_paren") {
                         inputToken("(")
@@ -469,9 +472,11 @@ private fun ScientificCalculatorContent(
                     }
                 }
 
+            }
+            val numericKeys: @Composable () -> Unit = {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
                 ) {
                     CalcKeyButton("AC", Modifier.weight(1f), isDanger = true, tag = "key_clear") {
                         editor = TextFieldValue("")
@@ -500,7 +505,7 @@ private fun ScientificCalculatorContent(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
                 ) {
                     CalcKeyButton("7", Modifier.weight(1f), tag = "key_7") { inputToken("7") }
                     CalcKeyButton("8", Modifier.weight(1f), tag = "key_8") { inputToken("8") }
@@ -512,7 +517,7 @@ private fun ScientificCalculatorContent(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
                 ) {
                     CalcKeyButton("4", Modifier.weight(1f), tag = "key_4") { inputToken("4") }
                     CalcKeyButton("5", Modifier.weight(1f), tag = "key_5") { inputToken("5") }
@@ -524,7 +529,7 @@ private fun ScientificCalculatorContent(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
                 ) {
                     CalcKeyButton("1", Modifier.weight(1f), tag = "key_1") { inputToken("1") }
                     CalcKeyButton("2", Modifier.weight(1f), tag = "key_2") { inputToken("2") }
@@ -537,13 +542,21 @@ private fun ScientificCalculatorContent(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
                 ) {
                     CalcKeyButton("0", Modifier.weight(2f), tag = "key_0") { inputToken("0") }
                     CalcKeyButton(".", Modifier.weight(1f), tag = "key_decimal") { inputToken(".") }
                     CalcKeyButton("00", Modifier.weight(1f), tag = "key_double_zero") { inputToken("00") }
                 }
             }
+            if (!compact) secondaryControls()
+            // 3. Scientific & Standard Keypad (3D Tactile Keycaps, INV-aware)
+            Column(modifier = Modifier.testTag("calc_keypad_panel"), verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
+                if (!compact) scientificKeys()
+                numericKeys()
+                if (compact) scientificKeys()
+            }
+            if (compact) secondaryControls()
           }
         }
 

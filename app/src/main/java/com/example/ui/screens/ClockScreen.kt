@@ -372,16 +372,18 @@ fun ClockScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) { _ -> }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val compact = com.example.ui.components.compactInstrument(maxWidth.value - 16f, LocalDensity.current.fontScale)
+        androidx.compose.runtime.CompositionLocalProvider(com.example.ui.components.LocalCompactInstrument provides compact) {
         Column(
             modifier = Modifier
                 .widthIn(max = 1320.dp)
                 .fillMaxSize()
                 .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 10.dp)
         ) {
             PremiumSectionHeader(stringResource(R.string.premium_clock_title), "")
             // Additional pages are presentation-only; keep the existing three live instrument tabs.
@@ -397,8 +399,7 @@ fun ClockScreen(
                 ClockSubTab.STOPWATCH -> "stopwatch"
                 ClockSubTab.TIMER -> "timer"
             }
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            com.example.ui.components.AdaptiveTabStrip(compact && maxWidth < 400.dp) {
                 sections.forEach { (id, label, icon) ->
                     FilterChip(selected = selectedPage == id, onClick = {
                         extraPage = if (id == "alarm" || id == "astronomy") id else null
@@ -531,6 +532,7 @@ enum class WatchDialPreset(
         minuteHandColor = Color(0xFFE1F5FE),
         secondHandColor = Color(0xFFFF5252)
     )
+    }
 }
 
 @Composable

@@ -54,6 +54,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import com.example.ui.components.LocalCompactInstrument
+import com.example.ui.components.monthGridLayout
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -149,7 +151,6 @@ import com.example.ui.components.enterpriseCalendarColor
 import com.example.ui.components.calendarCode
 import com.example.ui.components.calendarLegendFraction
 import com.example.ui.components.rememberLunarTexture
-import com.example.ui.components.calendarGridMinWidth
 import com.example.domain.LunarEclipseKind
 import com.example.domain.SolarEclipseKind
 import java.util.Locale
@@ -436,7 +437,7 @@ fun CalendarScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 12.dp)
+                            .padding(horizontal = if (LocalCompactInstrument.current) 5.dp else 12.dp, vertical = if (LocalCompactInstrument.current) 6.dp else 12.dp)
                     ) {
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -488,7 +489,7 @@ fun CalendarScreen(
                                     Text(
                                         text = "$monthTitle ▾",
                                         textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.headlineLarge,
+                                        style = if (LocalCompactInstrument.current) MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp) else MaterialTheme.typography.headlineLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.testTag("calendar_month_title")
@@ -534,12 +535,12 @@ fun CalendarScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        // Keep all day targets at least 48 dp wide. Weekday headers
-                        // share the scroll position and spacing of their day cells.
+                        // Use seven equal columns when they fit, with a scrollable
+                        // fallback for narrow windows and enlarged accessibility text.
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            val minimumWidth = calendarGridMinWidth(LocalDensity.current.fontScale).dp
-                            val needsScroll = maxWidth < minimumWidth
-                            val gridWidth = maxOf(maxWidth, minimumWidth)
+                            val layout = monthGridLayout(maxWidth.value, LocalDensity.current.fontScale)
+                            val needsScroll = layout.scroll
+                            val gridWidth = layout.width.dp
                             val scrollState = rememberScrollState()
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (needsScroll) {
@@ -554,7 +555,7 @@ fun CalendarScreen(
                                         .testTag("calendar_month_grid"),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(layout.gap.dp)) {
                                         LunarAstronomer.SPANISH_WEEKDAYS_SHORT.forEachIndexed { index, dayLabel ->
                                             Text(dayLabel, style = MaterialTheme.typography.labelMedium,
                                                 color = if (index == 6) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
@@ -563,7 +564,7 @@ fun CalendarScreen(
                                         }
                                     }
                                     weeks.forEach { weekCells ->
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(layout.gap.dp)) {
                                             weekCells.forEach { cell ->
                                                 CalendarDayCellItem(
                                                     cell = cell,
@@ -572,6 +573,7 @@ fun CalendarScreen(
                                                     hasNotes = festivityOptions.personal && cell.date.storageKey in datesWithNotes,
                                                     celebrations = festivities[cell.date].orEmpty(),
                                                     texture = moonTextures[cell.date.toPackedKey()],
+                                                    diskSize = minOf(48f, layout.cell - 4f).dp,
                                                     onClick = { onSelectDate(cell.date) },
                                                     modifier = Modifier.weight(1f)
                                                 )
@@ -1160,7 +1162,8 @@ private fun AllNotesSearchDialog(
 private fun CalendarDayCellItem(
     cell: CalendarDayCell, isSelected: Boolean, isNorthernHemisphere: Boolean, hasNotes: Boolean,
     celebrations: List<CalendarFestivity>, texture: ImageBitmap?,
-    onClick: () -> Unit, modifier: Modifier = Modifier
+    onClick: () -> Unit, modifier: Modifier = Modifier,
+    diskSize: androidx.compose.ui.unit.Dp = 48.dp
 ) {
     val info = cell.lunarInfo
     val hasEclipse = info.lunarEclipseKind != LunarEclipseKind.NONE || info.solarEclipseKind != SolarEclipseKind.NONE
@@ -1192,7 +1195,7 @@ private fun CalendarDayCellItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
-        modifier = modifier.heightIn(min = 96.dp)
+        modifier = modifier.heightIn(min = if (diskSize < 44.dp) 76.dp else 96.dp)
             .clip(RoundedCornerShape(12.dp)).background(container)
             .border(if (isSelected || cell.isToday) 2.dp else 0.dp, edge, RoundedCornerShape(12.dp))
             .selectable(selected = isSelected, role = Role.Button, onClick = onClick)
@@ -1203,7 +1206,7 @@ private fun CalendarDayCellItem(
         Text(cell.date.day.toString(), modifier = Modifier.clearAndSetSemantics {},
             style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 24.sp),
             fontWeight = FontWeight.Bold, color = numberColor, maxLines = 1)
-        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(diskSize), contentAlignment = Alignment.Center) {
             NaturalLunarDisk(info.phaseFraction, info.illuminationPercent, isNorthernHemisphere,
                 showInstrumentBezel = false, texture = texture)
         }

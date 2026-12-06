@@ -287,7 +287,7 @@ fun MoonObservatoryScreen(
                                 val texture by rememberLunarTexture(info.phaseFraction, info.illuminationPercent,
                                     uiState.isNorthernHemisphere)
                                 BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    val diskSize = minOf(maxWidth, 248.dp)
+                                    val diskSize = minOf(maxWidth, if (com.example.ui.components.LocalCompactInstrument.current) 184.dp else 248.dp)
                                     Box(Modifier.size(diskSize).testTag("hero_moon_canvas").semantics {
                                         contentDescription = "Luna simulada, " + info.phaseType.spanishName
                                     }, contentAlignment = Alignment.Center) {

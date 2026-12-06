@@ -1,6 +1,11 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
@@ -69,6 +74,35 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+/** Narrow layouts use local constraints, not a device model or a global scale. */
+internal fun compactInstrument(widthDp: Float, fontScale: Float): Boolean =
+    widthDp < 400f && fontScale <= 1.15f
+
+internal data class MonthGridLayout(val width: Float, val gap: Float, val cell: Float, val scroll: Boolean)
+
+internal fun monthGridLayout(available: Float, fontScale: Float): MonthGridLayout {
+    val compact = compactInstrument(available, fontScale)
+    val gap = if (compact) 1f else 4f
+    // Narrow phones may fit seven 40 dp columns; keep tall day targets and
+    // fall back to the original 48 dp scrollable layout for enlarged text.
+    val min = if (compact) 7f * 40f + 6f * gap else calendarGridMinWidth(fontScale)
+    val width = if (available >= min) available else maxOf(available, calendarGridMinWidth(fontScale))
+    val actualGap = if (available >= min) gap else 4f
+    return MonthGridLayout(width, actualGap, (width - 6f * actualGap) / 7f, width > available)
+}
+
+internal val LocalCompactInstrument = staticCompositionLocalOf { false }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AdaptiveTabStrip(compact: Boolean, content: @Composable () -> Unit) {
+    if (compact) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically) { content() }
+    else FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+}
+
 /** Use the actual content width, not device category or orientation. */
 internal fun dashboardColumnCount(widthDp: Float, fontScale: Float, allowTwoPane: Boolean = true): Int =
     if (allowTwoPane && widthDp >= 900f && fontScale <= 1.15f) 2 else 1
@@ -100,7 +134,9 @@ internal fun PremiumDashboard(
         val densePanels = referencePanels && columns == 5 && maxWidth < 840.dp
         val panelPadding = if (densePanels) minOf(horizontalPadding, 8.dp) else horizontalPadding
         val instrument = LocalInstrumentDepth.current && !LocalCalculatorTheme.current
-        val panelGap = if (densePanels) minOf(spacing, 8.dp) else if (instrument) maxOf(spacing, 12.dp) else spacing
+        val panelGap = if (compactInstrument(maxWidth.value - 2f * panelPadding.value, fontScale)) minOf(spacing, 6.dp)
+            else if (densePanels) minOf(spacing, 8.dp) else if (instrument) maxOf(spacing, 12.dp) else spacing
+        CompositionLocalProvider(LocalCompactInstrument provides compactInstrument(maxWidth.value - 2f * panelPadding.value, fontScale)) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.widthIn(max = width).fillMaxSize()
@@ -110,6 +146,7 @@ internal fun PremiumDashboard(
             horizontalArrangement = Arrangement.spacedBy(panelGap),
             content = content
         )
+        }
     }
 }
 
@@ -138,11 +175,13 @@ internal fun LazyGridScope.focusableMainPanelItem(key: String, focused: Boolean,
 internal fun PremiumSectionHeader(title: String, subtitle: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val instrument = LocalInstrumentDepth.current && !LocalCalculatorTheme.current
+    val compact = LocalCompactInstrument.current
     Column(modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(if (instrument) 4.dp else 2.dp)) {
         if (instrument) Box(Modifier.width(48.dp).height(4.dp)
             .clip(MaterialTheme.shapes.extraSmall).background(Brush.horizontalGradient(listOf(colors.primary, colors.secondary))))
-        Text(title, style = if (instrument) MaterialTheme.typography.headlineMedium
+        Text(title, style = if (compact) MaterialTheme.typography.titleLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 22.sp, lineHeight = 26.sp)
+            else if (instrument) MaterialTheme.typography.headlineMedium
             else MaterialTheme.typography.titleLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif), fontWeight = FontWeight.SemiBold,
             color = colors.onSurface, modifier = Modifier.semantics { heading() })
         if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
@@ -264,8 +303,7 @@ internal fun ReferenceCycleGauge(state: SeleniaUiState, modifier: Modifier = Mod
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReferenceTabs(labels: List<String>, selected: Int, tag: String, onSelect: (Int) -> Unit) {
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    AdaptiveTabStrip(LocalCompactInstrument.current && labels.size > 2) {
         labels.forEachIndexed { index, label ->
             val calculator = LocalCalculatorTheme.current
             val active = selected == index
