@@ -377,6 +377,7 @@ fun ClockScreen(
         contentAlignment = Alignment.TopCenter
     ) {
         val compact = com.example.ui.components.compactInstrument(maxWidth.value - 16f, LocalDensity.current.fontScale)
+        val narrowTabs = compact && maxWidth < 400.dp
         androidx.compose.runtime.CompositionLocalProvider(com.example.ui.components.LocalCompactInstrument provides compact) {
         Column(
             modifier = Modifier
@@ -399,7 +400,7 @@ fun ClockScreen(
                 ClockSubTab.STOPWATCH -> "stopwatch"
                 ClockSubTab.TIMER -> "timer"
             }
-            com.example.ui.components.AdaptiveTabStrip(compact && maxWidth < 400.dp) {
+            com.example.ui.components.AdaptiveTabStrip(narrowTabs) {
                 sections.forEach { (id, label, icon) ->
                     FilterChip(selected = selectedPage == id, onClick = {
                         extraPage = if (id == "alarm" || id == "astronomy") id else null
