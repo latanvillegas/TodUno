@@ -468,6 +468,7 @@ fun ClockScreen(
                 )
             }
         }
+        }
     }
 }
 
@@ -532,7 +533,6 @@ enum class WatchDialPreset(
         minuteHandColor = Color(0xFFE1F5FE),
         secondHandColor = Color(0xFFFF5252)
     )
-    }
 }
 
 @Composable

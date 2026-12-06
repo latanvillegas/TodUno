@@ -573,7 +573,7 @@ fun CalendarScreen(
                                                     hasNotes = festivityOptions.personal && cell.date.storageKey in datesWithNotes,
                                                     celebrations = festivities[cell.date].orEmpty(),
                                                     texture = moonTextures[cell.date.toPackedKey()],
-                                                    diskSize = minOf(48f, layout.cell - 4f).dp,
+                                                    diskSize = if (layout.gap < 4f) minOf(48f, layout.cell - 4f).dp else 48.dp,
                                                     onClick = { onSelectDate(cell.date) },
                                                     modifier = Modifier.weight(1f)
                                                 )
