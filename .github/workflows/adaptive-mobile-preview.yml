@@ -1,0 +1,16 @@
+name: Adaptive mobile Release Preview
+on:
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        description: Reviewed dev commit SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  registration:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: exit 1
