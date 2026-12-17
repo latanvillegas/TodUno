@@ -1,7 +1,11 @@
 name: Adaptive mobile Release Preview
 on:
-  push:
-    branches: [feature/adaptive-mobile-ui]
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        description: Reviewed dev commit SHA
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -9,10 +13,17 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feature/adaptive-mobile-ui'
+    if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
+      - name: Require reviewed commit and preview certificate
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          PREVIEW_CERT: ${{ vars.PREVIEW_CERT_SHA256 }}
+        run: |
+          test "$EXPECTED_COMMIT" = "$GITHUB_SHA"
+          [[ "$PREVIEW_CERT" =~ ^[a-fA-F0-9]{64}$ ]]
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
@@ -56,29 +67,66 @@ jobs:
           cp .env.example .env
           chmod +x gradlew
           ./gradlew --no-daemon --no-configuration-cache --continue --init-script .github/release-tools/release-only.init.gradle :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
-      - name: Verify and sign separate preview APK
+      - name: Verify unsigned preview
         run: |
           set -euo pipefail
-          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           python3 scripts/verify_lightweight_voice.py "$apk"
           python3 scripts/verify_basic_voice_bank.py "$apk"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: preview-signing-input
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+  sign:
+    needs: verify
+    if: github.ref == 'refs/heads/dev'
+    environment: preview-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: preview-signing-input
+          path: input
+      - name: Sign with persistent preview key
+        env:
+          PREVIEW_KEYSTORE_BASE64: ${{ secrets.PREVIEW_KEYSTORE_BASE64 }}
+          PREVIEW_PASS: ${{ secrets.PREVIEW_KEYSTORE_PASSWORD }}
+          PREVIEW_CERT: ${{ vars.PREVIEW_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
           umask 077
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
-          export PREVIEW_PASS="$(openssl rand -hex 24)"
-          keytool -genkeypair -keystore "$tmp/preview.p12" -storetype PKCS12 -storepass:env PREVIEW_PASS -keypass:env PREVIEW_PASS -alias preview -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=TodUno Adaptive Preview,O=Experimental,C=PE'
+          test -n "$PREVIEW_PASS"
+          printf '%s' "$PREVIEW_KEYSTORE_BASE64" | base64 --decode > "$tmp/preview.p12"
           keytool -exportcert -keystore "$tmp/preview.p12" -storepass:env PREVIEW_PASS -alias preview -file "$tmp/cert.der"
           cert=$(sha256sum "$tmp/cert.der" | cut -d ' ' -f 1)
-          zipalign -P 16 -f 4 "$apk" "$tmp/aligned.apk"
+          test "$cert" = "${PREVIEW_CERT,,}"
+          sdkmanager --install 'build-tools;36.0.0'
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          zipalign -P 16 -f 4 input/app-release-unsigned.apk "$tmp/aligned.apk"
           mkdir -p preview
-          out=preview/TodUno-Adaptive-Release-Premium.apk
-          apksigner sign --ks "$tmp/preview.p12" --ks-key-alias preview --ks-pass env:PREVIEW_PASS --key-pass env:PREVIEW_PASS --out "$out" "$tmp/aligned.apk"
-          unset PREVIEW_PASS
-          python3 scripts/verify_release.py --apk "$out" --expected-package com.aistudio.selenialunar.kxmpzq.adaptivepreview --expected-version 0.0.4-adaptive-preview --expected-version-code 20004 --expected-cert "$cert"
+          apksigner sign --ks "$tmp/preview.p12" --ks-key-alias preview --ks-pass env:PREVIEW_PASS --key-pass env:PREVIEW_PASS --out preview/app-release.apk "$tmp/aligned.apk"
+      - name: Verify signed preview
+        env:
+          PREVIEW_CERT: ${{ vars.PREVIEW_CERT_SHA256 }}
+        run: |
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          python3 scripts/verify_release.py --apk preview/app-release.apk --expected-package com.aistudio.selenialunar.kxmpzq.adaptivepreview --expected-version 0.0.4-adaptive-preview --expected-version-code 20004 --expected-cert "${PREVIEW_CERT,,}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: TodUno-Adaptive-Release-Premium
-          path: preview/TodUno-Adaptive-Release-Premium.apk
+          name: app-branch-test-apk
+          path: preview/app-release.apk
           if-no-files-found: error
           retention-days: 7
